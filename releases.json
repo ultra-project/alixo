@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-11-30T19:53:15.208Z",
- "version": "1.59.1",
- "date": "2026-11-30T16:53:05Z",
- "notes": "Nouveautés 1.59.1 — Correctif : la vue par pages retrouve des pages propres\n\n\n- **Le numéro de page reste à sa place.** En bas de chaque feuille, « 4 / 5 » s’affiche de nouveau centré dans la marge, au lieu d’être écrasé dans un petit carré à gauche, par-dessus le texte.\n- **Plus de bande grise en travers d’une ligne, plus de grand vide au milieu d’une page.** Quand le contenu bougeait sans qu’un paragraphe change de hauteur, les séparations entre les pages restaient à leur ancienne place : une bande pouvait couper une ligne en deux, ou un paragraphe rester poussé loin plus bas. Les pages se recalculent maintenant dès que quelque chose bouge, et le PDF garde exactement les mêmes pages qu’à l’écran.\n- Côté technique : `app/pagetabs.css` — les règles `.pg-num` des onglets sont limitées à `#page-tabs` et `.pgt-card` (elles écrasaient `#pg-layer .pg-num`) ; `app/js/app.js` › `paginate` — signature de mise en page avec la position et la marque `pg-first` de chaque bloc, prise sur la mise en page finale (`pgSignature`), et filet de sécurité en cas d’erreur (bandes effacées, nouvel essai). `scripts/v1571-pagination-test.js` : 1704 repères, 0 écart.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.59.1",
+ "generatedAt": "2026-11-30T20:03:57.080Z",
+ "version": "1.59.2",
+ "date": "2026-11-30T20:03:33Z",
+ "notes": "Nouveautés 1.59.2 — Correctif : le texte ne passe plus sous la séparation des pages\n\n\n- **Le texte reste dans sa page pendant que vous écrivez.** Quand la suggestion du correcteur (« 1 correction… ») passait d’un paragraphe à un autre, ou qu’un encadré gagnait une ligne en recevant le curseur, les pages ne se recalculaient pas : tout ce qui se trouvait entre les deux glissait de quelques lignes, le texte entrait dans la marge du bas, passait sous la bande grise ou sous le numéro de page. Les pages se recalculent maintenant dès qu’un seul bloc change de hauteur. Vos cours n’ont pas été abîmés : seul l’affichage des pages était faux, il se remet en place tout seul à l’ouverture.\n- **Une image placée à gauche ou à droite du texte change de page avec son texte.** Quand un saut de page tombait sur une image habillée, seule l’image descendait ; le texte, lui, continuait sous la séparation. L’image et le paragraphe qui l’accompagne passent désormais ensemble à la page suivante, à l’écran comme dans le PDF.\n- **Plan › Jours et filtre de rang : des pages justes.** Afficher un seul jour de cours (ou un seul rang en mode Santé) laissait de très grands vides et des séparations mal placées ; les blocs masqués ne comptent plus dans le calcul des pages.\n- Côté technique : `app/js/app.js` › `paginateNow` — unités « flottants + premier bloc dans le flux » (classes `pg-push`, `pg-nobrk`, `pg-last`, saut d’impression posé après le bloc précédent car Chromium ignore `break-before` sur un flottant), mesure à largeur finale d’un bloc habillé par une image de la page d’avant, `ResizeObserver` sur chaque bloc (et non plus sur `#blocks` seul), `pgKids` sans les blocs sans boîte ; `app/styles.css` : règles d’écran et d’impression associées. `scripts/v1571-pagination-test.js` : séance « images » (17 images habillées), suggestion déplacée et filtre par jour.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.59.2",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Setup.exe",
-   "size": 91603468
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.2/Alixo-Setup.exe",
+   "size": 91597713
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Portable.exe",
-   "size": 91229003
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.2/Alixo-Portable.exe",
+   "size": 91223249
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Mac.dmg",
-   "size": 207252245
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.2/Alixo-Mac.dmg",
+   "size": 207248311
   },
   "macZip": {
-   "name": "Alixo-1.59.1-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-1.59.1-mac.zip",
-   "size": 199720786
+   "name": "Alixo-1.59.2-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.2/Alixo-1.59.2-mac.zip",
+   "size": 199724256
   }
  },
  "history": [
+  {
+   "version": "1.59.2",
+   "date": "2026-11-30T20:03:33Z",
+   "notes": "Nouveautés 1.59.2 — Correctif : le texte ne passe plus sous la séparation des pages\n\n\n- **Le texte reste dans sa page pendant que vous écrivez.** Quand la suggestion du correcteur (« 1 correction… ») passait d’un paragraphe à un autre, ou qu’un encadré gagnait une ligne en recevant le curseur, les pages ne se recalculaient pas : tout ce qui se trouvait entre les deux glissait de quelques lignes, le texte entrait dans la marge du bas, passait sous la bande grise ou sous le numéro de page. Les pages se recalculent maintenant dès qu’un seul bloc change de hauteur. Vos cours n’ont pas été abîmés : seul l’affichage des pages était faux, il se remet en place tout seul à l’ouverture.\n- **Une image placée à gauche ou à droite du texte change de page avec son texte.** Quand un saut de page tombait sur une image habillée, seule l’image descendait ; le texte, lui, continuait sous la séparation. L’image et le paragraphe qui l’accompagne passent désormais ensemble à la page suivante, à l’écran comme dans le PDF.\n- **Plan › Jours et filtre de rang : des pages justes.** Afficher un seul jour de cours (ou un seul rang en mode Santé) laissait de très grands vides et des séparations mal placées ; les blocs masqués ne comptent plus dans le calcul des pages.\n- Côté technique : `app/js/app.js` › `paginateNow` — unités « flottants + premier bloc dans le flux » (classes `pg-push`, `pg-nobrk`, `pg-last`, saut d’impression posé après le bloc précédent car Chromium ignore `break-before` sur un flottant), mesure à largeur finale d’un bloc habillé par une image de la page d’avant, `ResizeObserver` sur chaque bloc (et non plus sur `#blocks` seul), `pgKids` sans les blocs sans boîte ; `app/styles.css` : règles d’écran et d’impression associées. `scripts/v1571-pagination-test.js` : séance « images » (17 images habillées), suggestion déplacée et filtre par jour.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.59.2"
+  },
   {
    "version": "1.59.1",
    "date": "2026-11-30T16:53:05Z",
@@ -220,11 +225,6 @@
    "version": "1.36.3",
    "date": "2026-10-17T11:07:47Z",
    "notes": "Nouveautés 1.36.3 — L’IA sur l’appareil fiabilisée : fin des erreurs du moteur au lancement d’un quiz\n\n\n- **Corrigé : « The current Object has already been disposed » (et, avant lui, « grammar matcher … ») au lancement du\n  Quiz IA ou de la correction.** Ces erreurs venaient toutes du même composant : le « mode JSON forcé » du moteur WebLLM,\n  qui contraint la réponse par une grammaire compilée à la volée et qui s’est révélé instable selon les cartes graphiques.\n  Alixo ne l’utilise plus. Le modèle répond librement à des consignes qui exigent du JSON et en donnent un exemple complet\n  (Qwen3 s’y tient), et Alixo nettoie la réponse avant de la lire : clôtures ```json, texte avant ou après, bloc de\n  « réflexion » résiduel.\n- **Le moteur se relance tout seul.** Si une requête échoue malgré tout (objet graphique perdu, moteur dans un état\n  incohérent), Alixo décharge le modèle, le recharge depuis l’appareil et rejoue la requête une fois, sans rien demander ;\n  le message d’erreur n’apparaît que si cette seconde tentative échoue aussi.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.36.3"
-  },
-  {
-   "version": "1.36.2",
-   "date": "2026-10-17T10:50:17Z",
-   "notes": "Nouveautés 1.36.2 — Correction : l’IA sur l’appareil répondait par une erreur « grammar matcher »\n\n\n- **Corrigé : « Failed to initialize the grammar matcher for response format `json_object`: Cannot pass non-string to\n  std::string ».** Le modèle se chargeait bien, mais la première demande (correction F7, Quiz IA F8, mise en forme) échouait :\n  le moteur WebLLM exige un schéma pour garantir une réponse JSON et Alixo ne lui en donnait pas. Alixo fournit désormais ce\n  schéma (les réponses restent du JSON garanti) et, si la grammaire échouait malgré tout sur un appareil, recommence sans\n  contrainte : les consignes demandent déjà du JSON et Alixo sait l’extraire de la réponse.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.36.2"
   }
  ]
 }
