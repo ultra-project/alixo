@@ -523,7 +523,7 @@ window.AlixoFiles = (() => {
         <span class="row-where">partagé</span><span class="row-date">${it.meta != null ? libRowMeta(it) : f.createdAt ? fmtRowDate(f.createdAt) : ''}</span><span class="row-acts"></span></button>`;
   }
   const sideTreeHTML = fid => inFolder(fid).map(f => `<div class="tree-row doc file"><button class="tree-caret leaf">▶</button><button class="tree-label" data-file="${f.id}" title="Ouvrir le fichier">${iconHTML(f.name, 'mini')}<span class="tree-name">${esc(f.name)}</span></button></div>`).join('');
-  const libTreeHTML = fid => inFolder(fid).map(f => `<div class="tn"><button class="tn-card tn-doc tn-file" data-file="${f.id}" draggable="true">${iconHTML(f.name, 'mini')}<span class="tn-name">${esc(f.name)}</span></button></div>`).join('');
+  const libTreeHTML = fid => inFolder(fid).map(f => `<div class="tn"><button class="tn-card tn-doc tn-file" data-file="${f.id}" draggable="true">${iconHTML(f.name, 'mini')}<span class="tn-name" title="${esc(f.name)}">${esc(f.name)}</span></button></div>`).join('');
   const count = fid => inFolder(fid).length;
   const subtreeCount = fid => { const ids = new Set(descendantIds(fid)); return files().filter(f => ids.has(f.folderId)).length; };
 

@@ -122,3 +122,6 @@ button.xp-crumb:hover { background: var(--hover); color: var(--ink); }
   .xp-dlg .dlg-foot { flex-wrap: wrap; }
   .xp-sel { flex-basis: 100%; }
 }
+/* emplacement actuel de l'élément : « Déjà dans ce dossier » reste lisible, le chemin se coupe d'abord */
+.xp-sel-path { min-width: 0; }
+.xp-sel .xp-already { flex: none; color: var(--ink-2); font-weight: 600; }

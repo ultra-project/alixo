@@ -19,7 +19,21 @@ window.AlixoSync = (() => {
 
   const uid = A.account().uid;
   const db = firebase.firestore();
-  try { db.enablePersistence({ synchronizeTabs: false }).catch(() => {}); } catch { /* déjà actif */ }
+  /* cache hors ligne (IndexedDB) : un seul appel par page, quel que soit le nombre d'évaluations de ce module (garde posée
+     sur l'espace de noms firebase, partagé par toute la page). La version compat embarquée (10.14.1) n'expose pas
+     persistentLocalCache() (FirestoreSettings.localCache) : enablePersistence reste l'API disponible. Son avertissement de
+     dépréciation est écrit de façon synchrone par le journal de Firestore pendant l'appel : niveau « error » le temps de
+     l'appel, puis retour à « warn » (les autres avertissements restent visibles). */
+  if (!firebase.__alixoPersistence) {
+    firebase.__alixoPersistence = true;
+    const quiet = typeof firebase.firestore.setLogLevel === 'function';
+    try {
+      if (quiet) firebase.firestore.setLogLevel('error');
+      db.enablePersistence({ synchronizeTabs: false }).catch(() => {});
+    } catch { /* déjà actif */ } finally {
+      if (quiet) firebase.firestore.setLogLevel('warn');
+    }
+  }
 
   const userRef = db.collection('users').doc(uid);
   const docsRef = userRef.collection('docs');

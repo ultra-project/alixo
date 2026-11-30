@@ -337,7 +337,7 @@
   <button data-menu="font" class="tb-font" title="Police d’écriture : de tout le document, ou du texte sélectionné"><span class="tb-fontname">Alixo</span><span class="tcaret">▾</span></button>
   <div class="fsize" title="Taille du texte">
     <button data-fs="-" title="Réduire la taille (Ctrl+Maj+<)">−</button>
-    <input id="fs-input" value="11" inputmode="decimal" maxlength="4" aria-label="Taille du texte (points)" title="Taille du texte, en points comme dans Word (police 11 par défaut)">
+    <input id="fs-input" value="11" placeholder="—" inputmode="decimal" maxlength="4" aria-label="Taille du texte (points)" title="Taille du texte, en points comme dans Word (police 11 par défaut)">
     <button data-fs="+" title="Augmenter la taille (Ctrl+Maj+>)">+</button>
   </div>
   <span data-zoom-mount="doc"></span>
@@ -434,7 +434,7 @@
 <!-- Suggestion de résultat de calcul (Tab pour accepter) -->
 <div id="calc-ghost" hidden></div>
 
-<div id="toast" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- Sommaire généré à l'export PDF -->
 <div id="print-summary"></div>

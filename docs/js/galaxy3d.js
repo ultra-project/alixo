@@ -131,7 +131,7 @@ window.AlixoGalaxy3D = (() => {
       it.mesh.userData.id = n.id;
       scene.add(it.mesh); if (it.glow) scene.add(it.glow); if (it.ring) scene.add(it.ring);
       if (n.kind === 'root' || n.kind === 'folder' || core.nodes.length <= 40) {
-        const l = document.createElement('div'); l.className = 'gx-label ' + n.kind; l.textContent = n.count ? `${n.label} · ${n.count}` : n.label; labelsEl.appendChild(l); it.label = l;
+        const l = document.createElement('div'); l.className = 'gx-label ' + n.kind; const sh = core.short || (x => x); l.textContent = n.count ? `${sh(n.label)} · ${n.count}` : sh(n.label); labelsEl.appendChild(l); it.label = l;
       }
       items.set(n.id, it);
     }
@@ -239,7 +239,7 @@ window.AlixoGalaxy3D = (() => {
       // étiquette éphémère pour une séance survolée quand il y en a beaucoup
       let l = labelsEl.querySelector('.gx-label.tmp');
       if (!l) { l = document.createElement('div'); l.className = 'gx-label tmp doc hover'; labelsEl.appendChild(l); }
-      l.textContent = hover.label;
+      l.textContent = core.short ? core.short(hover.label, 60) : hover.label;
       v.copy(items.get(hover.id).mesh.position); v.y -= hover.r * 1.6; v.project(camera);
       l.style.transform = `translate(-50%, 0) translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px)`;
     } else { const l = labelsEl.querySelector('.gx-label.tmp'); if (l) l.remove(); }

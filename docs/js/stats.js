@@ -20,11 +20,14 @@ window.AlixoStats = (() => {
   };
   const blocksOf = d => (typeof allPageBlocks === 'function' ? allPageBlocks(d, false) : (d.blocks || []));
 
-  /* statistiques de la semaine en cours (lundi → aujourd'hui) + comparaison avec la semaine passée */
+  /* statistiques de la semaine en cours (lundi → aujourd'hui) + comparaison avec la MÊME PÉRIODE de la semaine passée
+     (lundi dernier → même jour de la semaine dernière, inclus) : un lundi soir n'est plus comparé à une semaine entière.
+     Les blocs ne portent qu'une date au jour (b.day / b.mod), la comparaison se fait donc au jour près. */
   function compute() {
     const now = new Date();
     const monday = mondayOf(now), mk = dayKey(monday);
     const prevMonday = new Date(monday); prevMonday.setDate(prevMonday.getDate() - 7); const pk = dayKey(prevMonday);
+    const prevSame = new Date(now); prevSame.setDate(prevSame.getDate() - 7); const pe = dayKey(prevSame);   // borne haute (incluse)
     const perDay = {}; DOWS.forEach((_, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); perDay[dayKey(d)] = 0; });
     let wordsWeek = 0, wordsPrev = 0, blocksWeek = 0;
     const docsWeek = new Set(), docsPrev = new Set();
@@ -34,7 +37,7 @@ window.AlixoStats = (() => {
         if (!k) continue;
         const w = blockWords(b);
         if (k >= mk) { wordsWeek += w; blocksWeek++; docsWeek.add(d.id); if (k in perDay) perDay[k] += w; }
-        else if (k >= pk) { wordsPrev += w; docsPrev.add(d.id); }
+        else if (k >= pk && k <= pe) { wordsPrev += w; docsPrev.add(d.id); }
       }
       if ((d.updatedAt || 0) >= monday.getTime()) docsWeek.add(d.id);
     }
@@ -59,12 +62,17 @@ window.AlixoStats = (() => {
     const prenom = acc && acc.name && !/@/.test(acc.name) ? acc.name.split(/\s+/)[0] : '';
     return `${hello}${prenom ? ' ' + prenom : ''}`;
   }
-  function trend(cur, prev, unit) {
-    if (!prev && !cur) return '';
-    if (!prev) return `<span class="wk-trend up">nouveau</span>`;
+  /* évolution par rapport à la même période de la semaine passée ; rien quand la base est nulle ou trop faible
+     (min : 50 mots, 3 séances) — un « +900 % » sur 4 mots n'apprend rien */
+  function trend(cur, prev, min = 1) {
+    if (!prev || prev < min) return '';
     const p = Math.round((cur - prev) / prev * 100);
-    if (Math.abs(p) < 5) return `<span class="wk-trend">comme la semaine passée</span>`;
-    return `<span class="wk-trend ${p > 0 ? 'up' : 'down'}">${p > 0 ? '+' : ''}${p} % vs semaine passée${unit ? '' : ''}</span>`;
+    const tip = 'Comparé à la même période de la semaine dernière (du lundi au même jour)';
+    /* texte court à l'écran (masqué aux lecteurs d'écran), phrase complète pour eux ; une baisse n'est pas une faute : gris foncé
+       gras (.fall), pas le rouge d'alerte */
+    const per = 'par rapport à la même période la semaine dernière';
+    if (Math.abs(p) < 5) return `<span class="wk-trend" title="${tip}"><span aria-hidden="true">stable par rapport à la sem.&nbsp;passée</span><span class="wk-sr">Stable ${per}</span></span>`;
+    return `<span class="wk-trend ${p > 0 ? 'up' : 'fall'}" title="${tip}"><span aria-hidden="true">${p > 0 ? '+' : '−'}${Math.abs(p)}&nbsp;% par rapport à la sem.&nbsp;passée</span><span class="wk-sr">En ${p > 0 ? 'hausse' : 'baisse'} de ${Math.abs(p)}&nbsp;% ${per}</span></span>`;
   }
 
   function open(manual) {
@@ -74,7 +82,7 @@ window.AlixoStats = (() => {
     const bars = Object.entries(s.perDay).map(([k, v], i) => `<div class="wk-bar ${i === s.dayIndex ? 'today' : ''} ${i > s.dayIndex ? 'future' : ''}" title="${esc(DOWS[i])} : ${fmtN(v)} mot${v > 1 ? 's' : ''}"><i style="height:${Math.max(v ? 6 : 2, Math.round(v / max * 64))}px"></i><span>${DOWS[i]}</span></div>`).join('');
     const hm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     const nextTxt = s.next ? `${esc(s.next.ev.title)} · ${s.next.start.toLocaleDateString('fr-FR', { weekday: 'long' })} ${hm(s.next.start)}${s.next.ev.lieu ? ' · ' + esc(s.next.ev.lieu) : ''}` : '';
-    const msg = !s.wordsWeek && !s.docsWeek ? 'La semaine commence : ouvrez une séance et écrivez vos premières lignes.' : s.wordsWeek > s.wordsPrev ? 'Vous écrivez plus que la semaine dernière — continuez sur cette lancée.' : s.streak >= 3 ? `${s.streak} jours d’affilée avec des notes : belle régularité.` : 'Chaque ligne compte — bonnes révisions.';
+    const msg = !s.wordsWeek && !s.docsWeek ? 'La semaine commence : ouvrez une séance et écrivez vos premières lignes.' : s.wordsPrev >= 50 && s.wordsWeek > s.wordsPrev ? 'Vous écrivez plus que la semaine dernière — continuez sur cette lancée.' : s.streak >= 3 ? `${s.streak} jours d’affilée avec des notes : belle régularité.` : 'Chaque ligne compte — bonnes révisions.';
     const ov = document.createElement('div');
     ov.id = 'wkov';
     ov.innerHTML = `<div class="wk-card" role="dialog" aria-label="Bilan de la semaine">
@@ -82,8 +90,8 @@ window.AlixoStats = (() => {
       <div class="wk-hello">${esc(greeting())} <span class="wk-wave">👋</span></div>
       <div class="wk-sub">Cette semaine, depuis lundi ${s.monday.getDate()} ${MONTHS_FR[s.monday.getMonth()]} :</div>
       <div class="wk-tiles">
-        <div class="wk-tile"><b>${fmtN(s.wordsWeek)}</b><span>mot${s.wordsWeek > 1 ? 's' : ''} écrit${s.wordsWeek > 1 ? 's' : ''}</span>${trend(s.wordsWeek, s.wordsPrev)}</div>
-        <div class="wk-tile"><b>${s.docsWeek}</b><span>séance${s.docsWeek > 1 ? 's' : ''} travaillée${s.docsWeek > 1 ? 's' : ''}</span>${s.created ? `<span class="wk-trend">${s.created} créée${s.created > 1 ? 's' : ''}</span>` : trend(s.docsWeek, s.docsPrev)}</div>
+        <div class="wk-tile"><b>${fmtN(s.wordsWeek)}</b><span>mot${s.wordsWeek > 1 ? 's' : ''} écrit${s.wordsWeek > 1 ? 's' : ''}</span>${trend(s.wordsWeek, s.wordsPrev, 50)}</div>
+        <div class="wk-tile"><b>${s.docsWeek}</b><span>séance${s.docsWeek > 1 ? 's' : ''} travaillée${s.docsWeek > 1 ? 's' : ''}</span>${s.created ? `<span class="wk-trend">${s.created} créée${s.created > 1 ? 's' : ''}</span>` : trend(s.docsWeek, s.docsPrev, 3)}</div>
         <div class="wk-tile"><b>${fmtH(s.hours)}</b><span>de cours à l’agenda</span>${s.hours ? `<span class="wk-trend">${fmtH(s.hoursDone)} déjà passées</span>` : '<span class="wk-trend">agenda vide</span>'}</div>
         <div class="wk-tile ${s.td.late ? 'warn' : ''}"><b>${s.td.open}</b><span>tâche${s.td.open > 1 ? 's' : ''} à faire</span><span class="wk-trend ${s.td.late ? 'down' : ''}">${s.td.late ? `${s.td.late} en retard` : s.td.today ? `${s.td.today} pour aujourd’hui` : s.td.doneWeek ? `${s.td.doneWeek} faite${s.td.doneWeek > 1 ? 's' : ''} cette semaine` : 'rien d’urgent'}</span></div>
       </div>

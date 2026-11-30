@@ -244,3 +244,23 @@ a:where(:not(#doc a, .sl-slide a, .lnk, .cta, .tbtn)) { color: var(--accent-ink)
 
 /* mode agenda / partages / tâches : rien ne change de plus que l'entête (déjà masquée par styles.css) */
 body.lib-agenda #lib-main { padding-top: 22px; }
+
+/* Noms longs : jamais coupés net ni étalés — « … » (1 ligne, 2 lignes au plus sur les cartes de dossier), nom complet au
+   survol (attribut title posé par js/app.js). */
+.folder-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.lib-path { flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+.lib-path > button, .lib-path > span:not(.psep) { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-path > button:first-child { flex: none; }
+.lib-path .psep { flex: none; }
+.lib-head > div:first-child { min-width: 0; }
+.lib-row .row-title .row-ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ctxmenu.cm-create { max-width: min(380px, calc(100vw - 24px)); }
+#ctxmenu.cm-create .cm-title { max-width: none; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.sr-item .sr-top { min-width: 0; }
+.sr-item .mat-chip { flex: 0 1 auto; max-width: 40%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-item .sr-doc { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-item .sr-snippet { overflow-wrap: anywhere; }
+/* vue Arbre : cartes de largeur bornée, nom coupé par « … » (plus de nom tranché net au bord droit) */
+.tn-card { max-width: 280px; }
+.tn-card .tn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-card .tn-count { flex: none; }

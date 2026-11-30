@@ -405,7 +405,73 @@ window.AlixoNest = (() => {
     if (!ok && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(blockTableText(copy)).catch(() => {});
     toast('Tableau copié — Ctrl+V pour le coller (dans le cours, une case, un encadré, ou dans Word / Excel)');
   }
-  /* grille collée depuis Excel, Word, une page web ou une sélection de cases : [[html]] ou null */
+  /* <table> collé → { rows: [[html]], head } : cases fusionnées (colspan / rowspan) dépliées en cases vides pour garder les
+     colonnes alignées ; contenu de chaque case assaini par htmlToLines (texte et mise en forme simple, jamais d'attributs ni de
+     styles) ; au plus 200 rangs × 50 colonnes (comme AlixoSanitize) ; en-tête : premier rang dans <thead> ou fait de <th> */
+  const MAX_R = 200, MAX_C = 50;
+  function tableGrid(t) {
+    const trs = [...t.rows].filter(tr => tr.closest('table') === t).slice(0, MAX_R);
+    const grid = [];
+    trs.forEach((tr, r) => {
+      const row = grid[r] = grid[r] || [];
+      let c = 0;
+      for (const cell of tr.cells) {
+        while (row[c] !== undefined) c++;
+        if (c >= MAX_C) break;
+        const cs = Math.min(MAX_C - c, Math.max(1, +cell.colSpan || 1)), rs = Math.min(trs.length - r, Math.max(1, +cell.rowSpan || 1));
+        const v = (htmlToLines(cell.innerHTML) || []).join('<br>');
+        for (let i = 0; i < rs; i++) for (let k = 0; k < cs; k++) (grid[r + i] = grid[r + i] || [])[c + k] = i === 0 && k === 0 ? v : '';
+        c += cs;
+      }
+    });
+    const rows = grid.map(row => Array.from(row, x => x || '')).filter(r => r.length);
+    if (!rows.length) return null;
+    const first = trs[0];
+    const head = rows.length > 1 && !!first && (first.parentElement.tagName === 'THEAD' || (first.cells.length > 0 && [...first.cells].every(c => c.tagName === 'TH')));
+    return { rows, head };
+  }
+  /* collage d'une page web, de Word, de Google Docs… où un ou plusieurs tableaux côtoient du texte : blocs dans l'ordre —
+     paragraphes (titres, listes reconnus comme pour un collage de lignes) et vrais blocs tableau ; null s'il n'y a pas de tableau.
+     Un tableau d'une seule case (mise en page) est déplié en texte. */
+  /* plafond global par collage (en plus de 200 × 50 par tableau) : au-delà, collage texte habituel */
+  const MAX_TABLES = 20, MAX_CELLS = 20000;
+  function blocksFromClipboard(html) {
+    if (!html || !/<table[\s>]/i.test(html)) return null;
+    let parsed = null; try { parsed = new DOMParser().parseFromString(html, 'text/html'); } catch { parsed = null; }
+    if (!parsed) return null;
+    /* marqueurs internes U+E000 / U+E001 : retirés des nœuds texte APRÈS l'analyse (une entité &#57344; est décodée par
+       DOMParser) ; le marqueur porte en plus un jeton aléatoire propre à ce collage, impossible à deviner depuis le HTML collé */
+    const tw = parsed.createTreeWalker(parsed.body, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) if (/[\uE000\uE001]/.test(n.data)) n.data = n.data.replace(/[\uE000\uE001]/g, '');
+    const nonce = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    const grids = [];
+    let cells = 0;
+    for (const t of [...parsed.body.querySelectorAll('table')]) {
+      if (!t.isConnected || (t.parentElement && t.parentElement.closest('table'))) continue;
+      const g = tableGrid(t);
+      const box = parsed.createElement('div');
+      if (g && (g.rows.length > 1 || g.rows[0].length > 1)) {
+        cells += g.rows.reduce((s, r) => s + r.length, 0);
+        if (grids.length + 1 > MAX_TABLES || cells > MAX_CELLS) return { tooBig: true };
+        box.textContent = '\uE000' + nonce + ':' + grids.length + '\uE001'; grids.push(g);
+      }
+      else [...t.querySelectorAll('td, th')].filter(c => c.closest('table') === t).forEach(c => { const p = parsed.createElement('div'); p.append(...c.childNodes); box.append(p); });
+      t.replaceWith(box);
+    }
+    if (!grids.length) return null;
+    const lines = htmlToLines(parsed.body.innerHTML) || [];
+    const out = [];
+    let prev = null;
+    for (const l of lines) {
+      const m = /^\uE000([a-z0-9]+):(\d+)\uE001$/.exec(l.trim());
+      let nb;
+      if (m && m[1] === nonce && grids[+m[2]]) { const g = grids[+m[2]]; nb = { type: 'table', rows: squareUp(g.rows), head: g.head }; }
+      else { nb = Object.assign({ type: 'p' }, patternFromLine(l.replace(/[\uE000\uE001]/g, ''), prev)); delete nb.cut; }
+      out.push(nb); prev = nb;
+    }
+    return out.some(b => b.type === 'table') ? out : null;
+  }
+  /* grille collée depuis Excel, Word, une page web ou une sélection de cases : [[html]] ou null (head : premier rang d'en-tête) */
   function gridFromClipboard(html, text) {
     if (html && /<table[\s>]/i.test(html)) {
       let parsed = null; try { parsed = new DOMParser().parseFromString(html, 'text/html'); } catch { parsed = null; }
@@ -415,9 +481,8 @@ window.AlixoNest = (() => {
           const t = tables[0];
           const outside = (parsed.body.textContent || '').replace(/\s+/g, '').length - (t.textContent || '').replace(/\s+/g, '').length;
           if (outside <= 0) {
-            const rows = [...t.rows].filter(tr => tr.closest('table') === t).map(tr => [...tr.cells].map(c => (htmlToLines(c.innerHTML) || []).join('<br>')));
-            const grid = rows.filter(r => r.length);
-            if (grid.length) return grid;
+            const tg = tableGrid(t);
+            if (tg) { const grid = tg.rows; if (tg.head) grid.head = true; return grid; }
           }
         }
       }
@@ -451,7 +516,15 @@ window.AlixoNest = (() => {
     if (alx) return false;   // autres blocs Alixo : collage habituel
 
     const grid = gridFromClipboard(html, text);
-    if (!grid) return false;
+    if (!grid) {
+      // tableau(x) entourés de texte (page web, Word, Google Docs), dans le texte du cours : paragraphes + vrais blocs tableau
+      if (!kind && field.classList.contains('btxt') && !(info && info.part)) {
+        const arr2 = blocksFromClipboard(html);
+        if (arr2 && arr2.tooBig) { setTimeout(() => toast('Trop de tableaux : collé en texte'), 0); return false; }   // après le toast du collage habituel
+        if (arr2) { insertBlocksAtCaret(arr2); const n = arr2.filter(x => x.type === 'table').length; toast(n > 1 ? `${n} tableaux collés` : 'Tableau collé'); return true; }
+      }
+      return false;
+    }
     const g = squareUp(grid);
     // dans un tableau imbriqué : la grille remplit les cases à partir de la case courante
     if (info && info.part && info.part.matches('td')) {
@@ -490,8 +563,9 @@ window.AlixoNest = (() => {
       return true;
     }
     if (field.classList.contains('btxt')) {
-      if (isEmptyPara(b)) { resetBlock(b, { type: 'table', rows: g, head: false }); touch(); renderBlocks('__none'); focusTableCell(b.id, 0, 0); }
-      else insertBlocksAtCaret([{ type: 'table', rows: g, head: false }]);
+      const head = !!grid.head && g.length > 1;
+      if (isEmptyPara(b)) { resetBlock(b, { type: 'table', rows: g, head }); touch(); renderBlocks('__none'); focusTableCell(b.id, 0, 0); }
+      else insertBlocksAtCaret([{ type: 'table', rows: g, head }]);
       toast(`Tableau collé (${g.length} × ${g[0].length})`);
       return true;
     }

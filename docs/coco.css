@@ -86,7 +86,7 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
 .coco-act svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 1.52 : « Supprimer » d'une confirmation de Coco */
 .coco-act.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
-.coco-act.danger:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+.coco-act.danger:hover { background: var(--danger-solid, #c04343); border-color: var(--danger-solid, #c04343); color: #fff; }
 @keyframes coco-caret { 50% { opacity: 0; } }
 @keyframes coco-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -128,7 +128,7 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
 .coco-send { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; border: none; background: var(--tint); color: #fff; font: 650 13px var(--font-ui); cursor: pointer; transition: filter .12s, background .15s; }
 .coco-send:hover:not(:disabled) { filter: brightness(1.08); }
 .coco-send:disabled { opacity: .45; cursor: default; }
-.coco-send.stop { background: var(--danger); }
+.coco-send.stop { background: var(--danger-solid, #c04343); }
 .coco-under { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 2px 0; }
 .coco-privacy { margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.4; }
 .coco-privacy a { color: var(--ink-2); }

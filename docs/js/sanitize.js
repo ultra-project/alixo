@@ -478,7 +478,7 @@ window.AlixoSanitize = (() => {
       }
       case 'timer': {
         o.mode = b.mode === 'up' ? 'up' : 'down';
-        o.secs = int(b.secs, 0, 360000) || 0;
+        o.secs = int(b.secs, 0, 36000) || 0;
         const l = plain(b.label, 80); if (l) o.label = l;
         break;
       }

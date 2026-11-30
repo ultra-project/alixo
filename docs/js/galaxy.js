@@ -34,6 +34,8 @@ window.AlixoGalaxy = (() => {
   /* ---------------- couleurs du thème ---------------- */
   const css = (name, fb) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fb; };
   const isDark = () => document.documentElement.dataset.theme === 'dark';
+  /* noms longs : libellé tronqué (26 caractères + « … ») ; nom complet au survol (étiquette d'une séance, infobulle) */
+  const short = (s, n = 26) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
   function theme() {
     const dark = isDark();
     return {
@@ -238,7 +240,7 @@ window.AlixoGalaxy = (() => {
         // étiquette
         const fs = a.kind === 'root' ? 14 : 12.5;
         ctx.font = `${a.kind === 'root' ? 650 : 600} ${fs}px ${css('--font-ui', 'sans-serif')}`; ctx.textAlign = 'center';
-        const label = a.count ? `${a.label}  ·  ${a.count}` : a.label;
+        const label = a.count ? `${short(a.label)}  ·  ${a.count}` : short(a.label);
         const tw = ctx.measureText(label).width + 14;
         ctx.fillStyle = th.dark ? 'rgba(10,13,20,.72)' : 'rgba(255,255,255,.82)';
         roundRect(x - tw / 2, y + r + 6, tw, fs + 8, 6); ctx.fill();
@@ -258,7 +260,7 @@ window.AlixoGalaxy = (() => {
         if (a.pinned) { ctx.strokeStyle = `rgba(${rgb},0.9)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 6.2832); ctx.stroke(); }
         if (on || cam.z >= 1.55 || nodes.length <= 40) {
           ctx.font = `${on ? 600 : 500} 11.5px ${css('--font-ui', 'sans-serif')}`; ctx.textAlign = 'left';
-          const label = a.label.length > 42 ? a.label.slice(0, 40) + '…' : a.label;
+          const label = short(a.label, on && hover === a ? 60 : 26);
           if (on) { const tw = ctx.measureText(label).width + 12; ctx.fillStyle = th.dark ? 'rgba(10,13,20,.85)' : 'rgba(255,255,255,.92)'; roundRect(x + r + 6, y - 10, tw, 20, 5); ctx.fill(); }
           ctx.fillStyle = on ? th.ink : th.ink2; ctx.fillText(label, x + r + 12, y + 0.5);
         }
@@ -306,6 +308,8 @@ window.AlixoGalaxy = (() => {
       if (drag) { drag.x = (px - W / 2) / cam.z + cam.x - (drag.fx || 0); drag.y = (py - H / 2) / cam.z + cam.y - (drag.fy || 0); drag.moved = true; return; }
       if (pan) { cam.tx = cam.x = pan.cx - (px - pan.px) / cam.z; cam.ty = cam.y = pan.cy - (py - pan.py) / cam.z; pan.moved = true; return; }
       hover = nodeAt(px, py);
+      const tip = hover && short(hover.label) !== hover.label ? hover.label : '';   // nom complet au survol
+      if (canvas.title !== tip) canvas.title = tip;
       canvas.style.cursor = hover ? (hover.kind === 'root' ? 'grab' : 'pointer') : 'grab';
       if (pressed && !pressed.moved) { const dx = px - pressed.px, dy = py - pressed.py; if (dx * dx + dy * dy > 16) { pressed.moved = true; if (pressed.n) { drag = pressed.n; drag.moved = false; } else pan = { px: pressed.px, py: pressed.py, cx: cam.x, cy: cam.y, moved: true }; } }
     });
@@ -371,7 +375,7 @@ window.AlixoGalaxy = (() => {
   }
   const related = (a, b) => a === b || links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
   /* cœur exposé au rendu 3D : nœuds, liens, simulation, actions */
-  const core = { get nodes() { return nodes; }, get links() { return links; }, step, bbox, related, activate, contextFor, setDrag: n => { drag = n; } };
+  const core = { get nodes() { return nodes; }, get links() { return links; }, short, step, bbox, related, activate, contextFor, setDrag: n => { drag = n; } };
   const use3D = () => state.settings.galaxy3d !== false && !!window.AlixoGalaxy3D && AlixoGalaxy3D.supported();
   const is3D = () => use3D() && window.AlixoGalaxy3D && AlixoGalaxy3D.active;
   function resize() {

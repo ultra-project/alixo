@@ -61,6 +61,7 @@
   --tint-soft: color-mix(in srgb, var(--tint) 12%, transparent);
 
   --ok: #2e8b6a; --warn: #b3762a; --danger: #c04343;
+  --danger-solid: #c04343;       /* fond plein sous un texte blanc (5,09:1) : identique dans les deux thèmes */
   --c-demand: #b0483f; --c-supply: #2f7d68; --c-third: #3d6bb5;
 
   /* 1.43 : catégories du stockage (Paramètres › Compte) */
@@ -86,6 +87,7 @@ html[data-theme="dark"] {
   --accent-ink: #a9b8ff;
   --tint-soft: color-mix(in srgb, var(--tint) 20%, transparent);
   --c-demand: #d8756b; --c-supply: #52ab90; --c-third: #6d95d8;
+  --danger: #f07b7b;             /* texte rouge sur surface sombre : 6,6:1 (#c04343 n'y faisait que 3,5:1) */
   --stor-cours: #6fa3cc; --stor-slides: #e0915f; --stor-sheet: #52ab90; --stor-board: #a58ad8;
   --stor-quiz: #e07ba5; --stor-imgs: #5fbcd8; --stor-files: #d6ae55; --stor-meta: #80868b;
 }
@@ -433,6 +435,9 @@ body.split #toolbar > *, body.pane #toolbar > * { flex: none; }
 #docwrap.no-anim { transition: none; scroll-behavior: auto; }
 #view-editor.plan-open #docwrap { padding-left: 292px; }
 #view-editor.math-open #docwrap { padding-right: 344px; }
+/* 1.59 : vue par pages (feuille A4 de largeur fixe) dans une fenêtre étroite : le volet de droite ne réserve que la place libre à
+   côté de la feuille — la marge fixe de 344 px ajoutait un défilement horizontal (panneau Symboles, minuteurs…) */
+body.pages-mode #view-editor.math-open #docwrap { padding-right: clamp(28px, 100% - 824px, 344px); }
 /* Feuille au format A4 (794 × 1123 px à 96 dpi), marges ~2 cm — comme Google Docs */
 #doc {
   width: min(794px, 100%); margin: 0 auto;
@@ -774,6 +779,13 @@ mark, .hl { background: color-mix(in srgb, #e9c46a 55%, transparent); border-rad
   box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
 }
 .sm-sect { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); padding: 8px 10px 4px; }
+/* requête tapée après « / » : visible telle quelle, en tête du menu (elle n'entre dans le texte qu'à la fermeture sans choix) */
+.sm-query { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 4px; padding: 9px 12px 8px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--ink); white-space: pre-wrap; word-break: break-all; }
+.sm-q-slash { color: var(--ink-3); margin-right: 1px; }
+.sm-q-caret { display: inline-block; width: 1.5px; height: 1.05em; margin-left: 1px; vertical-align: text-bottom; background: var(--tint, currentColor); animation: smCaret 1s steps(1) infinite; }
+@keyframes smCaret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sm-q-caret { animation: none; } }
+.sm-hint { font-size: 12px; color: var(--ink-3); padding: 2px 10px 6px; }
 .sm-item {
   width: 100%; display: flex; align-items: center; gap: 11px; text-align: left;
   padding: 7px 9px; border-radius: 6px; font-size: 13.5px; font-weight: 540;
@@ -824,7 +836,7 @@ mark, .hl { background: color-mix(in srgb, #e9c46a 55%, transparent); border-rad
   padding: 8px 13px; border-radius: 6px; background: var(--tint); color: #fff; font-weight: 600; font-size: 13px;
 }
 :is(#popover, .po-scope) .pobtn:hover { filter: brightness(1.1); }
-:is(#popover, .po-scope) .pobtn.danger { background: var(--danger); }
+:is(#popover, .po-scope) .pobtn.danger { background: var(--danger-solid); }
 :is(#popover, .po-scope) .po-confirm-text { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
 /* liste de dossiers (Déplacer vers…) */
 :is(#popover, .po-scope) .po-move { max-height: 300px; overflow-y: auto; }
@@ -1667,7 +1679,7 @@ body.printing .cards-tools { display: none !important; }
 .ln-agenda:hover { background: var(--hover); color: var(--ink); }
 .ln-agenda.active { background: var(--tint-soft); color: var(--ink); font-weight: 600; }
 .ln-agenda .ln-cal { width: 26px; height: 28px; flex: none; border-radius: 6px; border: 1.5px solid var(--danger); display: flex; flex-direction: column; align-items: center; overflow: hidden; background: var(--surface); }
-.ln-agenda .ln-cal b { display: block; width: 100%; font-size: 7px; line-height: 9px; text-align: center; background: var(--danger); color: #fff; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.ln-agenda .ln-cal b { display: block; width: 100%; font-size: 7px; line-height: 9px; text-align: center; background: var(--danger-solid); color: #fff; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
 .ln-agenda .ln-cal span { font-size: 13px; line-height: 17px; font-weight: 700; color: var(--ink); }
 .ln-agenda .ln-next { margin-left: auto; font-size: 11px; color: var(--ink-3); font-weight: 600; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ln-agenda .ln-next.live { color: var(--ok); }
@@ -1692,7 +1704,7 @@ body.lib-agenda .lib-head { display: none; }
 .ag-cell:hover { background: var(--hover); }
 .ag-cell.sel { box-shadow: inset 0 0 0 2px var(--tint); }
 .ag-dnum { align-self: flex-end; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--ink); }
-.ag-cell.today .ag-dnum { background: var(--danger); color: #fff; }
+.ag-cell.today .ag-dnum { background: var(--danger-solid); color: #fff; }
 .ag-ev { display: flex; align-items: center; gap: 5px; width: 100%; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; color: var(--ink); text-align: left; overflow: hidden; white-space: nowrap; background: color-mix(in srgb, var(--ec) 14%, transparent); }
 .ag-ev:hover { background: color-mix(in srgb, var(--ec) 28%, transparent); }
 .ag-ev .ag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ec); flex: none; }
@@ -1810,6 +1822,8 @@ body.lib-agenda .lib-head { display: none; }
 /* objets non éditables dans le flux : sélection visible */
 .block.formula, .block.graph, .block.table, .block.img { position: relative; }
 .block.objsel { outline: 2px solid var(--tint); outline-offset: 3px; border-radius: 4px; }
+/* Ctrl+A : les objets (séparateur, tableau, image…), dont la sélection native est invisible, sont teintés comme le texte sélectionné */
+@media screen { #blocks.selall > .block[contenteditable=false], #blocks.selall > .block.table, #blocks.selall > .block.img { background: color-mix(in srgb, var(--tint) 25%, transparent); border-radius: 4px; } }
 .block.objsel .graph-card, .block.objsel .frender { background: var(--tint-soft); }
 /* 1.53 : blocs-conteneurs de texte (cartes, frise) sélectionnés comme objet (Échap, flèches) : une barre discrète à gauche plutôt
    qu'un cadre autour de tout le bloc */
@@ -1906,10 +1920,11 @@ body.mobile #imgbar .ib-size { width: auto; }
 #docwrap.img-drop #doc { outline: 2px dashed var(--tint); outline-offset: -6px; }
 
 /* barre d'outils : taille de police */
-#toolbar .fsize { display: flex; align-items: center; gap: 0; border: 1px solid var(--border); border-radius: 6px; height: 30px; overflow: hidden; }
-#toolbar .fsize button { width: 26px; height: 28px; border-radius: 0; font-size: 15px; }
-#toolbar .fsize input { width: 40px; height: 28px; border: none; border-left: 1px solid var(--border); border-right: 1px solid var(--border); background: none; text-align: center; font-size: 13px; font-weight: 600; outline: none; color: var(--ink); }
+#toolbar .fsize { display: flex; align-items: center; gap: 0; border: 1px solid var(--border); border-radius: 6px; height: 30px; overflow: hidden; flex: none; }   /* jamais serrée : « − », la taille et « + » restent entiers */
+#toolbar .fsize button { width: 26px; height: 28px; border-radius: 0; font-size: 15px; flex: none; }
+#toolbar .fsize input { width: 44px; min-width: 44px; flex: none; box-sizing: border-box; padding: 0 2px; height: 28px; border: none; border-left: 1px solid var(--border); border-right: 1px solid var(--border); background: none; text-align: center; font-size: 13px; font-weight: 600; outline: none; color: var(--ink); }
 #toolbar .fsize input:focus { background: var(--tint-soft); }
+#toolbar .fsize input:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 #toolbar button.on { background: var(--tint-soft); color: var(--tint); }
 #toolbar .tlabel sup, #toolbar .tlabel sub { font-size: .7em; }
 #toolbar [data-list] svg circle { stroke: none; }
@@ -2272,6 +2287,12 @@ body.health .only-health { display: inline-flex !important; }
 .chart-card { border: 1px solid var(--border); border-radius: var(--r); background: var(--paper); padding: 10px 12px 8px; }
 .chart-card .cwrap svg { display: block; width: 100%; height: auto; }
 /* 1.53 : position, fond et affichage (survol / sélection) dans la règle groupée des barres d'outils de blocs (voir .cards-tools) */
+/* 1.59 : exception pour le graphique — sa barre (12 boutons) superposée sous le bloc recouvrait le bloc suivant (et le texte en
+   cours de saisie quand le graphique restait sélectionné). Elle reste dans la carte, à une place réservée, et n'est que rendue
+   visible au survol / à la sélection : la hauteur du bloc ne bouge pas, rien n'est recouvert, retour à la ligne si étroit. */
+.block.chart .chart-tools { position: static; display: flex; flex-wrap: wrap; white-space: normal; visibility: hidden; margin-top: 6px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+.block.chart:is(:hover, :focus-within, .objsel) .chart-tools { visibility: visible; }
+body.printing .block.chart .chart-tools { display: none; }
 .chart-tools button { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--ink-2); font-family: var(--font-ui); display: inline-flex; align-items: center; gap: 4px; }
 .chart-tools button svg { width: 15px; height: 15px; }
 .chart-tools button:hover { background: var(--hover); color: var(--ink); }
@@ -2306,6 +2327,10 @@ body.health .only-health { display: inline-flex !important; }
 .cg-actions button { padding: 4px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; background: var(--bg); color: var(--ink-2); font-family: var(--font-ui); }
 .cg-actions button:hover { background: var(--hover); color: var(--ink); }
 .cg-actions .cg-text, .cg-actions .cg-grid { color: var(--tint); }
+/* 1.59 : valeurs refusées (non numériques, hors limites, bornes d'axe incohérentes) — marque rouge et message près du champ */
+:is(#popover, .po-scope) .cg input.cg-val[aria-invalid="true"] { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
+.cg-msg, :is(#popover, .po-scope) .cd-err { margin: 6px 0 0; color: var(--danger); font-size: 12px; font-family: var(--font-ui); }
+:is(#popover, .po-scope) :is(#cd-ymin, #cd-ymax)[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent); }
 
 /* scores cliniques et calculateurs */
 /* 1.51 : bloc que le rendu n'a pas su afficher (renderBlocks) — carte sobre, le reste de la séance s'affiche */
@@ -2402,6 +2427,15 @@ html[data-theme="dark"] .tp-card { background: color-mix(in srgb, var(--tc) 9%, 
 .tp-custom { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-3); }
 .tp-custom input { width: 48px; height: 28px; text-align: center; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; outline: none; }
 .tp-custom input:focus-visible { border-color: var(--tint); }
+/* 1.59 : durée hors bornes (panneau et réglages du bloc minuteur) — champ marqué, message près du champ */
+.tp-custom input[aria-invalid="true"], :is(#popover, .po-scope) .po-tdur input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent); }
+.tp-err { margin: -6px 0 10px; text-align: center; color: var(--danger); font-size: 12px; }
+:is(#popover, .po-scope) #tb-err { color: var(--danger); font-size: 12px; margin: 6px 0 0; }
+/* 1.59 : réglages du bloc minuteur — les deux champs se partagent la largeur (la taille intrinsèque d'un <input> coupait
+   « Secondes » et créait un défilement horizontal, y compris à 360 px) */
+:is(#popover, .po-scope) .po-tdur > label { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
+:is(#popover, .po-scope) .po-tdur input { width: 100%; min-width: 0; }
+:is(#popover, .po-scope) .po-tdur ~ .img-presets { flex-wrap: wrap; }
 .tp-btns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .tp-btns .cta { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
 .tp-btns .cta svg { width: 14px; height: 14px; stroke-width: 2; }
@@ -2626,8 +2660,8 @@ body.printing .print-pgtitle { display: block; }
 
 /* cloche + pastille */
 #btn-notif { position: relative; }
-.nbadge { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-family: var(--font-ui); box-shadow: 0 0 0 2px var(--surface); }
-.nt-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; line-height: 18px; text-align: center; margin-left: 6px; vertical-align: 2px; }
+.nbadge { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger-solid); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-family: var(--font-ui); box-shadow: 0 0 0 2px var(--surface); }
+.nt-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger-solid); color: #fff; font-size: 11px; line-height: 18px; text-align: center; margin-left: 6px; vertical-align: 2px; }
 #popover:has(.nt-list) { width: 360px; }
 .nt-list { display: flex; flex-direction: column; gap: 3px; max-height: 380px; overflow-y: auto; margin: 4px -4px 0; padding: 0 4px; }
 .nt-item { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 8px 9px 10px; border-radius: 9px; border: 1px solid transparent; position: relative; }
@@ -2666,9 +2700,12 @@ body.printing .print-pgtitle { display: block; }
 .wk-tile b { font-family: var(--font-ui); font-size: 26px; font-weight: 700; color: var(--tint); line-height: 1.1; letter-spacing: -.02em; }
 .wk-tile > span { font-size: 12px; color: var(--ink-2); line-height: 1.3; }
 .wk-tile.warn b { color: var(--danger); }
-.wk-trend { font-size: 10.5px !important; color: var(--ink-3) !important; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-trend { font-size: 10.5px !important; color: var(--ink-3) !important; margin-top: 4px; overflow-wrap: anywhere; }   /* libellé court (« −80 % par rapport à la sem. passée »), retour à la ligne plutôt qu'une coupure en « … » */
 .wk-trend.up { color: var(--ok) !important; font-weight: 600; }
 .wk-trend.down { color: var(--danger) !important; font-weight: 600; }
+.wk-trend.fall { color: var(--ink-2) !important; font-weight: 700; }   /* baisse d'une semaine à l'autre : neutre, pas une alerte */
+html[data-theme="dark"] .wk-trend.up { color: var(--c-supply) !important; }   /* #52ab90 : 6,4:1 sur fond sombre (--ok n'y fait que 3,9 à 4,5:1) */
+.wk-trend .wk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wk-chart { margin-top: 14px; padding: 12px 14px 8px; border: 1px solid var(--border); border-radius: 12px; }
 .wk-ctitle { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
 .wk-bars { display: flex; align-items: flex-end; gap: 8px; height: 90px; }
@@ -4128,7 +4165,7 @@ body.printing-board #toast, body.printing-board #print-summary, body.printing-bo
 .wd-ihead i svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .wd-ihead em { flex: 1; min-width: 0; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wd-x { font-size: 9px; line-height: 1; width: 10px; height: 10px; border-radius: 3px; color: var(--ink-3); flex: none; display: inline-flex; align-items: center; justify-content: center; }
-.wd-x:hover { background: var(--danger); color: #fff; }
+.wd-x:hover { background: var(--danger-solid); color: #fff; }
 .wd-ibody { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 3px 4px; }
 .wd-ibody s { display: block; height: 3px; border-radius: 2px; background: var(--border); text-decoration: none; width: 85%; }
 .wd-ibody s:nth-child(2) { width: 60%; background: color-mix(in srgb, var(--wc) 55%, var(--border)); }
@@ -5363,6 +5400,7 @@ html:not([data-theme="dark"]) #ctxmenu .cm-tile { color: color-mix(in srgb, var(
 .mcp-prefix { display: inline-block; margin-top: 2px; font-size: 11px !important; color: var(--ink-3); }
 .mcp-revoke:hover:not(:disabled) { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 .mcp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#slash-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* annonce du menu « / » (lecteurs d'écran) */
 .mcp-new, .mcp-form { margin-top: 10px; align-items: center; gap: 10px !important; flex-wrap: wrap; }
 /* 1.56.0 : formulaire en colonne (nom visible, ligne de saisie, case de consentement) */
 .mcp-form { display: flex; flex-direction: column; align-items: stretch; gap: 8px !important; }
@@ -5413,5 +5451,5 @@ html:not([data-theme="dark"]) #ctxmenu .cm-tile { color: color-mix(in srgb, var(
 }
 .dlg-card.mcp-dlg { width: min(480px, calc(100vw - 32px)); }
 .mcp-dlgtxt { font-size: 14px; line-height: 1.55; color: var(--ink-2); margin: 0 0 6px; }
-.cta.mcp-danger { background: var(--danger); }
+.cta.mcp-danger { background: var(--danger-solid); }
 .mcp-nobr { white-space: nowrap; }   /* 1.56.0 : « --header » jamais coupé après son tiret */

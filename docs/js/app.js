@@ -9,6 +9,10 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+/* lien propre à chaque séance (…/docs/?doc=<id>) : format d'identifiant accepté dans l'adresse (comme share.js) ;
+   pendingUrlDoc = séance demandée par l'adresse, pas encore ouverte ; urlReady = fin du démarrage (voir syncDocUrl) */
+const SAFE_DOC_ID = /^[\w-]{1,64}$/;
+let pendingUrlDoc = null, urlReady = false;
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /* texte brut d'un fragment HTML — document inerte (DOMParser) : aucun script ni gestionnaire ne s'exécute */
 const stripTags = h => { try { return new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || ''; } catch { return ''; } };
@@ -24,7 +28,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.59.2';
+const ALIXO_VERSION = '1.59.3';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -613,7 +617,44 @@ const ppPage = $('#pp-page'); if (ppPage) ppPage.addEventListener('click', addPa
 const TABS_LS = 'alixo.tabs' + (window.AlixoAuth ? window.AlixoAuth.storageSuffix() : '') + (ALIXO_PANE ? '.pane' : ALIXO_SOLO ? '.solo' : ALIXO_PRESENT ? '.present' : '');
 let openTabs = [];
 function loadTabs() { try { const t = JSON.parse(localStorage.getItem(TABS_LS)); openTabs = Array.isArray(t) ? t : []; } catch { openTabs = []; } }
+/* lien propre à chaque séance : l'adresse suit la séance affichée (…/docs/?doc=<id>, …/docs/ pour la bibliothèque) — remplacée
+   sur place (replaceState, jamais pushState : js/photo.js gère sa propre pile et range alixoRv dans history.state). Ni version PC,
+   ni fenêtre auxiliaire, ni visiteur d'un lien de partage ; rien avant la fin du démarrage (urlReady) ni sous l'écran de
+   connexion (la connexion recharge la page : l'adresse d'origine doit survivre). Le paramètre desktop est conservé, le hash aussi
+   (#share=… de js/share.js et js/photo.js) ; les paramètres ponctuels (plus, partages, join, nouveautes) disparaissent. */
+function syncDocUrl() {
+  if (window.alixoDesktop || ALIXO_AUX || !urlReady) return;
+  if (window.AlixoShare && AlixoShare.guest) return;
+  const authov = document.getElementById('authov'); if (authov && !authov.hidden) return;
+  if (pendingUrlDoc && currentDocId) pendingUrlDoc = null;   // une autre séance a été ouverte entre-temps : la demande de l'adresse est caduque
+  if (pendingUrlDoc) return;   // séance de l'adresse pas encore arrivée (synchro) : on garde l'adresse
+  try {
+    const q = new URLSearchParams();
+    if (currentDocId && !isVTabId(currentDocId) && SAFE_DOC_ID.test(currentDocId)) q.set('doc', currentDocId);
+    const d = new URLSearchParams(location.search).get('desktop'); if (d !== null) q.set('desktop', d);
+    const qs = q.toString();
+    const url = location.pathname + (qs ? '?' + qs : '');
+    if (url === location.pathname + location.search) return;
+    history.replaceState(history.state, '', url + location.hash);
+  } catch { /* adresse non modifiable (file://, bac à sable) */ }
+}
+/* ouvre la séance demandée par l'adresse dès qu'elle est connue (bibliothèque locale, synchro ou partage) */
+function tryOpenUrlDoc() {
+  if (!pendingUrlDoc || !findDoc(pendingUrlDoc)) return;
+  const id = pendingUrlDoc; pendingUrlDoc = null;
+  openDoc(id);
+}
+/* abandon : la séance n'est pas (ou plus) sur ce compte — jamais par-dessus l'écran de connexion (on attend la connexion) */
+function failUrlDoc() {
+  if (!pendingUrlDoc) return;
+  const authov = document.getElementById('authov');
+  if (authov && !authov.hidden) { setTimeout(failUrlDoc, 3000); return; }
+  pendingUrlDoc = null;
+  toast('Ce lien ne mène à aucune séance de ce compte (supprimée, ou ouverte avec un autre compte)', { duration: 6000 });
+  syncDocUrl();
+}
 function renderTabs() {
+  syncDocUrl();
   syncCloudSaveBtn();
   const bar = $('#tabbar'); if (!bar) return;
   openTabs = openTabs.filter(tabAlive);
@@ -998,8 +1039,7 @@ $('#breadcrumb').addEventListener('input', e => {
   if (e.target.id !== 'tb-title') return;
   const d = doc(); if (!d || readOnly) return;
   d.titre = e.target.value;
-  if (isSpecialDoc(d)) { d.updatedAt = Date.now(); save(); }
-  else touch({ typing: true, blockId: '__title' });
+  d.updatedAt = Date.now(); save();   // le titre ne fait pas partie de l'historique Ctrl+Z du contenu (sinon titre, haut de page et onglet se désaccordent)
   const t = $(`#tabbar [data-tab="${d.id}"] .tab-name`); if (t) t.textContent = d.titre || 'Sans titre';
   if (pagesActive()) schedulePaginate(true);   // en-tête de la page 1
 });
@@ -1055,7 +1095,7 @@ function treeDocsHTML(pid) {
   return docs.map(d => `<div class="tree-row doc">
       <button class="tree-caret leaf">▶</button>
       <button class="tree-label" data-doc="${d.id}" title="${isSlidesDoc(d) ? 'Ouvrir la présentation' : isSheetDoc(d) ? 'Ouvrir le tableur' : isBoardDoc(d) ? 'Ouvrir la planche' : isQuizDoc(d) ? 'Ouvrir le quiz' : 'Ouvrir la séance'}">
-        ${docIcon(d)}<span class="tree-name">${esc(d.titre || 'Sans titre')}</span>
+        ${docIcon(d)}<span class="tree-name" title="${esc(d.titre || 'Sans titre')}">${esc(d.titre || 'Sans titre')}</span>
       </button>
     </div>`).join('');
 }
@@ -1070,7 +1110,7 @@ function treeHTML(pid, depth) {
       <div class="tree-row ${currentFolderId === f.id ? 'active' : ''}" style="--mc:${esc(safeTint(f.couleur))}">
         <button class="tree-caret ${hasContent ? (open ? 'open' : '') : 'leaf'}" data-caret="${f.id}">▶</button>
         <button class="tree-label" data-open="${f.id}" draggable="true">
-          ${folderIconHTML(f)}<span class="tree-name">${esc(f.nom)}</span>
+          ${folderIconHTML(f)}<span class="tree-name" title="${esc(f.nom)}">${esc(f.nom)}</span>
           <span class="tree-count">${n || ''}</span>
         </button>
       </div>
@@ -1106,9 +1146,10 @@ function renderLibrary() {
   // fil d'Ariane + titre
   const path = folderPath(currentFolderId);
   $('#lib-path').innerHTML = `<button data-nav="">Mes cours</button>` +
-    path.map(f => `<span class="psep">›</span><button data-nav="${f.id}">${esc(f.nom)}</button>`).join('');
+    path.map(f => `<span class="psep">›</span><button data-nav="${f.id}" title="${esc(f.nom)}">${esc(f.nom)}</button>`).join('');
   const cur = folder(currentFolderId);
   $('#lib-title').innerHTML = (cur && cur.icone ? AlixoIcons.svg(cur.icone, 'title-ico') : '') + esc(cur ? cur.nom : 'Mes cours');
+  $('#lib-title').title = cur ? cur.nom : '';   // nom long coupé par « … » : complet au survol
   document.documentElement.style.setProperty('--tint', cur ? folderTint(cur.id) : defaultTint());
 
   // agenda (vue mois) ou partages à la place de la grille
@@ -1442,14 +1483,14 @@ function folderCardHTML(it) {
     const pills = [f.nDocs ? plural(f.nDocs, 'séance') : '', f.nFiles ? plural(f.nFiles, 'fichier') : ''].filter(Boolean).map(t => `<span class="pill">${t}</span>`).join('') || '<span class="pill empty">Aucune séance</span>';
     return `<button class="folder-card shared-card" data-shf="${esc(f.sid)}" data-fid="${esc(f.rootId)}" style="--mc:${esc(safeTint(f.color))}" title="Dossier partagé par ${esc(f.owner)}">
         ${folderTileHTML({ nom: f.title, icone: f.icone })}
-        <div class="fc-body"><h3>${esc(f.title)}</h3><div class="fc-prof"><span class="card-prof">${SHARE_ICO}par ${esc(f.owner)}</span></div><div class="meta">${pills}${roleHTML(f.role)}</div></div>
+        <div class="fc-body"><h3 title="${esc(f.title)}">${esc(f.title)}</h3><div class="fc-prof"><span class="card-prof">${SHARE_ICO}par ${esc(f.owner)}</span></div><div class="meta">${pills}${roleHTML(f.role)}</div></div>
       </button>`;
   }
   const f = it.raw;
   const ban = window.AlixoFolderEdit ? AlixoFolderEdit.bannerHTML(f) : '';   // 1.55 : bannière (couleur, motif ou image) en haut de la carte
   return `<button class="folder-card${ban ? ' has-banner' : ''}" data-fid="${esc(f.id)}" draggable="true" style="--mc:${esc(safeTint(f.couleur))}">
         ${ban}${folderTileHTML(f)}
-        <div class="fc-body"><h3>${esc(f.nom)}</h3><div class="fc-prof">${profBadgeHTML(f) || ''}</div><div class="meta">${folderPillsHTML(f)}</div></div>
+        <div class="fc-body"><h3 title="${esc(f.nom)}">${esc(f.nom)}</h3><div class="fc-prof">${profBadgeHTML(f) || ''}</div><div class="meta">${folderPillsHTML(f)}</div></div>
         <span class="fc-act ren" data-ren="${esc(f.id)}" title="Renommer">${REN_SVG}</span>
         <span class="fc-act del" data-fdel="${esc(f.id)}" title="Supprimer">${TRASH_SVG}</span>
       </button>`;
@@ -1469,7 +1510,7 @@ function libRowHTML(it) {
     const counts = [nd ? plural(nd, 'séance') : '', nf ? plural(nf, 'dossier') : '', nfi ? plural(nfi, 'fichier') : ''].filter(Boolean).join(' · ') || 'Aucune séance';
     return `<button class="lib-row row-folder" data-fid="${esc(f.id)}" draggable="true" style="--mc:${esc(safeTint(f.couleur))}">
       <span class="row-type">${rowTileHTML(f)}</span>
-      <span class="row-main"><span class="row-title">${esc(f.nom)}</span><span class="row-sub">${counts}</span></span>
+      <span class="row-main"><span class="row-title" title="${esc(f.nom)}">${esc(f.nom)}</span><span class="row-sub">${counts}</span></span>
       <span class="row-where">${libPathHTML(it) || profBadgeHTML(f) || ''}</span><span class="row-date"></span>
       <span class="row-acts"><span class="fc-act ren" data-ren="${esc(f.id)}" title="Renommer">${REN_SVG}</span><span class="fc-act del" data-fdel="${esc(f.id)}" title="Supprimer">${TRASH_SVG}</span></span>
     </button>`;
@@ -1479,7 +1520,7 @@ function libRowHTML(it) {
     const counts = [nDocs ? plural(nDocs, 'séance') : '', nFiles ? plural(nFiles, 'fichier') : ''].filter(Boolean).join(' · ') || 'Aucune séance';
     return `<button class="lib-row row-folder shared-card" data-shf="${esc(it.sid)}" data-fid="${esc(it.id)}" style="--mc:${esc(safeTint(it.tint))}" title="Dossier partagé par ${esc(it.shared.owner)}">
       <span class="row-type">${rowTileHTML({ nom: it.title, icone: f.icone })}</span>
-      <span class="row-main"><span class="row-title">${esc(it.title)}</span><span class="row-sub">${counts}</span></span>
+      <span class="row-main"><span class="row-title" title="${esc(it.title)}">${esc(it.title)}</span><span class="row-sub">${counts}</span></span>
       <span class="row-where">${SHARE_ICO}par ${esc(it.shared.owner)}${roleHTML(it.shared.role)}</span><span class="row-date"></span><span class="row-acts"></span>
     </button>`;
   }
@@ -1492,7 +1533,7 @@ function libRowHTML(it) {
   else if (it.prof) where = `<span class="card-prof">${esc(it.prof)}</span>`;
   return `<button class="lib-row row-doc${shared ? ' shared-card' : ''}" data-id="${esc(it.id)}" ${shared ? '' : 'draggable="true"'} style="--mc:${esc(safeTint(it.tint))}">
       <span class="row-type">${typeChipHTML(it.type)}</span>
-      <span class="row-main"><span class="row-title">${it.pinned ? `<svg class="pinned-ico" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l1 7 2.5 3h-13L8 10Z"/></svg>` : ''}<span class="row-ttl">${esc(it.title)}</span></span><span class="row-sub">${esc(it.sub)}</span></span>
+      <span class="row-main"><span class="row-title">${it.pinned ? `<svg class="pinned-ico" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l1 7 2.5 3h-13L8 10Z"/></svg>` : ''}<span class="row-ttl" title="${esc(it.title)}">${esc(it.title)}</span></span><span class="row-sub">${esc(it.sub)}</span></span>
       <span class="row-where">${where}</span>
       <span class="row-date">${libRowMeta(it)}</span>
       ${shared ? '<span class="row-acts"></span>' : `<span class="row-acts"><span class="pin-btn ${it.pinned ? 'pinned' : ''}" data-pin="${esc(it.id)}" title="${it.pinned ? 'Désépingler' : 'Épingler'}">${PIN_SVG}</span><span class="del-btn" data-del="${esc(it.id)}" title="Supprimer">${TRASH_SVG}</span></span>`}
@@ -1901,11 +1942,11 @@ function treeNodeHTML(f) {
   const has = kidsF.length + kidsD.length > 0 || !!kidsFiles;
   const card = f
     ? `<button class="tn-card tn-folder ${currentFolderId === f.id ? 'active' : ''} ${has ? 'has-kids' : ''}" data-tfid="${f.id}" draggable="true" style="--mc:${esc(safeTint(f.couleur))}">
-        ${folderIconHTML(f)}<span class="tn-name">${esc(f.nom)}</span><span class="tn-count">${subtreeDocCount(f.id) || ''}</span></button>`
+        ${folderIconHTML(f)}<span class="tn-name" title="${esc(f.nom)}">${esc(f.nom)}</span><span class="tn-count">${subtreeDocCount(f.id) || ''}</span></button>`
     : `<button class="tn-card tn-root ${currentFolderId === null ? 'active' : ''} ${has ? 'has-kids' : ''}" data-tfid="">
         <svg class="ficon home-ico" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v9h12v-9"/></svg><span class="tn-name">Mes cours</span><span class="tn-count">${state.docs.length || ''}</span></button>`;
   const kids = has ? `<div class="tn-kids">${kidsF.map(c => treeNodeHTML(c)).join('')}${kidsD.map(d =>
-    `<div class="tn"><button class="tn-card tn-doc" data-tdoc="${d.id}" draggable="true">${docIcon(d)}<span class="tn-name">${esc(d.titre || 'Sans titre')}</span></button></div>`).join('')}${kidsFiles}</div>` : '';
+    `<div class="tn"><button class="tn-card tn-doc" data-tdoc="${d.id}" draggable="true">${docIcon(d)}<span class="tn-name" title="${esc(d.titre || 'Sans titre')}">${esc(d.titre || 'Sans titre')}</span></button></div>`).join('')}${kidsFiles}</div>` : '';
   return `<div class="tn">${card}${kids}</div>`;
 }
 function renderLibTree() {
@@ -2503,7 +2544,7 @@ function openNewMenu(anchor, fid) {
   fid = fid || null;
   const f = folder(fid);
   menu.innerHTML = `
-    <div class="cm-title">Créer dans « ${esc(f ? f.nom : 'Mes cours')} »</div>
+    <div class="cm-title" title="${esc(f ? f.nom : 'Mes cours')}">Créer dans « ${esc(f ? f.nom : 'Mes cours')} »</div>
     ${NEW_ITEMS.map(([cm, key, label, small]) => `<button data-cm="cnew${cm}" role="menuitem">${newTile(key)}<span class="cm-lbl">${label}<small>${small}</small></span></button>`).join('')}
     <div class="cm-sep"></div>
     <button data-cm="cimport" role="menuitem">${cmTile('import', IMPORT_ICON)}<span class="cm-lbl">Importer depuis l’ordinateur…<small>PDF, Word, PowerPoint, Excel, images, audio</small></span></button>
@@ -3786,6 +3827,43 @@ document.addEventListener('click', e => {
   const t = e.target;
   if (t instanceof Element && t.matches(MODAL_BACKDROPS) && modalDownTarget !== t) { e.stopImmediatePropagation(); e.preventDefault(); }
 }, true);
+/* Clic qui traverse une fenêtre qui vient de se fermer : un double-clic sur « Créer » fermait la fenêtre au 1er clic et
+   le 2e ouvrait l'élément situé dessous. Quand une fenêtre centrale (dialogue, Paramètres, recherche Ctrl+K, pop-over
+   voilé…) disparaît PENDANT un appui de la souris sur cette fenêtre (de l'appui jusqu'au clic qui suit : bouton, croix,
+   fond), les clics souris des 400 ms suivantes AU MÊME ENDROIT (rayon de 16 px autour de l'appui qui a fermé la fenêtre :
+   le 2e clic d'un double-clic tombe là) sont neutralisés (capture, pour toutes les fenêtres sans toucher aux modules).
+   Un clic ailleurs (« Copier » juste après « Rester », une carte juste après une confirmation, un onglet de la fenêtre
+   redessinée) passe. Une fenêtre fermée par programme ou au clavier ne déclenche rien ; les clics « clavier » (Entrée,
+   detail === 0) passent toujours. */
+const MODAL_GONE = MODAL_BACKDROPS + ', #searchov, #po-veil';
+let modalShieldUntil = 0, lastDownModal = null, gestureEndAt = 0, lastDownXY = null, shieldXY = null;
+const MODAL_SHIELD_RADIUS = 16;
+new MutationObserver(recs => {
+  const m = lastDownModal;
+  if (!m || (gestureEndAt && Date.now() - gestureEndAt > 100)) return;   // hors du geste : fermeture par programme
+  /* la fenêtre qui disparaît est celle où l'on vient d'appuyer (pop-over centré : son voile #po-veil disparaît avec lui) */
+  const mine = n => n instanceof Element && n.matches(MODAL_GONE) && (n === m || (n.id === 'po-veil' && m.id === 'popover'));
+  for (const r of recs) {
+    const gone = r.type === 'attributes' ? (r.oldValue === null && r.target.hidden ? [r.target] : []) : [...r.removedNodes];   // visible → caché, ou retirée
+    if (gone.some(mine)) { modalShieldUntil = Date.now() + 400; shieldXY = lastDownXY; lastDownModal = null; return; }
+  }
+}).observe(document.body, { childList: true, attributes: true, attributeFilter: ['hidden'], attributeOldValue: true, subtree: true });
+for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+  document.addEventListener(type, e => {
+    if (type === 'pointerup' || type === 'click') { gestureEndAt = Date.now(); setTimeout(() => { lastDownModal = null; }, 0); }   // fin du geste (après ses gestionnaires)
+    if (type === 'pointerdown') {
+      gestureEndAt = 0;
+      const t = e.target instanceof Element ? e.target : null;
+      lastDownModal = t && t.closest(MODAL_GONE + ', #popover');
+      lastDownXY = [e.clientX, e.clientY];
+      if (lastDownModal && lastDownModal.id === 'popover' && !(($('#po-veil') || {}).hidden === false)) lastDownModal = null;   // pop-over non modal (menu) : rien à protéger
+    }
+    if (!e.isTrusted || Date.now() >= modalShieldUntil || (type === 'click' && e.detail === 0)) return;
+    if (!shieldXY || Math.hypot(e.clientX - shieldXY[0], e.clientY - shieldXY[1]) > MODAL_SHIELD_RADIUS) return;   // clic ailleurs : voulu
+    e.stopImmediatePropagation(); e.preventDefault();
+  }, true);
+}
+document.addEventListener('keydown', () => { lastDownModal = null; }, true);   // fermeture au clavier (Échap, Entrée) : pas de garde
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const list = $$('.dlgov'); if (!list.length) return;
@@ -5545,13 +5623,11 @@ $('.pp-tabs').addEventListener('click', e => {
 });
 function restoreSnapshot(s) {
   const d = doc(); if (!d || !s) return;
-  const titleChanged = (d.titre || '') !== (s.titre || '');
-  d.titre = s.titre;
+  // le titre n'est jamais restauré : Ctrl+Z / Ctrl+Y n'agissent que sur le contenu
   d.blocks = JSON.parse(JSON.stringify(s.blocks));
   if (!d.blocks.length) d.blocks.push({ id: uid(), type: 'p', text: '' });
   d.updatedAt = Date.now(); save();
   editingFormula = {}; clearBlockSel(); hideCalcGhost(); closeSlash(false);
-  if (titleChanged) renderCrumbs();
   const fid = s.focus && d.blocks.some(b => b.id === s.focus) ? s.focus : null;
   renderBlocks(fid || '__none');
   hist.typingTs = 0; hist.typingBlock = null;
@@ -6489,6 +6565,7 @@ function copySimpleField(e, f) {
 /* blocs touchés par une sélection à cheval sur au moins deux blocs, sinon null (dans un seul bloc : le collage remplace déjà la sélection) */
 function crossBlockSelectionEls() {
   const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return null;
+  if (wholeSelActive()) { const all = [...blocksEl.children].filter(el => el.classList.contains('block')); return all.length < 2 ? null : all; }
   const r = sel.getRangeAt(0);
   if (!blocksEl.contains(r.commonAncestorContainer) && r.commonAncestorContainer !== blocksEl) return null;
   const els = [...blocksEl.children].filter(el => el.classList.contains('block') && r.intersectsNode(el));
@@ -6522,6 +6599,9 @@ function deleteCrossBlockSelection() {
     if (!keepA) gone.add(A.id);
     if (tail !== null) { Z.text = tail; focus = Z.id; caret = 0; } else if (!keepZ) gone.add(Z.id);
   }
+  /* tout le cours sélectionné (Ctrl+A) et rien de gardé autour : il ne reste qu'un paragraphe vide (pas un titre vide) */
+  const blank = h => h === null || (!textLen(h) && !/<img/i.test(h));
+  if (els.length === d.blocks.length && !keepA && !keepZ && blank(head) && blank(tail)) { d.blocks.forEach(b => gone.add(b.id)); focus = null; }
   const at = d.blocks.findIndex(b => gone.has(b.id));
   d.blocks = d.blocks.filter(b => !gone.has(b.id));
   if (!focus) {   // rien de texte autour de la sélection : un paragraphe vide à sa place
@@ -6531,6 +6611,69 @@ function deleteCrossBlockSelection() {
   clearObjSel();
   renderBlocks(focus, caret);
   return true;
+}
+/* Ctrl+A dans l'éditeur : tout le cours. La sélection native de Chrome (toute la zone éditable) s'effondrait au début du
+   premier bloc quand le dernier bloc est un objet non éditable (séparateur, tableau, image…) : elle avait l'air complète
+   mais Suppr n'effaçait que la première lettre. Ici : du début du premier champ texte
+   jusqu'à la fin du dernier champ texte (ou DANS le dernier objet, sinon Chrome réduit encore la sélection). */
+let wholeSel = null;   // sélection posée par Ctrl+A (selectWholeDoc) tant qu'elle n'a pas bougé : vaut tout le cours, objets de tête compris
+function wholeSelActive() {
+  if (!wholeSel) return false;
+  const s = getSelection(); if (!s.rangeCount) return false;
+  const r = s.getRangeAt(0);
+  return r.startContainer === wholeSel.a && r.startOffset === 0 && r.endContainer === wholeSel.z && r.endOffset === wholeSel.zo && wholeSel.a.isConnected;
+}
+function dropWholeSel() { wholeSel = null; blocksEl.classList.remove('selall'); }
+function selectWholeDoc() {
+  const els = [...blocksEl.children].filter(el => el.classList.contains('block'));
+  if (!els.length) return false;
+  const last = els[els.length - 1];
+  /* début : premier champ texte éditable (un objet non éditable en tête rend la sélection de Chrome invisible) ; les objets
+     qui le précèdent sont comptés par wholeSel et marqués par #blocks.selall */
+  let fa = null;
+  for (const el of els) { const t = el.querySelector(':scope > .btxt'); if (t && t.isContentEditable) { fa = t; break; } }
+  const fz = last.querySelector(':scope > .btxt');
+  const z = fz && fz.isContentEditable && !last.querySelector(':scope > .qcite') ? fz : last;
+  const a = fa || els[0];
+  const s = getSelection();
+  if (document.activeElement !== blocksEl) blocksEl.focus({ preventScroll: true });
+  s.setBaseAndExtent(a, 0, z, z.childNodes.length);
+  wholeSel = { a, z, zo: z.childNodes.length };
+  blocksEl.classList.add('selall');
+  return true;
+}
+document.addEventListener('selectionchange', () => { if (wholeSel && !wholeSelActive()) dropWholeSel(); });
+/* sélection à cheval sur plusieurs blocs + Suppr, Retour arrière, frappe, Entrée : effacée sur le modèle (deleteCrossBlockSelection),
+   jamais par la fusion du navigateur (styles parasites, objets gardés, titres qui deviennent paragraphes) */
+function crossBlockKey(e) {
+  if (readOnly || e.isComposing || !crossBlockSelectionEls()) return false;
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'Backspace' || e.key === 'Delete') {
+    e.preventDefault();
+    if (deleteCrossBlockSelection()) touch();
+    return true;
+  }
+  if (!mod && !e.altKey && e.key.length === 1) {   // frappe : effacement puis insertion, une seule entrée d'historique
+    e.preventDefault();
+    const h0 = hist.baseline;
+    hist.typingTs = 0;
+    if (!deleteCrossBlockSelection()) return true;
+    document.execCommand('insertText', false, e.key);
+    if (hist.baseline === h0) touch();
+    return true;
+  }
+  if (e.key === 'Enter' && !mod) {
+    e.preventDefault();
+    if (!deleteCrossBlockSelection()) return true;
+    hist.typingTs = 0;
+    const f = activeField(), bl = f && f.closest('#blocks > .block'), b = bl && getBlock(bl.dataset.id);
+    const h0 = hist.baseline;
+    if (b && f.classList.contains('btxt') && isTextBlock(b) && !e.shiftKey) handleEnter(b, f);
+    else document.execCommand('insertLineBreak');
+    if (hist.baseline === h0) touch();
+    return true;
+  }
+  return false;
 }
 /* 1.57.0 : insertHTML de Chrome fige la police de l'interface (Geist, -apple-system…) sur ce qu'il insère quand elle diffère
    de celle du cours : ce style, qui ne vient pas du presse-papiers, est retiré du champ */
@@ -6728,6 +6871,7 @@ document.addEventListener('cut', e => {
   e.clipboardData.setData('text/html', clipHTML(r));
   e.preventDefault();
   if (objSel && sel.isCollapsed) { deleteObj(objSel); return; }
+  if (!readOnly && crossBlockSelectionEls()) { if (deleteCrossBlockSelection()) touch(); return; }   // plusieurs blocs (Ctrl+A) : effacés sur le modèle
   fmtInProgress = true;
   try { document.execCommand('delete'); } finally { fmtInProgress = false; }
   syncAllFromDom(); touch(); setBlockNumbers(); planRefreshSoon(); syncBlank(blocksEl);
@@ -6751,17 +6895,35 @@ blocksEl.addEventListener('keydown', e => {
       t.value = t.value.slice(0, s0) + ins + t.value.slice(s1); t.setSelectionRange(s0 + ins.length, s0 + ins.length); b.src = t.value;
       return;
     }
-    if (e.key === 'Enter') { e.preventDefault(); commitFormula(b, t.value, true); return; }
+    if (e.key === 'Enter') { e.preventDefault(); commitFormula(b, t.value, true); closeMathPanelIfIdle(); return; }
     if (e.key === 'Escape') { e.preventDefault(); editingFormula[b.id] = false; renderBlocks('__none'); selectObj(b.id); return; }
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey) {
       e.preventDefault();
       const dir = e.key === 'ArrowDown' ? 1 : -1;
-      commitFormula(b, t.value, false);
+      commitFormula(b, t.value, false); closeMathPanelIfIdle();
       focusFieldNearBlock(b.id, dir);
     }
     return;
   }
   if (t.tagName === 'INPUT') return;   // champs des graphiques
+
+  /* --- Ctrl+A : tout le cours (dans une case, une légende… : d'abord le contenu du champ) --- */
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+    const f0 = activeField();
+    if (f0 && !f0.classList.contains('btxt') && f0.isContentEditable && !objSel && !tsel) {
+      const s = getSelection(), all = document.createRange(); all.selectNodeContents(f0);
+      const r0 = s.rangeCount ? s.getRangeAt(0) : null;
+      if (!r0 || r0.compareBoundaryPoints(Range.START_TO_START, all) > 0 || r0.compareBoundaryPoints(Range.END_TO_END, all) < 0) {   // d'abord le champ seul
+        e.preventDefault(); s.removeAllRanges(); s.addRange(all); return;
+      }
+    }
+    e.preventDefault();
+    if (tsel) clearTsel();
+    clearObjSel();
+    selectWholeDoc();
+    return;
+  }
+  if (crossBlockKey(e)) return;   // sélection sur plusieurs blocs : Suppr, Retour arrière, Entrée
 
   /* --- des cases de tableau sont sélectionnées --- */
   if (tsel) {
@@ -7433,6 +7595,12 @@ function placeCaretAtPoint(field, x, y) {
   } else focusField(field, 'end');
 }
 
+/* 1.59 : la formule validée au clavier, le panneau Symboles (ouvert pour l'édition) se referme — il restait ouvert et, dans une
+   fenêtre étroite, sa marge réservée créait un défilement horizontal. Seulement s'il n'y a plus de formule en cours d'édition. */
+function closeMathPanelIfIdle() {
+  if ($('#mathpanel').hidden || Object.keys(editingFormula).some(k => editingFormula[k])) return;
+  closeRightPanels();
+}
 function commitFormula(b, src, focusNext) {
   b.src = src.trim();
   editingFormula[b.id] = false;
@@ -7905,9 +8073,36 @@ function currentFontSize() {
   if (!el || !blocksEl.contains(el)) return null;
   return pxToPt(parseFloat(getComputedStyle(el).fontSize));
 }
+/* taille affichée dans la barre : celle du curseur ; sélection mêlant plusieurs tailles → 'mixed' (champ vide, comme Word) */
+/* smallest : la plus petite taille au lieu de 'mixed' (flèches ↑ / ↓ du champ en sélection mixte) ; range : plage à examiner
+   (par défaut la sélection courante) */
+function selectionFontSize(smallest, range) {
+  const sel = getSelection(); if (!range && (!sel.rangeCount || sel.isCollapsed)) return currentFontSize();
+  const r = range || sel.getRangeAt(0);
+  if (r.collapsed) return currentFontSize();
+  const root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentElement : r.commonAncestorContainer;
+  if (!root || !blocksEl.contains(root)) return currentFontSize();
+  const sizes = new Set();
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = root.nodeType === 3 ? root : tw.nextNode(); t; t = tw.nextNode()) {
+    if (!r.intersectsNode(t)) continue;
+    const a = t === r.startContainer ? r.startOffset : 0, z = t === r.endContainer ? r.endOffset : t.data.length;
+    if (!t.data.slice(a, z).replace(/[\s\u200B\uFEFF]/g, '')) continue;
+    sizes.add(pxToPt(parseFloat(getComputedStyle(t.parentElement).fontSize)));
+    if (sizes.size > 1 && !smallest) return 'mixed';
+  }
+  return sizes.size ? Math.min(...sizes) : currentFontSize();
+}
+/* taille par défaut du corps de texte (aucun curseur dans le texte, p. ex. à l'ouverture de la séance) */
+function defaultFontSize() {
+  const f = blocksEl.querySelector(':scope > .block.p > .btxt');
+  const px = f ? parseFloat(getComputedStyle(f).fontSize) : 0;
+  return px ? pxToPt(px) : 11;
+}
+const FS_MIN = 5, FS_MAX = 96;   // bornes de la taille (points), les mêmes qu'applyFontSize
 /* applique une taille (en points, 1.40) à la sélection, ou à la suite de la frappe */
 function applyFontSize(pt) {
-  pt = Math.max(5, Math.min(96, Math.round(pt * 2) / 2));
+  pt = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(pt * 2) / 2));
   const px = pt + 'pt';
   const f = activeField(); if (!f || f.tagName === 'INPUT') return;
   const sel = getSelection(); if (!sel.rangeCount) return;
@@ -7954,17 +8149,29 @@ $('#toolbar .fsize').addEventListener('click', e => {
   stepFontSize(b.dataset.fs === '+' ? 1 : -1);
 });
 const fsInput = $('#fs-input');
-let fsSavedSel = null;
-fsInput.addEventListener('focus', () => { const s = getSelection(); fsSavedSel = s.rangeCount ? s.getRangeAt(0).cloneRange() : null; fsInput.select(); });
+let fsSavedSel = null, fsPrev = '', fsMixedMin = null, fsErrTm = null;
+const FS_TITLE = fsInput.title, FS_LABEL = fsInput.getAttribute('aria-label');
+fsInput.addEventListener('focus', () => {
+  fsPrev = fsInput.value; const s = getSelection(); fsSavedSel = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+  // sélection mixte (champ vide) : les flèches partent de la plus petite taille de la sélection
+  fsMixedMin = fsInput.value === '' && fsSavedSel && blocksEl.contains(fsSavedSel.commonAncestorContainer) ? selectionFontSize(true, fsSavedSel) : null;
+  fsInput.select();
+});
+const fsInvalid = on => { clearTimeout(fsErrTm); if (on) { fsInput.setAttribute('aria-invalid', 'true'); fsErrTm = setTimeout(() => fsInvalid(false), 2200); } else fsInput.removeAttribute('aria-invalid'); };
+fsInput.addEventListener('input', () => fsInvalid(false));
 fsInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    const v = parseFloat(String(fsInput.value).replace(',', '.'));
+    // nombre positif seulement (« −5 », « abc », « 0 » refusés : rien n'est appliqué, la valeur précédente revient)
+    const raw = String(fsInput.value).trim().replace(',', '.');
+    const v = /^\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
     if (fsSavedSel) { blocksEl.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(fsSavedSel); }
-    if (v) applyFontSize(v); else updateToolbarState();
-  } else if (e.key === 'Escape') { e.preventDefault(); if (fsSavedSel) { blocksEl.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(fsSavedSel); } }
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = parseFloat(String(fsInput.value).replace(',', '.')) || 11; fsInput.value = e.key === 'ArrowUp' ? v + 1 : Math.max(5, v - 1); }
+    if (raw && v >= FS_MIN && v <= FS_MAX) { fsInvalid(false); applyFontSize(v); }
+    else { if (raw) { fsInvalid(true); toast(`Taille invalide : choisissez un nombre entre ${FS_MIN} et ${FS_MAX} points`); } fsInput.value = fsPrev; updateToolbarState(); }
+  } else if (e.key === 'Escape') { e.preventDefault(); if (fsSavedSel) { blocksEl.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(fsSavedSel); } updateToolbarState(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = parseFloat(String(fsInput.value).replace(',', '.')) || fsMixedMin || 11; fsInput.value = String(e.key === 'ArrowUp' ? Math.min(FS_MAX, v + 1) : Math.max(FS_MIN, v - 1)).replace('.', ','); }
 });
+fsInput.addEventListener('blur', () => updateToolbarState());   // saisie abandonnée : la taille réelle revient
 
 /* états de la barre d'outils (gras, listes, taille…) selon le curseur */
 let tbStateTm = null;
@@ -7980,7 +8187,9 @@ function updateToolbarState() {
     tb.querySelectorAll('[data-list]').forEach(btn => btn.classList.toggle('on', !!b && b.type === 'li' && (b.lt || 'ul') === btn.dataset.list));
     const al = currentAlign();
     tb.querySelectorAll('[data-align]').forEach(btn => btn.classList.toggle('on', btn.dataset.align === al));
-    if (document.activeElement !== fsInput) { const pt = inText ? currentFontSize() : null; fsInput.value = pt ? String(pt).replace('.', ',') : ''; }
+    if (document.activeElement !== fsInput) { const pt = inText ? selectionFontSize() : defaultFontSize(); fsInput.value = pt === 'mixed' ? '' : String(pt || defaultFontSize()).replace('.', ',');
+      fsInput.title = pt === 'mixed' ? 'Plusieurs tailles dans la sélection' : FS_TITLE;
+      fsInput.setAttribute('aria-label', pt === 'mixed' ? 'Taille du texte : plusieurs tailles' : FS_LABEL); }
     syncFontButton(inText ? fontAtSelection() : undefined);   // 1.55 : police sous le curseur
   }, 30);
 }
@@ -8869,18 +9078,36 @@ function renderSlash() {
   const flat = out.filter(it => !it.sect);
   if (slashCtx.sel >= flat.length) slashCtx.sel = Math.max(0, flat.length - 1);
   let fi = -1;
-  $('#slashmenu').innerHTML = (slashCtx.query ? `<div class="sm-sect">« ${esc(slashCtx.query)} »</div>` : (slashCtx.inline ? `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>` : '')) +
+  slashAnnounce(slashCtx.query ? (flat.length ? `${flat.length} résultat${flat.length > 1 ? 's' : ''}` : 'Aucun résultat') : '');
+  $('#slashmenu').innerHTML = (slashCtx.query ? `<div class="sm-query"><span class="sm-q-slash">/</span>${esc(slashCtx.query)}<span class="sm-q-caret"></span></div>` : (slashCtx.inline ? `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>` : '')) +
     out.map(it => {
       if (it.sect) return `<div class="sm-sect">${it.sect}</div>`;
       fi++;
       return `<button class="sm-item ${fi === slashCtx.sel ? 'sel' : ''}${it.inline ? ' inline' : ''}" data-sid="${it.id}">
         <span class="sm-ico">${it.icon ? AlixoIcons.svg(it.icon) : it.ico}</span><span>${it.name}${it.sub ? `<span class="sm-sub">${it.sub}</span>` : ''}</span></button>`;
     }).join('') +
-    (flat.length ? '' : `<div class="sm-sect">Aucun résultat</div>`);
+    (flat.length ? '' : `<div class="sm-sect">Aucun résultat</div><div class="sm-hint">Entrée ou Échap : garder « /${esc(slashCtx.query)} » dans le texte</div>`);
+}
+/* région d'annonce fixe, hors du menu (qui est recréé à chaque frappe) : seulement « N résultats » / « Aucun résultat », et
+   seulement quand ce nombre change (rien n'est répété à chaque lettre) */
+let slashLiveMsg = '';
+function slashAnnounce(msg) {
+  let live = document.getElementById('slash-live');
+  if (!live) { live = document.createElement('div'); live.id = 'slash-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); document.body.appendChild(live); }
+  if (msg === slashLiveMsg) return;
+  slashLiveMsg = msg; live.textContent = msg;
+}
+/* menu refermé sans rien choisir (Échap, Entrée sans résultat, clic en dehors) : ce qui a été tapé après « / » est rendu au
+   texte, tel quel */
+function closeSlashKeepText() {
+  const q = slashCtx && slashCtx.query;
+  closeSlash();
+  if (q) document.execCommand('insertText', false, '/' + q);
 }
 
 function closeSlash(refocus = true) {
   $('#slashmenu').hidden = true;
+  if (slashLiveMsg) slashAnnounce('');
   const ctx = slashCtx;
   const id = ctx && ctx.blockId;
   slashCtx = null;
@@ -9033,12 +9260,12 @@ blocksEl.addEventListener('click', e => {
 function slashMenuKey(key) {
   if (!slashCtx) return false;
   const flatCount = $$('#slashmenu .sm-item').length;
-  if (key === 'Escape') { closeSlash(); return true; }
+  if (key === 'Escape') { closeSlashKeepText(); return true; }
   if (key === 'ArrowDown') { slashCtx.sel = Math.min(flatCount - 1, slashCtx.sel + 1); renderSlash(); scrollSlashIntoView(); return true; }
   if (key === 'ArrowUp') { slashCtx.sel = Math.max(0, slashCtx.sel - 1); renderSlash(); scrollSlashIntoView(); return true; }
   if (key === 'Enter' || key === 'Tab') {
     const sel = $$('#slashmenu .sm-item')[slashCtx.sel];
-    if (sel) applySlash(sel.dataset.sid); else closeSlash();
+    if (sel) applySlash(sel.dataset.sid); else closeSlashKeepText();
     return true;
   }
   if (key === 'Backspace') {
@@ -9106,6 +9333,21 @@ blocksEl.addEventListener('beforeinput', e => {
   }
   if (it === 'insertText' && e.data === '/' && lastKeyDown !== '/' && replaySlashKey()) e.preventDefault();
 }, true);
+/* frappe par-dessus une sélection à cheval sur plusieurs blocs (Ctrl+A puis une lettre) : la sélection est effacée sur le
+   modèle, puis le texte s'insère à la jonction — une seule entrée d'historique (celle de la frappe couvre l'effacement) */
+blocksEl.addEventListener('beforeinput', e => {
+  const it = e.inputType || '';
+  if (e.defaultPrevented || slashCtx || e.isComposing || readOnly) return;
+  if (it !== 'insertText' && it !== 'insertReplacementText') return;
+  const data = e.data != null ? e.data : (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+  if (!data || !crossBlockSelectionEls()) return;
+  e.preventDefault();
+  const h0 = hist.baseline;
+  hist.typingTs = 0;
+  if (!deleteCrossBlockSelection()) return;
+  document.execCommand('insertText', false, data);
+  if (hist.baseline === h0) touch();
+});
 blocksEl.addEventListener('compositionend', e => {
   const data = e.data || '';
   if (!data) return;
@@ -9189,7 +9431,7 @@ function hidePopover() {
 
 document.addEventListener('pointerdown', e => {
   if (!$('#popover').hidden && !e.target.closest('#popover')) hidePopover();
-  if (slashCtx && !e.target.closest('#slashmenu')) closeSlash(false);
+  if (slashCtx && !e.target.closest('#slashmenu')) { if (slashCtx.query) closeSlashKeepText(); else closeSlash(false); }   // comme Échap : « /xxx » reste dans le texte
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#popover').hidden) hidePopover();
@@ -11722,15 +11964,15 @@ function doSearch(q) {
   }
   const mark = t => esc(t).replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>');
   const filesHTML = fileHits.map((f, i) => `<button class="sr-item ${!results.length && i === 0 ? 'sel' : ''}" data-file="${f.id}">
-      <div class="sr-top"><span class="mat-chip" style="--mc:${folderTint(f.folderId)}">${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}</span>
+      <div class="sr-top"><span class="mat-chip" style="--mc:${folderTint(f.folderId)}" title="${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}">${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}</span>
       <span class="sr-doc">Fichier · ${esc(AlixoFiles.fmtSize(f.size))}</span></div>
       <div class="sr-snippet">${mark(f.name)}</div></button>`).join('');
   $('#search-results').innerHTML = results.map((r, i) => {
     const snip = esc(r.snippet).replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>');
     const tint = folderTint(r.d.folderId);
     return `<button class="sr-item ${i === 0 ? 'sel' : ''}" data-doc="${r.d.id}" data-block="${r.blockId || ''}" data-page="${r.page || ''}"${r.cell ? ` data-sheet="${esc(r.cell.sheetId)}" data-cell="${esc(r.cell.ref)}"` : ''}${r.item ? ` data-item="${esc(r.item)}"` : ''}>
-      <div class="sr-top"><span class="mat-chip" style="--mc:${tint}">${esc(r.f ? r.f.nom : 'Mes cours')}</span>
-      <span class="sr-doc">${esc(r.d.titre || 'Sans titre')}</span></div>
+      <div class="sr-top"><span class="mat-chip" style="--mc:${tint}" title="${esc(r.f ? r.f.nom : 'Mes cours')}">${esc(r.f ? r.f.nom : 'Mes cours')}</span>
+      <span class="sr-doc" title="${esc(r.d.titre || 'Sans titre')}">${esc(r.d.titre || 'Sans titre')}</span></div>
       <div class="sr-snippet">${snip}</div></button>`;
   }).join('') + filesHTML;
 }
@@ -12152,6 +12394,19 @@ function paginateNow(force, print) {
   // haut (mesure) de la page ouverte par l'unité d'ancre k : le haut du bloc (sa marge haute est nulle à l'impression) ; avec des
   // images habillées, le bas du bloc qui précède — l'unité garde ses marges, donc la place de l'image par rapport au texte qui l'habille
   const openAt = k => first[k] < k ? P[prevFlow[k]].bottom : P[k].top - (info[k].tab ? tabOff : 0);
+  /* tableau qui ne tient plus en entier sur la page entamée : il s'y coupe entre deux rangs (comme un tableau plus haut qu'une
+     page, voir la boucle plus bas) au lieu de partir entier sur la page suivante en laissant un grand vide — à condition que deux
+     rangs au moins (l'en-tête et une ligne) restent en bas de la page, et que la coupure tombe entre deux rangs du tableau même */
+  const tblSplits = (i, r) => {
+    const el = kids[i];
+    if (!el.classList.contains('table') || first[i] < i) return false;
+    const tbl = el.querySelector('table'); if (!tbl) return false;
+    const at = pgBreakIn(el, pageStart + H, top0P);
+    if (!at.mark || !at.mark.el || at.mark.el.tagName !== 'TR' || at.mark.el.closest('table') !== tbl || at.y <= r.top + 1) return false;
+    const rows = [...tbl.rows].filter(tr => tr.closest('table') === tbl);
+    const k = rows.indexOf(at.mark.el);
+    return k >= 2 && k < rows.length;
+  };
   for (let i = 0; i < kids.length; i++) {
     if (att[i]) continue;   // flottant d'une unité : décidé avec son ancre
     let r = P[i], u = U[i];
@@ -12167,6 +12422,7 @@ function paginateNow(force, print) {
     // un bloc plus haut qu'une page entière ne gagne rien à changer de page : il reste à sa place et se coupe comme dans le PDF
     const must = forced || o.tab || (o.scan && u.top > pageStart + 1);
     let brk = movable && !o.pb && (must || (u.bottom - pageStart > H && u.top > pageStart + 1 && u.bottom - u.top <= H));
+    if (brk && !must && tblSplits(i, r)) brk = false;   // tableau : coupé entre deux rangs (plus bas) plutôt que de partir entier
     forced = o.pb || o.scan;
     if (brk) {
       let k = i;
@@ -12634,48 +12890,83 @@ function openChartDataPopover(id, anchor) {
   let done = false;
   showPopover(`<h4>Données du graphique</h4>
     <div class="po-row"><input id="cd-title" placeholder="Titre (facultatif)" value="${esc(b.title || '')}"></div>
-    <div class="po-row" style="margin-top:6px"><input id="cd-unit" placeholder="Unité (%, €, mmol/L…)" value="${esc((b.opts || {}).unit || '')}" style="flex:0 0 150px"><input id="cd-ymin" placeholder="Min. axe" value="${esc((b.opts || {}).ymin ?? '')}"><input id="cd-ymax" placeholder="Max. axe" value="${esc((b.opts || {}).ymax ?? '')}"></div>
+    <div class="po-row" style="margin-top:6px"><input id="cd-unit" placeholder="Unité (%, €, mmol/L…)" value="${esc((b.opts || {}).unit || '')}" style="flex:0 0 150px"><input id="cd-ymin" inputmode="decimal" placeholder="Min. axe" aria-label="Minimum de l’axe des valeurs" aria-describedby="cd-axerr" value="${esc((b.opts || {}).ymin ?? '')}"><input id="cd-ymax" inputmode="decimal" placeholder="Max. axe" aria-label="Maximum de l’axe des valeurs" aria-describedby="cd-axerr" value="${esc((b.opts || {}).ymax ?? '')}"></div>
+    <p class="cd-err" id="cd-axerr" role="status" hidden></p>
     <div id="cd-grid" class="cd-grid"></div>
     <div class="po-hint">Tapez directement dans les cases : <b>Entrée</b> passe à la ligne suivante (et en ajoute une au bout), <b>Tab</b> et les flèches vont de case en case, × retire une ligne ou une série. Collez une plage depuis Excel / Sheets dans une case : elle se remplit à partir de là ; collée dans la case « Catégorie », elle remplace tout (première ligne = noms des séries). Le graphique se met à jour pendant la saisie.</div>
     <div class="po-row" style="justify-content:flex-end; gap:6px; margin-top:8px"><button class="cta ghost small" id="cd-cancel" type="button">Annuler</button><button class="pobtn" id="cd-ok" type="button">Appliquer</button></div>`,
     anchor || anchorForBlock(id), pop => {
       pop.style.left = Math.max(12, Math.min(parseFloat(pop.style.left) || 12, innerWidth - pop.offsetWidth - 12)) + 'px';
       const gridEl = pop.querySelector('#cd-grid');
+      /* 1.59 : bornes d'axe lues strictement (« abc », « 12abc », |v| > 1e15 refusés) ; min ≥ max refusé — champ marqué, message
+         sous les champs, Appliquer bloqué ; fermé autrement (clic ailleurs), les bornes invalides sont abandonnées (axe automatique) */
+      /* dernières valeurs des champs, gardées : hidePopover vide le pop-over AVANT _onHide (clic ailleurs) */
+      const metaVals = {};
+      const fv = sel => { const el = pop.querySelector(sel); if (el) metaVals[sel] = el.value; return metaVals[sel] || ''; };
       const readMeta = () => {
-        const n = sel => { const v = parseFloat((pop.querySelector(sel).value || '').replace(',', '.')); return isFinite(v) ? v : null; };
-        return { title: pop.querySelector('#cd-title').value.trim(), unit: pop.querySelector('#cd-unit').value.trim(), ymin: n('#cd-ymin'), ymax: n('#cd-ymax') };
+        const n = sel => AlixoCharts.parseNum(fv(sel));
+        const lo = n('#cd-ymin'), hi = n('#cd-ymax');
+        const axErr = lo.err ? { sel: '#cd-ymin', msg: 'Min. axe : ' + AlixoCharts.NUM_ERR[lo.err].toLowerCase() } : hi.err ? { sel: '#cd-ymax', msg: 'Max. axe : ' + AlixoCharts.NUM_ERR[hi.err].toLowerCase() }
+          : lo.v !== null && hi.v !== null && !(hi.v > lo.v) ? { sel: '#cd-ymin', both: true, msg: hi.v === lo.v ? 'Le minimum et le maximum de l’axe doivent être différents' : 'Le minimum de l’axe doit être inférieur au maximum' } : null;
+        return { title: fv('#cd-title').trim(), unit: fv('#cd-unit').trim(), ymin: axErr ? null : lo.v, ymax: axErr ? null : hi.v, axErr };
+      };
+      const showAxErr = m => {
+        const e = pop.querySelector('#cd-axerr');
+        for (const sel of ['#cd-ymin', '#cd-ymax']) { const on = !!m.axErr && (m.axErr.both || m.axErr.sel === sel); const f = pop.querySelector(sel); if (on) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); }
+        e.textContent = m.axErr ? m.axErr.msg : ''; e.hidden = !m.axErr;
       };
       const optsWith = m => { const o = Object.assign({}, b.opts || {}, { unit: m.unit }); if (m.ymin !== null) o.ymin = m.ymin; else delete o.ymin; if (m.ymax !== null) o.ymax = m.ymax; else delete o.ymax; return o; };
-      const previewNow = () => { if (!bl) return; const m = readMeta(); bl.querySelector('.cwrap').innerHTML = AlixoCharts.svg(Object.assign({}, b, AlixoCharts.cleanWork(w), { title: m.title, opts: optsWith(m) })); };
+      /* bornes d'axe : pendant la frappe, l'erreur est seulement effacée ; elle s'affiche à la sortie du champ et sur « Appliquer » */
+      const previewNow = () => { if (!pop.isConnected || pop.hidden || !pop.querySelector('#cd-title')) return; const m = readMeta(); if (!m.axErr) showAxErr(m); if (!bl) return; bl.querySelector('.cwrap').innerHTML = AlixoCharts.svg(Object.assign({}, b, AlixoCharts.cleanWork(w), { title: m.title, opts: optsWith(m) })); };
       let tm = null; const soon = () => { clearTimeout(tm); tm = setTimeout(previewNow, 60); };
       const mountText = () => {
         gridEl.innerHTML = `<textarea id="cd-data" class="cd-data" spellcheck="false" rows="9">${esc(AlixoCharts.toText(AlixoCharts.cleanWork(w)))}</textarea>
-          <div class="cg-actions"><span class="po-hint" style="margin:0; flex:1">Une ligne par catégorie : étiquette puis une valeur par série (tabulation, « ; » ou « , ») ; première ligne : noms des séries.</span><button type="button" class="cg-grid">Mode tableau</button></div>`;
-        const ta = gridEl.querySelector('#cd-data');
-        const sync = () => { const parsed = AlixoCharts.parseText(ta.value, w); if (parsed) { w.labels = parsed.labels; w.series = parsed.series; return true; } return false; };
+          <div class="cg-actions"><span class="po-hint" style="margin:0; flex:1">Une ligne par catégorie : étiquette puis une valeur par série (tabulation, « ; » ou « , ») ; première ligne : noms des séries.</span><button type="button" class="cg-grid">Mode tableau</button></div><p class="cd-err" id="cd-dataerr" role="status" hidden></p>`;
+        const ta = gridEl.querySelector('#cd-data'); ta.setAttribute('aria-describedby', 'cd-dataerr');
+        const terr = gridEl.querySelector('.cd-err');
+        const sync = () => {
+          const parsed = AlixoCharts.parseText(ta.value, w);
+          /* 1.59 : cases non numériques ou hors limites signalées (ligne, colonne) au lieu d'être vidées sans rien dire */
+          const bad = parsed ? parsed.bad || [] : [];
+          terr.textContent = bad.length ? `${bad.length > 1 ? bad.length + ' valeurs ignorées' : 'Valeur ignorée'} (${bad.slice(0, 3).map(x => `ligne ${x.row}, colonne ${x.col}`).join(' ; ')}${bad.length > 3 ? '…' : ''}) : ${bad.every(x => x.err === bad[0].err) ? AlixoCharts.NUM_ERR[bad[0].err].toLowerCase() : 'ce ne sont pas des nombres valables'}` : '';
+          terr.hidden = !bad.length; if (bad.length) ta.setAttribute('aria-invalid', 'true'); else ta.removeAttribute('aria-invalid');
+          if (parsed) { w.labels = parsed.labels; w.series = parsed.series; return true; } return false;
+        };
         ta.addEventListener('input', () => { if (sync()) soon(); });
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } if (e.key === 'Tab') { e.preventDefault(); const st = ta.selectionStart; ta.value = ta.value.slice(0, st) + '\t' + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = st + 1; } });
         gridEl.querySelector('.cg-grid').addEventListener('click', () => { if (!sync() && ta.value.trim()) { toast('Données illisibles : une étiquette puis des nombres sur chaque ligne'); return; } mountGrid(); });
         ta.focus();
       };
       const mountGrid = () => { AlixoCharts.bindGrid(gridEl, w, soon, { onText: mountText }); };
-      pop.querySelectorAll('#cd-title, #cd-unit, #cd-ymin, #cd-ymax').forEach(x => x.addEventListener('input', soon));
-      const commit = () => {
+      pop.querySelectorAll('#cd-title, #cd-unit, #cd-ymin, #cd-ymax').forEach(x => x.addEventListener('input', () => { fv('#' + x.id); soon(); }));
+      pop.querySelectorAll('#cd-ymin, #cd-ymax').forEach(x => {
+        x.addEventListener('input', () => showAxErr({ axErr: null }));
+        x.addEventListener('blur', () => { if (!done && pop.isConnected && !pop.hidden) showAxErr(readMeta()); });
+      });
+      const commit = (lenient) => {
         const c = AlixoCharts.cleanWork(w);
         if (!c.labels.length || !c.series.length) { toast('Le graphique a besoin d’au moins une catégorie et une série'); return false; }
         const m = readMeta();
+        if (m.axErr && !lenient) { showAxErr(m); const f = pop.querySelector(m.axErr.sel); f.focus(); f.select(); return false; }
         b.labels = c.labels; b.series = c.series; b.title = m.title; b.opts = optsWith(m);
         done = true; touch(); if (bl) refreshChart(bl, b); selectObj(id);
         return true;
       };
       const restore = () => { done = true; if (bl) refreshChart(bl, b); };
-      const ok = () => { if (commit()) { hidePopover(); toast('Graphique mis à jour'); } };
+      const ok = () => {
+        const nr = AlixoCharts.rejected ? AlixoCharts.rejected(w) : 0;
+        if (commit()) { hidePopover(); toast(nr ? `Graphique mis à jour — ${nr} ${nr > 1 ? 'cases vides ignorées' : 'case vide ignorée'}` : 'Graphique mis à jour'); }
+      };
       pop.querySelector('#cd-ok').addEventListener('click', ok);
       pop.querySelector('#cd-cancel').addEventListener('click', () => { restore(); hidePopover(); });
       pop.addEventListener('keydown', e => { if (e.key === 'Escape') restore(); });
       /* fermé autrement (clic ailleurs) : les données saisies sont gardées si elles sont valables */
-      pop._onHide = () => { if (done) return; const c = AlixoCharts.cleanWork(w); if (c.labels.length && c.series.length) commit(); else restore(); };
-      mountGrid();
+      pop._onHide = () => {
+        if (done) return; const c = AlixoCharts.cleanWork(w);
+        if (c.labels.length && c.series.length) { const bad = !!readMeta().axErr; commit(true); if (bad) toast('Bornes de l’axe non valides : non appliquées'); }
+        else restore();
+      };
+      mountGrid(); showAxErr(readMeta());
       setTimeout(() => { const first = gridEl.querySelector('.cg-val') || gridEl.querySelector('input'); if (first) { first.focus(); first.select(); } }, 40);
     });
 }
@@ -13226,7 +13517,7 @@ function openCalcChooser(bid, inlineCtx) {
 
 /* ---------------- minuteurs : blocs dans le cours + panneau (chronomètre, compte à rebours) ---------------- */
 const fmtClock = secs => {
-  secs = Math.max(0, Math.round(secs));
+  secs = Math.max(0, Math.round(+secs || 0));   // 1.59 : jamais « NaN:NaN »
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
   return (h ? h + ':' : '') + pad2(m) + ':' + pad2(s);
 };
@@ -13246,12 +13537,18 @@ function beep(n = 3) {
     }
   } catch { /* audio indisponible */ }
 }
+/* 1.59 : bornes communes à toutes les saisies de durée (bloc, panneau, widget : 600 min) — durée entière de 0 à 10 h ; un document
+   chargé (corrompu ou hostile : négatif, texte, 1e12) est ramené dans ces bornes au lieu d'afficher « 277777777:46:40 » */
+const TIMER_MAX_MIN = 600, TIMER_MAX = TIMER_MAX_MIN * 60;
+const timerSecs = b => { const v = Math.round(+(b && b.secs)); return Number.isFinite(v) ? Math.max(0, Math.min(TIMER_MAX, v)) : 0; };
+/* lecture stricte d'un champ « entier positif » : null si vide, NaN si ce n'est pas un entier ≥ 0 (« -3 », « 2,5 », « abc ») */
+const intField = v => { const t = String(v ?? '').trim(); if (!t) return null; return /^\d{1,9}$/.test(t) ? +t : NaN; };
 /* blocs minuteur : état d'exécution en mémoire (le cours ne garde que la configuration) */
 const timerRuns = {};   // id → { t0 (ms), base (s écoulées avant t0), paused, over }
 function timerElapsed(id) { const r = timerRuns[id]; if (!r) return 0; return r.base + (r.paused ? 0 : (Date.now() - r.t0) / 1000); }
 function timerDisplay(b) {
   const el = timerElapsed(b.id);
-  return b.mode === 'up' ? el : Math.max(0, (+b.secs || 0) - el);
+  return b.mode === 'up' ? el : Math.max(0, timerSecs(b) - el);
 }
 function startTimerBlock(id) {
   const b = getBlock(id); if (!b) return;
@@ -13267,7 +13564,7 @@ function resetTimerBlock(id) { delete timerRuns[id]; renderTimerBlock(id); }
 function stopTimerBlock(id) { delete timerRuns[id]; }
 /* 1.52 : état d'affichage d'un bloc minuteur (classe, progression de l'anneau, libellés) — partagé par le rendu et le tic */
 function timerBlockState(b) {
-  const r = timerRuns[b.id], down = b.mode !== 'up', total = +b.secs || 0;
+  const r = timerRuns[b.id], down = b.mode !== 'up', total = timerSecs(b);
   const running = !!r && !r.paused, over = !!r && r.over, paused = !!r && r.paused && !over;
   const cls = over ? 'is-over' : running ? 'is-running' : paused ? 'is-paused' : 'is-idle';
   const p = !down ? 0 : over ? 0 : total ? Math.min(1, Math.max(0, timerDisplay(b) / total)) : 1;
@@ -13295,7 +13592,7 @@ function tickTimers() {
     if (!b) { delete timerRuns[id]; continue; }
     any = true;
     if (r.paused) continue;
-    if (b.mode !== 'up' && !r.over && timerDisplay(b) <= 0) { r.over = true; r.paused = true; r.base = +b.secs || 0; beep(); toast(`Temps écoulé${b.label ? ' — ' + b.label : ''}`, { duration: 6000, action: 'Relancer', onAction: () => { resetTimerBlock(id); startTimerBlock(id); } }); }   // 1.52 : sans émoji, « Relancer »
+    if (b.mode !== 'up' && !r.over && timerDisplay(b) <= 0) { r.over = true; r.paused = true; r.base = timerSecs(b); beep(); toast(`Temps écoulé${b.label ? ' — ' + b.label : ''}`, { duration: 6000, action: 'Relancer', onAction: () => { resetTimerBlock(id); startTimerBlock(id); } }); }   // 1.52 : sans émoji, « Relancer »
     renderTimerBlock(id);
   }
   tickPanelTimer();
@@ -13316,18 +13613,38 @@ blocksEl.addEventListener('click', e => {
 blocksEl.addEventListener('pointerdown', e => { if (e.target.closest('.jtimer, .block.timer button')) e.preventDefault(); });
 function openTimerBlockPopover(id, anchor) {
   const b = getBlock(id); if (!b || b.type !== 'timer') return;
-  const mins = Math.floor((+b.secs || 0) / 60), secs = (+b.secs || 0) % 60;
+  const mins = Math.floor(timerSecs(b) / 60), secs = timerSecs(b) % 60;
   showPopover(`<h4>Minuteur</h4>
     <div class="po-radios" id="tb-mode"><label><input type="radio" name="tbm" value="down" ${b.mode !== 'up' ? 'checked' : ''}> Compte à rebours</label><label><input type="radio" name="tbm" value="up" ${b.mode === 'up' ? 'checked' : ''}> Chronomètre</label></div>
-    <div class="po-row" style="margin-top:8px"><label style="flex:1">Minutes<input id="tb-min" inputmode="numeric" value="${mins}"></label><label style="flex:1">Secondes<input id="tb-sec" inputmode="numeric" value="${secs}"></label></div>
+    <div class="po-row po-tdur" style="margin-top:8px"><label>Minutes<input id="tb-min" inputmode="numeric" maxlength="4" aria-describedby="tb-err" value="${mins}"></label><label>Secondes<input id="tb-sec" inputmode="numeric" maxlength="2" aria-describedby="tb-err" value="${secs}"></label></div>
+    <p class="po-err" id="tb-err" role="status" hidden></p>
     <div class="pal-quick img-presets" style="margin-top:6px">${[1, 2, 5, 7, 10, 15, 25, 60].map(m => `<button data-tmin="${m}" type="button">${m} min</button>`).join('')}</div>
     <div class="po-row" style="margin-top:8px"><input id="tb-label" placeholder="Libellé (ex. Station ECOS, QCM…)" value="${esc(b.label || '')}"></div>
     <div class="po-row" style="justify-content:flex-end; margin-top:10px"><button class="pobtn" id="tb-ok" type="button">Appliquer</button></div>`,
     anchor || anchorForBlock(id), pop => {
-      pop.querySelectorAll('[data-tmin]').forEach(x => x.addEventListener('click', () => { pop.querySelector('#tb-min').value = x.dataset.tmin; pop.querySelector('#tb-sec').value = 0; }));
+      pop.querySelectorAll('[data-tmin]').forEach(x => x.addEventListener('click', () => { pop.querySelector('#tb-min').value = x.dataset.tmin; pop.querySelector('#tb-sec').value = 0; check(); }));
+      /* 1.59 : minutes entières 0–600, secondes entières 0–59, 10 h au plus — hors bornes : champ marqué, message, rien n'est enregistré
+         (99999 min donnaient 1666 h, des secondes négatives étaient soustraites) */
+      const check = () => {
+        const fm = pop.querySelector('#tb-min'), fs = pop.querySelector('#tb-sec'), m = intField(fm.value), sv = intField(fs.value);
+        const mm = m === null ? 0 : m, ss = sv === null ? 0 : sv;
+        const err = Number.isNaN(m) ? [fm, 'Minutes : nombre entier attendu (ex. 5)'] : mm > TIMER_MAX_MIN ? [fm, `10 h au plus (${TIMER_MAX_MIN} minutes)`]
+          : Number.isNaN(sv) ? [fs, 'Secondes : nombre entier attendu (ex. 30)'] : ss > 59 ? [fs, 'Secondes : de 0 à 59']
+          : mm * 60 + ss > TIMER_MAX ? [fs, `10 h au plus (${TIMER_MAX_MIN} minutes)`] : null;
+        for (const f of [fm, fs]) { if (err && err[0] === f) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); }
+        const e = pop.querySelector('#tb-err'); e.textContent = err ? err[1] : ''; e.hidden = !err;
+        return err ? { field: err[0] } : { secs: mm * 60 + ss };
+      };
+      pop.querySelectorAll('#tb-min, #tb-sec').forEach(i => i.addEventListener('input', check));
       const ok = () => {
+        const c = check(); if (c.field) { c.field.focus(); c.field.select(); return; }
+        // compte à rebours de 0 min 0 s : refusé (il serait « écoulé » aussitôt lancé)
+        if (!c.secs && pop.querySelector('input[name="tbm"]:checked').value !== 'up') {
+          const fm = pop.querySelector('#tb-min'), e = pop.querySelector('#tb-err');
+          fm.setAttribute('aria-invalid', 'true'); e.textContent = 'Durée nulle : indiquez des minutes ou des secondes'; e.hidden = false; fm.focus(); fm.select(); return;
+        }
         b.mode = pop.querySelector('input[name="tbm"]:checked').value;
-        b.secs = Math.max(0, (parseInt(pop.querySelector('#tb-min').value, 10) || 0) * 60 + (parseInt(pop.querySelector('#tb-sec').value, 10) || 0));
+        b.secs = c.secs;
         b.label = pop.querySelector('#tb-label').value.trim();
         delete timerRuns[id];
         hidePopover(); touch(); renderBlocks('__none'); selectObj(id);
@@ -13342,6 +13659,14 @@ function openTimerBlockPopover(id, anchor) {
 const TIMER_LS = 'alixo.timer';
 let tp = { sw: { on: false, base: 0, t0: 0, laps: [] }, cd: { on: false, total: 420, base: 420, t0: 0, over: false, label: '' } };
 try { const saved = JSON.parse(localStorage.getItem(TIMER_LS)); if (saved && saved.sw && saved.cd) tp = saved; } catch { /* état absent */ }
+/* 1.59 : état relu borné (stockage modifié ou corrompu : pas de NaN ni de durée de 1666 h) */
+{
+  const n = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  const cd = tp.cd || {}, sw = tp.sw || {};
+  const total = Math.round(n(cd.total, 0, TIMER_MAX, 420));
+  tp.cd = { on: cd.on === true, total, base: n(cd.base, 0, total, total), t0: n(cd.t0, 0, 9e15, 0), over: cd.over === true, label: typeof cd.label === 'string' ? cd.label.slice(0, 80) : '' };
+  tp.sw = { on: sw.on === true, base: n(sw.base, 0, 1e9, 0), t0: n(sw.t0, 0, 9e15, 0), laps: Array.isArray(sw.laps) ? sw.laps.slice(-200).filter(l => l && Number.isFinite(+l.t) && Number.isFinite(+l.d)).map(l => ({ t: +l.t, d: +l.d })) : [] };
+}
 function saveTp() { try { localStorage.setItem(TIMER_LS, JSON.stringify(tp)); } catch { /* stockage indisponible */ } }
 const swElapsed = () => tp.sw.base + (tp.sw.on ? (Date.now() - tp.sw.t0) / 1000 : 0);
 const cdRemaining = () => Math.max(0, tp.cd.base - (tp.cd.on ? (Date.now() - tp.cd.t0) / 1000 : 0));
@@ -13363,7 +13688,8 @@ function renderTimerPanel() {
       <header class="tp-head">${ico('hourglass', 'tp-ico')}<h3 id="tp-cd-h" class="tp-kicker">Compte à rebours</h3><span class="tp-state" aria-live="polite">${tp.cd.over ? 'Temps écoulé' : cdPaused ? 'En pause' : ''}</span></header>
       <div class="tp-ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="tr-track" cx="60" cy="60" r="54"/><circle class="tr-bar" cx="60" cy="60" r="54"/></svg>
         <div class="tp-digits" id="tp-cd" role="timer">${fmtClock(cdRemaining())}</div>${tp.cd.label ? `<div class="tp-label" title="${esc(tp.cd.label)}">${esc(tp.cd.label)}</div>` : ''}</div>
-      <div class="tp-presets" role="group" aria-label="Durée">${[1, 2, 5, 7, 10, 15, 20, 25, 45, 60].map(m => `<button type="button" data-tp="cd-set" data-min="${m}" class="${tp.cd.total === m * 60 ? 'on' : ''}" aria-pressed="${tp.cd.total === m * 60}" ${lock}>${m} min</button>`).join('')}<label class="tp-custom"><input id="tp-cd-min" inputmode="numeric" aria-label="Autre durée, en minutes" value="${Math.round(tp.cd.total / 60)}" ${lock}><span>min</span></label></div>
+      <div class="tp-presets" role="group" aria-label="Durée">${[1, 2, 5, 7, 10, 15, 20, 25, 45, 60].map(m => `<button type="button" data-tp="cd-set" data-min="${m}" class="${tp.cd.total === m * 60 ? 'on' : ''}" aria-pressed="${tp.cd.total === m * 60}" ${lock}>${m} min</button>`).join('')}<label class="tp-custom"><input id="tp-cd-min" inputmode="decimal" maxlength="7" aria-label="Autre durée, en minutes (${TIMER_MAX_MIN} au plus)" aria-describedby="tp-cd-err" value="${String(Math.round(tp.cd.total / 60 * 100) / 100).replace('.', ',')}" ${lock}><span>min</span></label></div>
+      <p class="tp-err" id="tp-cd-err" role="status" hidden></p>
       <div class="tp-btns"><button type="button" class="cta small" data-tp="cd-toggle">${ico(tp.cd.on ? 'pause' : 'play')}<span>${cdToggle}</span></button><button type="button" class="cta ghost small" data-tp="cd-reset">${ico('rotate-ccw')}<span>Remettre à zéro</span></button></div>
       <p class="tp-hint">Un signal sonore retentit à la fin. Le temps restant reste visible en haut de l’écran, dans tous les cours.</p>
     </section>
@@ -13387,19 +13713,33 @@ $('#timer-body').addEventListener('click', e => {
   if (k === 'cd-reset') tp.cd = { on: false, total: tp.cd.total, base: tp.cd.total, t0: 0, over: false, label: tp.cd.label };
   saveTp(); renderTimerPanel(); renderTimerNow();
 });
+/* 1.59 : « Autre durée » : nombre positif de minutes (décimales permises, ce champ n'a pas de secondes : « 1,5 » = 1 min 30),
+   au plus 600 (10 h), au moins 1 s — sinon champ marqué et message, durée inchangée (avant : bornage muet, « -5 » ou « abc »
+   devenaient 0 min). Renvoie la durée en secondes entières, 0 si refusée ou vide. */
+function readTpMinutes(input) {
+  const t = String(input.value ?? '').trim(), err = $('#tp-cd-err');
+  const m = !t ? null : /^\d{1,3}(?:[.,]\d{1,3})?$/.test(t) ? +t.replace(',', '.') : NaN;
+  const secs = m === null || Number.isNaN(m) ? 0 : Math.round(m * 60);
+  const msg = m === null ? null : Number.isNaN(m) ? 'Minutes : nombre attendu (ex. 12 ou 1,5)' : secs < 1 ? 'Durée nulle : 1 seconde au moins' : m > TIMER_MAX_MIN ? `10 h au plus (${TIMER_MAX_MIN} minutes)` : null;
+  if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+  if (err) { err.textContent = msg || ''; err.hidden = !msg; }
+  return msg ? 0 : secs;
+}
+$('#timer-body').addEventListener('input', e => { if (e.target.id === 'tp-cd-min') readTpMinutes(e.target); });
 $('#timer-body').addEventListener('change', e => {
   if (e.target.id !== 'tp-cd-min') return;
   if (tp.cd.on) return;
-  const m = Math.max(0, Math.min(600, parseFloat(String(e.target.value).replace(',', '.')) || 0));
-  setCountdown(Math.round(m * 60), tp.cd.label);
+  const secs = readTpMinutes(e.target);
+  if (!secs) return;
+  setCountdown(secs, tp.cd.label);
 });
 /* 1.52 : Entrée dans « Autre durée » applique la durée et lance le compte à rebours */
 $('#timer-body').addEventListener('keydown', e => {
   if (e.target.id !== 'tp-cd-min' || e.key !== 'Enter' || tp.cd.on) return;
   e.preventDefault();
-  const m = Math.max(0, Math.min(600, parseFloat(String(e.target.value).replace(',', '.')) || 0));
-  if (!m) return;
-  setCountdown(Math.round(m * 60), tp.cd.label); startCountdown();
+  const secs = readTpMinutes(e.target);
+  if (!secs) { e.target.select(); return; }
+  setCountdown(secs, tp.cd.label); startCountdown();
 });
 function tickPanelTimer() {
   if (tp.cd.on && cdRemaining() <= 0) {
@@ -13550,6 +13890,28 @@ syncExportBtn();
 if (!Array.isArray(state.events)) state.events = [];
 loadTabs(); loadTabScroll();
 showLibrary();
+/* lien propre à chaque séance (…/docs/?doc=<id>) : la séance s'ouvre une fois les modules chargés (présentation, tableur,
+   quiz, planche, fenêtres : scripts chargés après celui-ci) ; si elle n'est pas encore là, la synchro ou le partage relancent
+   tryOpenUrlDoc à l'arrivée des séances ; abandon après 15 s (aussitôt sans synchro en ligne). Les liens ponctuels
+   (?plus, ?partages, ?join) priment et ne sont pas combinés à une séance. */
+(() => {
+  if (window.alixoDesktop || ALIXO_AUX) return;
+  const q = new URLSearchParams(location.search);
+  const id = q.get('doc') || '';
+  if (!id || !SAFE_DOC_ID.test(id) || q.has('plus') || q.has('partages') || q.get('join')) return;
+  pendingUrlDoc = id;
+  const bootUrlDoc = () => {
+    if (window.AlixoShare && AlixoShare.guest) { pendingUrlDoc = null; return; }
+    tryOpenUrlDoc();
+    if (!pendingUrlDoc) return;
+    if (!window.AlixoSync || !window.AlixoSync.enabled) { failUrlDoc(); return; }
+    // attente de la synchro : prévenu une fois (pas par-dessus l'écran de connexion)
+    const authov = document.getElementById('authov');
+    if (!authov || authov.hidden) toast('Ouverture de la séance du lien…', { duration: 4000 });
+    setTimeout(failUrlDoc, 15000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootUrlDoc); else setTimeout(bootUrlDoc, 0);
+})();
 renderCalNow();
 /* 1.54 : écran public d'une présentation — à la place du flux normal, la présentation demandée s'ouvre en plein écran et attend
    le présentateur (js/slides-present.js › audienceBoot) ; le script est chargé après celui-ci, d'où l'attente du DOM */
@@ -14306,6 +14668,7 @@ const cocoEdit = (() => {
 window.AlixoApp = {
   get state() { return state; },
   maybeOnboard,
+  tryOpenUrlDoc,    // lien …/docs/?doc=<id> : relancé par js/share.js à l'arrivée des séances partagées
   openExportMenu,   // 1.40 : bouton ⤓ du tableur, de la planche et du quiz
   inlineRename,     // 1.40 : double-clic sur le nom d'un onglet
   /* 1.35 : onglets « vues » (fichier Word / OpenDocument, Quiz IA…) — voir « onglets « vues » » plus haut */
@@ -14401,6 +14764,7 @@ window.AlixoApp = {
       if (state.docs.some(x => x.id === currentDocId)) mergeRemoteDoc(r);
     }
     else if (!currentDocId) renderLibrary();
+    tryOpenUrlDoc();   // lien …/docs/?doc=<id> : la séance demandée vient peut-être d'arriver
   },
 
   /* dossiers + paramètres reçus d'un autre appareil */
@@ -14512,9 +14876,10 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Correctif de la vue par pages : le texte ne passe plus dans les marges ni sous la séparation des pages pendant la frappe, une image placée à côté du texte change de page avec lui, et l’affichage d’un seul jour ne laisse plus de grands vides. Vos cours sont intacts.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Corrections remontées par la communauté : Ctrl+A efface vraiment tout, un tableau collé reste un tableau, chaque séance a son lien, et les graphiques, le minuteur et la taille du texte refusent les valeurs absurdes. Vos cours sont intacts.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
+  urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)
   if (window.AlixoStats) AlixoStats.maybeOpen();
   setTimeout(purgeWebLLM, 4000);   // 1.43 : ménage unique des restes de l'ancien moteur sur l'appareil (poids du modèle, réglages)
   setTimeout(aiOffNotice, 6000);   // 1.44 : AlixoAI désactivée sur cet appareil → elle le reste, message unique (version PC)

@@ -998,6 +998,7 @@ window.AlixoShare = (() => {
       if (removed.includes(currentDocId)) { toast('Cette séance n’est plus partagée avec vous'); showLibrary(); }
       if (!currentDocId && libMode !== 'shared') renderLibrary();
       openTabs = openTabs.filter(id => !removed.includes(id)); renderTabs();
+      if (AlixoApp.tryOpenUrlDoc) AlixoApp.tryOpenUrlDoc();   // lien …/docs/?doc=<id> vers une séance partagée
       if (!currentDocId && libMode === 'shared') renderSharedHome();
     }, err => { console.error('Share (réception) :', err); retryDocs(sid, err); });
     unsubDocs.set(sid, u);

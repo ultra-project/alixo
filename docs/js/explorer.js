@@ -73,6 +73,18 @@ window.AlixoExplorer = (() => {
         let n = docsIn(fid).length; for (const c of kids(fid)) n += docCount(c.id);
         countCache.set(fid, n); return n;
       };
+      /* mode folder : contenu direct d'un dossier (sous-dossiers + séances et autres documents + fichiers importés) —
+         la colonne « Contenu » n'affiche plus « vide » pour un dossier qui ne contient que des séances */
+      const contentInfo = fid => {
+        const nf = kids(fid).length;
+        const ds = state.docs.filter(d => (d.folderId || null) === (fid || null) && !(d.alxFile && !d.alxFile.online)), nd = ds.length;
+        const nx = window.AlixoFiles && typeof AlixoFiles.inFolder === 'function' ? AlixoFiles.inFolder(fid).length : 0;
+        // « séances » seulement si ce ne sont que des séances (sinon présentations, tableurs… comptés comme « documents »)
+        const onlyCours = ds.every(d => (docType(d) || 'cours') === 'cours');
+        return [nf ? plural(nf, 'dossier') : '', nd ? plural(nd, onlyCours ? 'séance' : 'document') : '', nx ? plural(nx, 'fichier') : ''].filter(Boolean).join(' · ') || 'vide';
+      };
+      /* emplacement actuel de l'élément (mode folder, option current) : y « déplacer » ne ferait rien */
+      const isCurrent = id => mode === 'folder' && o.current !== undefined && (o.current || ROOT) === (id || ROOT);
       const pathOf = fid => folderPath(fid);
       const pathText = fid => ['Mes cours', ...pathOf(fid).map(f => f.nom || 'Sans nom')].join(' › ');
       const validStart = id => (id && fById(id) && !isExcluded(id) ? id : ROOT);
@@ -125,8 +137,8 @@ window.AlixoExplorer = (() => {
         const out = [];
         const fRow = (f, withPath) => {
           const ex = isExcluded(f.id);
-          const n = mode === 'doc' ? docCount(f.id) : kids(f.id).length;
-          const info = mode === 'doc' ? (n ? plural(n, 'document') : 'aucun document') : (n ? plural(n, 'sous-dossier') : 'vide');
+          const n = mode === 'doc' ? docCount(f.id) : 0;
+          const info = mode === 'doc' ? (n ? plural(n, 'document') : 'aucun document') : contentInfo(f.id);
           out.push({ t: 'f', id: f.id, off: ex, dim: mode === 'doc' && !n, html: `<span class="xp-name">${fIcon(f)}<span class="xp-ntxt"><b>${esc(f.nom || 'Sans nom')}</b>${withPath ? `<small>${esc(pathText(f.parentId))}</small>` : ''}</span>${curMark(f.id)}</span><span class="xp-type">Dossier</span><span class="xp-info">${ex ? 'élément déplacé' : esc(info)}</span>` });
         };
         const dRow = (d, withPath) => {
@@ -228,10 +240,16 @@ window.AlixoExplorer = (() => {
           const f = r && r.t === 'f' && !r.off ? fById(r.id) : null;
           const short = n => `${String(n || 'Sans nom').slice(0, 28)}${String(n || '').length > 28 ? '…' : ''}`;
           const hereOk = !q && (cur !== ROOT || o.allowRoot !== false);
-          okBtn.disabled = !f && !hereOk;
+          const already = f ? isCurrent(f.id) : !q && isCurrent(cur);   // déjà à cet endroit : bouton désactivé, raison affichée
+          okBtn.disabled = already || (!f && !hereOk);
+          okBtn.title = already ? 'L’élément est déjà dans ce dossier' : '';
           okBtn.textContent = f ? `${o.okIntoLabel || 'Choisir'} « ${short(f.nom)} »`
             : o.okLabel ? o.okLabel : `Choisir « ${cur === ROOT ? 'Mes cours' : short((fById(cur) || {}).nom)} »`;
-          info.innerHTML = q ? '<span class="xp-sel-hint">Ouvrez un résultat pour vous y placer.</span>' : `<span class="xp-sel-lab">Dossier ouvert</span><span class="xp-sel-path">${esc(pathText(cur))}</span>${o.current !== undefined && (o.current || ROOT) === cur ? '<span class="xp-cur">actuel</span>' : ''}`;
+          /* sous-dossier sélectionné qui est l'emplacement actuel : la sélection et la raison (pas le dossier ouvert) ;
+             dossier ouvert = emplacement actuel : « Déjà dans ce dossier » suffit (pas de pastille « actuel » en plus) */
+          info.innerHTML = q ? '<span class="xp-sel-hint">Ouvrez un résultat pour vous y placer.</span>'
+            : f && already ? `<span class="xp-sel-lab">Sélection</span><b>${esc(f.nom || 'Sans nom')}</b><span class="xp-sel-hint xp-already">· L’élément est déjà dans ce dossier</span>`
+            : `<span class="xp-sel-lab">Dossier ouvert</span><span class="xp-sel-path">${esc(pathText(cur))}</span>${isCurrent(cur) && !already ? '<span class="xp-cur">actuel</span>' : ''}${already ? '<span class="xp-sel-hint xp-already">Déjà dans ce dossier</span>' : ''}`;
         }
       }
 
@@ -256,10 +274,10 @@ window.AlixoExplorer = (() => {
         const r = sel && list.find(x => x.t === sel.t && x.id === sel.id);
         if (mode === 'folder' && (!r || r.off || r.t !== 'f')) { chooseHere(); return; }
         if (!r || r.off) return;
-        if (mode === 'folder' && r.t === 'f') finish(r.id);
+        if (mode === 'folder' && r.t === 'f') { if (!isCurrent(r.id)) finish(r.id); }
         else if (mode === 'doc' && r.t === 'd') finish(r.id);
       };
-      const chooseHere = () => { if (mode !== 'folder' || q || (cur === ROOT && o.allowRoot === false)) return; finish(cur); };   // dossier ouvert
+      const chooseHere = () => { if (mode !== 'folder' || q || (cur === ROOT && o.allowRoot === false) || isCurrent(cur)) return; finish(cur); };   // dossier ouvert (pas l'emplacement actuel)
       function setQuery(v) {
         q = String(v || '').trim().slice(0, 80);
         card.querySelector('.xp').classList.toggle('searching', !!q);
@@ -319,7 +337,7 @@ window.AlixoExplorer = (() => {
             </section>
           </div>
         </div>`,
-        foot: `<div class="xp-sel"></div><span class="dlg-spacer"></span><button class="cta ghost" type="button" data-xt="cancel">Annuler</button><button class="cta" type="button" data-xt="ok" disabled>${esc(okLabel)}</button>`,
+        foot: `<div class="xp-sel" aria-live="polite"></div><span class="dlg-spacer"></span><button class="cta ghost" type="button" data-xt="cancel">Annuler</button><button class="cta" type="button" data-xt="ok" disabled>${esc(okLabel)}</button>`,
         onClose: () => {
           if (!done) { done = true; open = null; window.removeEventListener('keydown', onWinKey, true); resolve(null); }
           if (opener && opener.isConnected && typeof opener.focus === 'function') setTimeout(() => opener.focus(), 0);

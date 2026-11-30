@@ -91,7 +91,7 @@ window.AlixoWidget = (() => {
       const diff = b.words - b.wordsPrev;
       return `<div class="wg-kpis"><div><b>${fmtN(b.words)}</b><span>mots cette semaine</span></div><div><b>${b.streak}</b><span>jour${b.streak > 1 ? 's' : ''} d’affilée</span></div><div><b>${b.docs}</b><span>séance${b.docs > 1 ? 's' : ''} touchée${b.docs > 1 ? 's' : ''}</span></div></div>
         <div class="wg-bars">${b.perDay.map((x, i) => `<div class="wg-bar ${i === b.dayIndex ? 'today' : ''} ${i > b.dayIndex ? 'future' : ''}" title="${esc(x.d)} : ${fmtN(x.n)} mots"><i style="height:${Math.max(x.n ? 6 : 2, Math.round(x.n / max * 100))}%"></i><span>${esc(x.d.replace('.', ''))}</span></div>`).join('')}</div>
-        <div class="wg-foot">${diff >= 0 ? `+${fmtN(diff)}` : fmtN(diff)} mots par rapport à la semaine passée${b.hours ? ` · ${Math.round(b.hoursDone)} h de cours sur ${Math.round(b.hours)}` : ''}</div>`;
+        <div class="wg-foot">${diff >= 0 ? `+${fmtN(diff)}` : fmtN(diff)} mots par rapport à la même période de la semaine passée${b.hours ? ` · ${Math.round(b.hoursDone)} h de cours sur ${Math.round(b.hours)}` : ''}</div>`;
     },
     reprendre() {
       const r = snap.reprendre || [];
