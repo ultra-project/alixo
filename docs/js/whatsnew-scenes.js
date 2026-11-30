@@ -15,6 +15,23 @@
    ============================================================ */
 'use strict';
 
+/* 1.59.1 : correctif de la vue par pages (numéro de page, bandes entre les pages) */
+AlixoWhatsNew.register('1.59.1', {
+  scenes: [
+    { kind: 'intro', kicker: 'Correctif installé', title: 'Des <em>pages</em> propres,<br>à nouveau', text: 'La vue par pages de vos séances a été réparée : ce que vous voyez est ce que vous imprimez.', dur: 6000 },
+    { kicker: 'Correction', title: 'Le <em>numéro</em> de page à sa place', text: 'En bas de chaque feuille, « 4 / 5 » est de nouveau centré dans la marge.',
+      bullets: ['<b>Lisible</b> : plus de petit carré écrasé à gauche', '<b>Discret</b> : il ne passe plus jamais sur le texte', '<b>Onglets</b> : leurs numéros gardent leur pastille'],
+      art: 'text', accent: '#33658a', accent2: '#2e8b6a', dur: 9000 },
+    { kicker: 'Correction', title: 'Des <em>bandes</em> au bon endroit', text: 'La séparation grise entre deux pages suit maintenant votre texte, même pendant la frappe.',
+      bullets: ['<b>Aucune ligne coupée</b> par la bande grise', '<b>Plus de grand vide</b> au milieu d’une page', '<b>Recalcul immédiat</b> dès que le contenu bouge'],
+      art: 'text', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 9500 },
+    { kicker: 'Rappel', title: 'Écran et <em>PDF</em> identiques', text: 'Les pages affichées sont celles du PDF exporté : mêmes coupures, même nombre de pages.',
+      bullets: ['<b>Exporter</b> : bouton ⤓ ou Ctrl+P, rien à régler', '<b>Réglage</b> : Paramètres › Écriture › « Feuille découpée en pages A4 »'],
+      art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
+
 /* 1.59 : lien de partage sans compte, scan qui trouve la feuille, quiz IA / onglets / tâches redessinés, « / » fantôme corrigé */
 AlixoWhatsNew.register('1.59.0', {
   scenes: [
@@ -60,26 +77,6 @@ AlixoWhatsNew.register('1.58.0', {
     { kicker: 'Accessibilité', title: 'Pour <em>tout le monde</em>', text: 'Clavier, lecteur d’écran et contraste ont été soignés.',
       bullets: ['<b>Clavier</b> : le déroulé se parcourt avec Tab et Entrée', '<b>Boutons</b> de 44 px, chaque icône a son libellé', '<b>Contraste</b> des lettres garanti sur les 14 thèmes'],
       art: 'list', accent: '#b3762a', accent2: '#2e8b6a', dur: 7000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.57 : scan qui détecte la feuille, Télécharger au clic droit, police Geist, encadrés et collage corrigés */
-AlixoWhatsNew.register('1.57.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Un scan <em>plus malin</em>,<br>et des corrections', text: 'Trois nouveautés et des corrections, en moins d’une minute.', dur: 5000 },
-    { title: 'Le scan <em>trouve</em> la feuille', text: 'Photographiez la page : Alixo repère ses quatre coins, la redresse et enlève la table autour.',
-      bullets: ['<b>Automatique</b> : la feuille est détectée et remise d’équerre', '<b>Vérifiez</b> le cadrage et déplacez les coins au doigt', '<b>Envoyer sans recadrer</b> ou <b>reprendre</b> la photo'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8.5 7.5 16 8.5 15 16.5 7.5 15.5Z"/></svg>' }, accent: '#2e8b6a', accent2: '#33658a', dur: 8000 },
-    { title: '<em>Télécharger</em> d’un clic droit', text: 'Clic droit sur une séance ou un fichier de la bibliothèque, sans l’ouvrir.',
-      bullets: ['<b>Séance</b> : PDF, Word, page web ou fichier Alixo', '<b>PDF et fichiers</b> : enregistrés tels quels sur l’ordinateur', '<b>Partout</b> : liste, arbre, onglets, séances partagées'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4 20h16"/></svg>' }, accent: '#3d6bb5', accent2: '#b3762a', dur: 7000 },
-    { title: 'La police <em>Geist</em>', text: 'La police de l’interface d’Alixo, maintenant pour vos cours aussi.',
-      bullets: ['<b>Geist</b> et <b>Geist Mono</b> dans le choix des polices', '<b>Gratuite</b>, pour un passage ou tout le document', '<b>Fidèle</b> dans les PDF et les pages web exportés'],
-      art: 'text', accent: '#8a4b9c', accent2: '#3d6bb5', dur: 7000 },
-    { kicker: 'Corrections', title: 'Des <em>corrections</em>', text: 'L’écriture au quotidien, plus fluide.',
-      bullets: ['<b>Encadrés</b> : deux fois Entrée en fin d’encadré pour en sortir, à chaque fois', '<b>Coller</b> sur une sélection la remplace, au lieu d’ajouter dessous', '<b>Recadrer</b> une image : le cadre tombe juste, plus de doublon'],
-      art: 'list', accent: '#b3762a', accent2: '#c04343', dur: 7500 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

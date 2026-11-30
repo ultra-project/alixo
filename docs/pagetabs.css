@@ -47,14 +47,16 @@ html[data-theme="dark"] #page-tabs, html[data-theme="dark"] .pgt-panel, html[dat
 #page-tabs .pg-tab.active, #page-tabs .pg-cur[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 700; }
 #page-tabs .pg-name, .pgt-card .pg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-/* numéro dans un carré ; le chiffre est posé par CSS (attribut data-n) pour que le texte de l'onglet reste son seul nom */
-.pg-num {
+/* numéro dans un carré ; le chiffre est posé par CSS (attribut data-n) pour que le texte de l'onglet reste son seul nom
+   1.59.1 : limité aux onglets — sans portée, ces règles écrasaient le numéro de page de la vue par pages (#pg-layer .pg-num),
+   réduit à un carré de 22 px collé à gauche, par-dessus le texte */
+#page-tabs .pg-num, .pgt-card .pg-num {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; border-radius: 6px;
   background: var(--surface-2); color: var(--ink-2);
   font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
-.pg-num::before { content: attr(data-n); }
+#page-tabs .pg-num::before, .pgt-card .pg-num::before { content: attr(data-n); }
 #page-tabs .pg-tab.active .pg-num, .pgt-card.active .pg-num { background: var(--accent); color: #fff; }
 
 /* bouton compact (plus de 3 onglets) : « ▦ Onglet 7  7 sur 7  ⌄ » */

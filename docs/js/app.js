@@ -24,7 +24,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.59.0';
+const ALIXO_VERSION = '1.59.1';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -12013,7 +12013,30 @@ function pgClearPrintBreaks() {
 }
 /* calcule les sauts de page ; force : recalcul même si rien n'a changé (après un rendu complet) ;
    print (prepareForPrint) : pose aussi les sauts forcés à l'intérieur des blocs plus hauts qu'une page */
+/* 1.59.1 : signature de la mise en page — hauteur ET position de chaque bloc (depuis le haut de #doc) et ses marques de saut.
+   Elle est prise à la FIN de paginate, sur la mise en page finale : l'appel suivant (ResizeObserver après nos propres marges)
+   ne refait rien, mais tout décalage venu d'ailleurs (marge .pg-first perdue, marge CSS qui change, élément au-dessus des
+   blocs…) relance le calcul. Avant, seules les hauteurs comptaient : un bloc déplacé sans changer de hauteur laissait les
+   bandes grises et les marges d'avant (bande en travers d'une ligne, grand vide au milieu d'une page). */
+function pgSignature(docEl, head, kids, s) {
+  const t0 = docEl.getBoundingClientRect().top;
+  return s + '|' + head.offsetHeight + '|' + kids.map(el => {
+    const r = el.getBoundingClientRect();
+    return (el.dataset.id || 'T') + ':' + Math.round(r.top - t0) + ':' + Math.round(r.height) + (el.classList.contains('pb') || el.classList.contains('scan') ? '!' : '') + (el.classList.contains('pg-first') ? '^' : '');   // 1.56.0 : un document scanné force aussi les sauts
+  }).join(',');
+}
+let pgFailed = false;
 function paginate(force, print) {
+  try { paginateNow(force, print); pgFailed = false; }
+  catch (err) {
+    // 1.59.1 : une erreur ne doit jamais laisser des bandes périmées par-dessus le texte — on efface, et on réessaie une fois
+    console.error('Alixo — pagination', err);
+    document.body.classList.remove('pg-probe');
+    clearPagination();
+    if (!pgFailed) { pgFailed = true; schedulePaginate(true); }
+  }
+}
+function paginateNow(force, print) {
   if (!pagesActive()) return;
   const d = doc(); if (!d) return;
   const docEl = $('#doc');
@@ -12022,10 +12045,8 @@ function paginate(force, print) {
   if (!layer) { layer = document.createElement('div'); layer.id = 'pg-layer'; layer.contentEditable = 'false'; docEl.appendChild(layer); }
   const s = parseFloat(getComputedStyle(docEl).zoom) || 1;    // Paramètres › Écriture › Taille
   const kids = pgKids();
-  const heights = kids.map(el => el.getBoundingClientRect().height);
-  const sig = s + '|' + head.offsetHeight + '|' + kids.map((el, i) => (el.dataset.id || 'T') + ':' + Math.round(heights[i]) + (el.classList.contains('pb') || el.classList.contains('scan') ? '!' : '')).join(',');   // 1.56.0 : un document scanné force aussi les sauts
-  if (!force && sig === pgSig) return;    // les hauteurs n'ont pas bougé : les sauts restent valables
-  pgSig = sig;
+  if (!force && pgSignature(docEl, head, kids, s) === pgSig) return;    // rien n'a bougé depuis la dernière mise en page : les sauts restent valables
+  pgSig = '';
   // bloc sous le curseur : mesuré AVANT la remise à plat, pour qu'il reste au même endroit de l'écran après le recalcul
   const selNode = getSelection().rangeCount ? getSelection().anchorNode : null;
   const caretEl = selNode && blocksEl.contains(selNode) ? (selNode.nodeType === 1 ? selNode : selNode.parentElement).closest('#blocks > .block') : null;
@@ -12121,6 +12142,7 @@ function paginate(force, print) {
   layer.innerHTML = ends.map(e => `<div class="pg-gap" style="top:${((padTop + e.y + padBottom) / s).toFixed(1)}px;height:${(PG_BAND * zf / s).toFixed(1)}px"></div>` + num(e.y, e.k)).join('')
     + cutY.map(c => `<div class="pg-cut" style="top:${((padTop + c.y) / s).toFixed(1)}px"></div>`).join('')   // 1.57.0 : plus d'étiquette « k / n · suite page k+1 ↓ », le trait pointillé suffit
     + num(lastEnd, n);
+  pgSig = pgSignature(docEl, head, kids, s);   // 1.59.1 : sur la mise en page finale (voir pgSignature)
   if (caretEl) {   // le bloc du curseur a bougé (une page s'est ouverte ou fermée au-dessus) : on suit
     const dy = caretEl.getBoundingClientRect().top - caretTop;
     if (Math.abs(dy) > 1) { const w = $('#docwrap'); if (w) w.scrollTo({ top: w.scrollTop + dy, behavior: 'instant' }); }
@@ -14372,7 +14394,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Un lien de partage se consulte maintenant sans compte (lecture seule, un compte pour modifier), le scan trouve la feuille même sur une table claire ou texturée, et le quiz d’Alixo AI, les onglets d’une séance et les tâches ont été redessinés ; le « / » fantôme est corrigé.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Correctif de la vue par pages : le numéro de page ne chevauche plus le texte, et les bandes grises entre les pages ne passent plus sur une ligne ni ne laissent de grand vide au milieu d’une page.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   if (window.AlixoStats) AlixoStats.maybeOpen();
