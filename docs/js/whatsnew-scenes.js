@@ -15,6 +15,23 @@
    ============================================================ */
 'use strict';
 
+/* 1.59.2 : correctif de la vue par pages (texte sous la séparation, images habillées, filtre par jour) */
+AlixoWhatsNew.register('1.59.2', {
+  scenes: [
+    { kind: 'intro', kicker: 'Correctif installé', title: 'Le texte reste<br>dans sa <em>page</em>', text: 'La vue par pages est réparée. Vos cours sont intacts : ils se remettent en place à l’ouverture.', dur: 6500 },
+    { kicker: 'Correction', title: 'Plus de texte sous la <em>bande</em>', text: 'Pendant la frappe, les pages se recalculent dès qu’un paragraphe change de hauteur.',
+      bullets: ['<b>Correcteur</b> : sa suggestion ne décale plus les pages', '<b>Encadrés</b> : y placer le curseur ne déplace plus rien', '<b>Marges</b> : le bas de page reste vide, le numéro lisible'],
+      art: 'spell', accent: '#33658a', accent2: '#2e8b6a', dur: 9500 },
+    { kicker: 'Correction', title: 'L’<em>image</em> suit son texte', text: 'Une image placée à gauche ou à droite change de page avec le paragraphe qui l’accompagne.',
+      bullets: ['<b>À l’écran</b> : plus de texte qui continue sans son image', '<b>Dans le PDF</b> : exactement les mêmes pages'],
+      art: { svg: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="9" height="8" rx="1.5"/><path d="M15 5h6M15 8.5h6M15 12h6M3 16h18M3 19.5h12"/></svg>' }, accent: '#2e8b6a', accent2: '#3d6bb5', dur: 8500 },
+    { kicker: 'Correction', title: 'Un seul <em>jour</em>, des pages justes', text: 'Plan › Jours : n’afficher qu’un jour de cours ne laisse plus de grands vides.',
+      bullets: ['<b>Blocs masqués</b> : ils ne comptent plus dans les pages', '<b>Mode Santé</b> : pareil pour le filtre de rang'],
+      art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
+
 /* 1.59.1 : correctif de la vue par pages (numéro de page, bandes entre les pages) */
 AlixoWhatsNew.register('1.59.1', {
   scenes: [
@@ -54,29 +71,6 @@ AlixoWhatsNew.register('1.59.0', {
     { kicker: 'Correction', title: 'Fini le « / » <em>fantôme</em>', text: 'Le menu « / » s’ouvre toujours, et le caractère ne reste jamais dans votre texte.',
       bullets: ['<b>AZERTY, clavier virtuel, IME</b> : même résultat', '<b>Listes</b> : l’aide-mémoire est enfin à côté de la puce', '<b>Collage, Échap, clic</b> referment le menu proprement'],
       art: 'text', accent: '#c04343', accent2: '#b3762a', dur: 7000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.58 : interface du quiz refaite — éditeur, Apparence en grille, Résultats en cartes, écrans de jeu et page des participants */
-AlixoWhatsNew.register('1.58.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Le <em>quiz</em> fait<br>peau neuve', text: 'Éditeur, apparence, résultats et écrans de jeu redessinés — vos quiz ne changent pas.', dur: 5000 },
-    { title: 'Un éditeur <em>refait</em>', text: 'Déroulé en cartes à gauche, question au centre, palette des types à droite.',
-      bullets: ['<b>Bonne réponse</b> : une case à cocher sur chaque proposition', '<b>Déroulé</b> : type, temps et points sous chaque question', '<b>Aperçu</b> des participants, à masquer d’un bouton'],
-      art: 'quiz', accent: '#33658a', accent2: '#2e8b6a', dur: 7500 },
-    { title: 'Les 14 <em>thèmes</em> en grille', text: 'Bouton Apparence : tous les thèmes d’un coup d’œil, le vôtre coché.',
-      bullets: ['<b>Vignette</b>, nom et description sur chaque tuile', '<b>Animé</b> : l’étiquette des six thèmes à fond animé', '<b>Musique</b> : une case déploie les réglages du son'],
-      art: 'palette', accent: '#8a4b9c', accent2: '#b3762a', dur: 7000 },
-    { title: 'Des <em>résultats</em> en cartes', text: 'Bouton Résultats : une carte par partie, Excel et CSV à portée de main.',
-      bullets: ['<b>Par question</b> : la réussite en barres', '<b>Classement</b> : dix premiers, puis « Afficher les autres »', '<b>Annuler</b> une suppression depuis le message'],
-      art: 'chart', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 7000 },
-    { title: 'Jouer, <em>plus lisible</em>', text: 'En test, en direct et sur le téléphone des participants.',
-      bullets: ['<b>Bandeau</b> : question, type, chrono en pastille, score', '<b>Salle d’attente</b> : code et QR d’un côté, participants de l’autre', '<b>Réponses</b> du groupe en barres, la bonne mise en avant', '<b>Téléphone</b> : lisible même sur un petit écran'],
-      art: { svg: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 5.5h3M11 18.5h2"/><path d="M9 9.5h6M9 12.5h6"/></svg>' }, accent: '#3d6bb5', accent2: '#c04343', dur: 8000 },
-    { kicker: 'Accessibilité', title: 'Pour <em>tout le monde</em>', text: 'Clavier, lecteur d’écran et contraste ont été soignés.',
-      bullets: ['<b>Clavier</b> : le déroulé se parcourt avec Tab et Entrée', '<b>Boutons</b> de 44 px, chaque icône a son libellé', '<b>Contraste</b> des lettres garanti sur les 14 thèmes'],
-      art: 'list', accent: '#b3762a', accent2: '#2e8b6a', dur: 7000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

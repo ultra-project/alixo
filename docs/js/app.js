@@ -24,7 +24,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.59.1';
+const ALIXO_VERSION = '1.59.2';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -5507,12 +5507,16 @@ function renderDayList() {
     days.map(k => `<button class="dl-item ${dayFilter === k ? 'current' : ''}" data-day="${k}" title="Afficher uniquement ce qui a été écrit ou modifié ce jour-là">${esc(fmtDay(k))}<span class="dl-n">${counts.get(k)}</span></button>`).join('');
 }
 function applyDayFilter() {
+  let changed = false;
   $$('#blocks > .block').forEach(el => {
     const b = getBlock(el.dataset.id);
     const byDay = !!dayFilter && !(b && blockOnDay(b, dayFilter));
     const byRank = rankFilter && !(b && blockHasRang(b, 'A'));
-    el.classList.toggle('day-hidden', byDay || byRank);
+    const hide = !!(byDay || byRank);
+    if (hide !== el.classList.contains('day-hidden')) changed = true;
+    el.classList.toggle('day-hidden', hide);
   });
+  if (changed && pagesActive()) schedulePaginate(true);   // des blocs masqués ou réaffichés : les pages se recomposent
   const banner = $('#day-banner');
   if (dayFilter) {
     const n = $$('#blocks > .block:not(.day-hidden)').length;
@@ -11900,6 +11904,7 @@ const PG_PROBE_SEL = '.lnk-print, .block.quote > .qcite.is-blank, .block.timelin
 /* éléments insécables quand un bloc plus haut qu'une page se coupe (en plus des lignes de texte) */
 const PG_UNIT_SEL = 'tr, img, svg, canvas, video, iframe, hr, .card-item, .tml-ev, .graph-card, .katex-display';
 let pgSig = '', pgRaf = 0, pgObs = null, pgMut = null;
+const pgSeen = new Set();   // blocs suivis par pgObs (voir pgWatch)
 const pagesActive = () => document.body.classList.contains('pages-mode');
 /* active ou coupe la vue par pages selon le document ouvert et le réglage */
 function applyPagesMode() {
@@ -11908,17 +11913,30 @@ function applyPagesMode() {
   document.body.classList.toggle('pages-mode', on);
   if (on) {
     if (!pgObs && typeof ResizeObserver === 'function') { pgObs = new ResizeObserver(() => schedulePaginate()); pgObs.observe(blocksEl); }
-    if (!pgMut) { pgMut = new MutationObserver(() => schedulePaginate(true)); pgMut.observe(blocksEl, { childList: true }); }
+    if (!pgMut) { pgMut = new MutationObserver(() => { pgWatch(); schedulePaginate(true); }); pgMut.observe(blocksEl, { childList: true }); }
+    pgWatch();
     schedulePaginate(true);
   } else {
     if (pgObs) { pgObs.disconnect(); pgObs = null; }
+    pgSeen.clear();
     if (pgMut) { pgMut.disconnect(); pgMut = null; }
     clearPagination();
   }
 }
+/* marques posées sur les blocs par paginateNow : .pg-first (ouvre une page : marge --pg-mt à l'écran, saut avant à l'impression) ;
+   image habillée (flottante) qui ouvre une page avec le bloc qui la suit : .pg-push sur l'image (marge --pg-mt à l'écran),
+   .pg-nobrk sur le bloc qui la suit (pas de saut avant : il passerait seul) et .pg-last sur le bloc qui précède (saut APRÈS lui :
+   Chromium ignore « break-before » sur un flottant) ; --pg-mt0 : leur marge haute à l'impression, depuis le haut de la page. Jamais enregistrées : syncAllFromDom ne lit pas ces classes */
+const PG_MARKS = ['pg-first', 'pg-push', 'pg-nobrk', 'pg-last'];
+const PG_MARK_SEL = PG_MARKS.map(c => '.' + c).join(', ');
+function pgUnmark(el) { el.classList.remove(...PG_MARKS); el.style.removeProperty('--pg-mt'); el.style.removeProperty('--pg-mt0'); }
+/* le temps de la mesure (paginateNow) : marge intérieure basse ajoutée au bloc qui précède un saut, quand une image habillée d'avant
+   descend plus bas que lui — la suite se mesure alors comme sur sa nouvelle page, sans cette image à côté d'elle */
+let pgPads = [];
+function pgUnpad() { for (const [el, v] of pgPads) el.style.paddingBottom = v; pgPads = []; }
 function clearPagination() {
-  pgSig = '';
-  blocksEl.querySelectorAll('.pg-first').forEach(el => { el.classList.remove('pg-first'); el.style.removeProperty('--pg-mt'); });
+  pgSig = ''; pgUnpad();
+  blocksEl.querySelectorAll(PG_MARK_SEL).forEach(pgUnmark);
   blocksEl.style.paddingBottom = '';
   const layer = $('#pg-layer'); if (layer) layer.innerHTML = '';
 }
@@ -11940,7 +11958,20 @@ function renderPgHead(d) {
 }
 /* éléments paginés : les blocs ; pendant l'impression d'une séance à plusieurs onglets (prepareForPrint), aussi le titre de
    chaque onglet suivant, qui ouvre une page */
-const pgKids = () => [...blocksEl.children].filter(el => el.classList.contains('block') || el.classList.contains('print-pgbreak'));
+/* blocs masqués (.day-hidden : filtre par jour du Plan, filtre de rang) : sans boîte, ils ne sont sur aucune page — gardés, leur
+   rectangle nul donnait des marges de plusieurs pages et des sauts posés sur des blocs invisibles */
+const pgAllKids = () => [...blocksEl.children].filter(el => el.classList.contains('block') || el.classList.contains('print-pgbreak'));
+const pgKids = () => pgAllKids().filter(el => el.getClientRects().length > 0);
+/* le ResizeObserver de la vue par pages (un seul) suit #blocks ET chacun de ses blocs, masqués compris : un bloc qui grandit
+   pendant qu'un autre rétrécit d'autant (suggestion du correcteur qui change de paragraphe, encadré où le curseur entre) ne change
+   pas la hauteur de #blocks — sans cela, aucun recalcul, et les blocs entre les deux glissaient dans les marges.
+   Liste remise à jour à chaque ajout / retrait de bloc (pgMut) et à chaque passage de paginateNow */
+function pgWatch() {
+  if (!pgObs) return;
+  const now = new Set(pgAllKids());
+  for (const el of pgSeen) if (!now.has(el)) { pgObs.unobserve(el); pgSeen.delete(el); }
+  for (const el of now) if (!pgSeen.has(el)) { pgObs.observe(el); pgSeen.add(el); }
+}
 /* 1.57.1 : position dans un bloc plus haut qu'une page où la page se coupe, pour une fin de page à limit (coordonnées de la
    mesure) : le haut du premier rang de tableau, de la première image, du premier événement de frise… ou de la première ligne
    de texte qui ne tient plus entière avant limit (une ligne compte avec son interligne : la coupure tombe au plus tôt).
@@ -12022,7 +12053,7 @@ function pgSignature(docEl, head, kids, s) {
   const t0 = docEl.getBoundingClientRect().top;
   return s + '|' + head.offsetHeight + '|' + kids.map(el => {
     const r = el.getBoundingClientRect();
-    return (el.dataset.id || 'T') + ':' + Math.round(r.top - t0) + ':' + Math.round(r.height) + (el.classList.contains('pb') || el.classList.contains('scan') ? '!' : '') + (el.classList.contains('pg-first') ? '^' : '');   // 1.56.0 : un document scanné force aussi les sauts
+    return (el.dataset.id || 'T') + ':' + Math.round(r.top - t0) + ':' + Math.round(r.height) + (el.classList.contains('pb') || el.classList.contains('scan') ? '!' : '') + (el.classList.contains('pg-first') ? '^' : '') + (el.classList.contains('pg-push') ? '>' : '') + (el.classList.contains('pg-nobrk') ? '~' : '') + (el.classList.contains('pg-last') ? '$' : '');   // 1.56.0 : un document scanné force aussi les sauts
   }).join(',');
 }
 let pgFailed = false;
@@ -12045,13 +12076,14 @@ function paginateNow(force, print) {
   if (!layer) { layer = document.createElement('div'); layer.id = 'pg-layer'; layer.contentEditable = 'false'; docEl.appendChild(layer); }
   const s = parseFloat(getComputedStyle(docEl).zoom) || 1;    // Paramètres › Écriture › Taille
   const kids = pgKids();
+  pgWatch();
   if (!force && pgSignature(docEl, head, kids, s) === pgSig) return;    // rien n'a bougé depuis la dernière mise en page : les sauts restent valables
   pgSig = '';
   // bloc sous le curseur : mesuré AVANT la remise à plat, pour qu'il reste au même endroit de l'écran après le recalcul
   const selNode = getSelection().rangeCount ? getSelection().anchorNode : null;
   const caretEl = selNode && blocksEl.contains(selNode) ? (selNode.nodeType === 1 ? selNode : selNode.parentElement).closest('#blocks > .block') : null;
   const caretTop = caretEl ? caretEl.getBoundingClientRect().top : null;
-  for (const el of kids) if (el.classList.contains('pg-first')) { el.classList.remove('pg-first'); el.style.removeProperty('--pg-mt'); }
+  for (const el of blocksEl.children) if (el.matches(PG_MARK_SEL)) pgUnmark(el);   // tous les enfants : un bloc masqué depuis (hors de kids) perd aussi ses marques
   blocksEl.style.paddingBottom = '';
   const cs = getComputedStyle(docEl);
   const padTop = parseFloat(cs.paddingTop) * s, padBottom = parseFloat(cs.paddingBottom) * s;
@@ -12068,28 +12100,84 @@ function paginateNow(force, print) {
   const wrap = $('#docwrap'), scroll = probe && wrap ? [wrap.scrollTop, wrap.scrollLeft] : null;
   if (probe) document.body.classList.add('pg-probe');
   const sp = probe ? parseFloat(getComputedStyle(docEl).zoom) || 1 : s;   // zoom pendant la mesure (= taille du texte seule)
-  const top0P = probe ? docEl.getBoundingClientRect().top + parseFloat(getComputedStyle(docEl).paddingTop) * sp : top0;
-  const P = measure(top0P);
+  const padTopP = probe ? parseFloat(getComputedStyle(docEl).paddingTop) * sp : padTop;
+  let top0P = probe ? docEl.getBoundingClientRect().top + padTopP : top0;
+  let P = measure(top0P);
   // onglet suivant, à l'impression : sa page 1 est comptée comme dans sa propre vue, où l'en-tête #pg-head ne commence pas tout en
   // haut de la page (le champ Professeur, #doc-meta, est au-dessus à l'écran)
   const tabOff = head.offsetHeight ? Math.max(0, head.getBoundingClientRect().top - top0P) : 0;
   const info = kids.map(el => ({ pb: el.classList.contains('pb'), scan: el.classList.contains('scan'), tab: el.classList.contains('print-pgbreak'), h: el.classList.contains('h') }));
-  const breaks = new Set(), cuts = new Map();   // cuts : indice du bloc → positions (mesure) où le PDF le coupe
+  /* images habillées par le texte (blocs flottants) : une suite de flottants et le premier bloc dans le flux qui les suit (l'« ancre »)
+     forment une unité, qui change de page d'un seul tenant — poussé seul, le flottant laissait les paragraphes suivants couler sous
+     la bande grise. first[i] : premier membre de l'unité de l'ancre i (i sans flottant) ; att[i] : flottant rattaché à une ancre ;
+     prevFlow[i] : dernier bloc dans le flux avant l'unité (−1 : aucun) ; U[i] : étendue de l'unité. Un flottant sans bloc dans le
+     flux après lui (fin de document) reste un bloc ordinaire */
+  const flt = kids.map(el => getComputedStyle(el).float !== 'none');
+  const first = kids.map((_, i) => i), att = kids.map(() => false), prevFlow = kids.map(() => -1);
+  for (let i = 0, pf = -1; i < kids.length; i++) {
+    if (flt[i]) { prevFlow[i] = pf; continue; }
+    let L = i; if (!info[i].pb && !info[i].scan && !info[i].tab) while (L > 0 && flt[L - 1]) L--;   // saut de page, document scanné, onglet suivant : jamais l'ancre d'une image
+    first[i] = L;
+    for (let m = L; m < i; m++) att[m] = true;
+    prevFlow[i] = pf; pf = i;
+  }
+  const extents = M => M.map((r, i) => { const u = { top: r.top, bottom: r.bottom }; for (let m = first[i]; m < i; m++) { u.top = Math.min(u.top, M[m].top); u.bottom = Math.max(u.bottom, M[m].bottom); } return u; });
+  let U = extents(P);
+  /* une image habillée d'avant l'unité d'ancre k, qui ouvre une page, descend plus bas que le bloc qui précède l'unité : mesurée
+     telle quelle, l'unité (et la suite) serait encore habillée par cette image, restée sur la page d'avant — plus étroite, donc plus
+     haute qu'à sa vraie place. Le bloc qui précède reçoit, le temps de la mesure, une marge intérieure basse qui l'amène sous l'image
+     (pgPads, retirée par pgUnpad). M : mesure courante, z : son échelle ; pad : indice du bloc → hauteur ajoutée (px de la mesure).
+     Renvoie true si la mise en page a changé (à mesurer de nouveau) */
+  const fltMB = new Map();   // marge basse d'un flottant (px locaux)
+  const padBefore = (M, z, k, pad) => {
+    const pf = prevFlow[k]; if (pf < 0) return false;
+    let low = -Infinity;
+    for (let m = first[k] - 1; m >= 0; m--) if (flt[m]) {
+      if (!fltMB.has(m)) fltMB.set(m, parseFloat(getComputedStyle(kids[m]).marginBottom) || 0);
+      low = Math.max(low, M[m].bottom + fltMB.get(m) * z);
+    }
+    const x = low - M[pf].bottom; if (!(x > 0.5)) return false;
+    pgPads.push([kids[pf], kids[pf].style.paddingBottom]);
+    kids[pf].style.paddingBottom = ((parseFloat(getComputedStyle(kids[pf]).paddingBottom) || 0) + x / z) + 'px';
+    pad.set(pf, x);
+    return true;
+  };
+  // la feuille peut défiler quand un bloc change de hauteur au-dessus de la fenêtre (ancrage du défilement) : chaque nouvelle mesure
+  // repart de la position courante de la feuille, et le défilement d'avant est rétabli à la fin
+  const scroll0 = wrap ? [wrap.scrollTop, wrap.scrollLeft] : null;
+  let pads = new Map();
+  const breaks = new Set(), cuts = new Map();   // breaks : indice de l'ancre de l'unité qui ouvre une page ; cuts : indice du bloc → positions (mesure) où le PDF le coupe
   const marks = [];   // coupures à forcer à l'impression : { el (bloc), mark }
   let pageStart = 0, startIdx = 0, forced = false, pages = 1;
+  // haut (mesure) de la page ouverte par l'unité d'ancre k : le haut du bloc (sa marge haute est nulle à l'impression) ; avec des
+  // images habillées, le bas du bloc qui précède — l'unité garde ses marges, donc la place de l'image par rapport au texte qui l'habille
+  const openAt = k => first[k] < k ? P[prevFlow[k]].bottom : P[k].top - (info[k].tab ? tabOff : 0);
   for (let i = 0; i < kids.length; i++) {
-    const r = P[i], o = info[i];
+    if (att[i]) continue;   // flottant d'une unité : décidé avec son ancre
+    let r = P[i], u = U[i];
+    const o = info[i];
+    // l'unité d'ancre k ouvre une page ; la mesure est refaite si une image d'avant habillait encore la suite
+    const open = k => {
+      breaks.add(k);
+      if (padBefore(P, sp, k, pads)) { top0P = docEl.getBoundingClientRect().top + padTopP; P = measure(top0P); U = extents(P); r = P[i]; u = U[i]; }
+      pageStart = openAt(k); startIdx = k; pages++;
+    };
+    const movable = first[i] > 0 && prevFlow[i] >= 0;   // quelque chose dans le flux avant l'unité : elle peut ouvrir une page
     // 1.56.0 : un document scanné occupe une page à lui seul — saut avant lui s'il n'est pas déjà en tête de page, et après lui ;
     // un bloc plus haut qu'une page entière ne gagne rien à changer de page : il reste à sa place et se coupe comme dans le PDF
-    const must = forced || o.tab || (o.scan && r.top > pageStart + 1);
-    let brk = i > 0 && !o.pb && (must || (r.bottom - pageStart > H && r.top > pageStart + 1 && r.bottom - r.top <= H));
+    const must = forced || o.tab || (o.scan && u.top > pageStart + 1);
+    let brk = movable && !o.pb && (must || (u.bottom - pageStart > H && u.top > pageStart + 1 && u.bottom - u.top <= H));
     forced = o.pb || o.scan;
     if (brk) {
       let k = i;
       // 1.57.1 : un titre ne reste pas seul en bas de page — il passe sur la page suivante avec le bloc qui le suit
-      // (ce que faisait « page-break-after: avoid » à l'impression, désormais décidé ici pour que l'écran le montre)
-      if (!must) while (k - 1 > startIdx && info[k - 1].h && P[k - 1].top > pageStart + 1 && r.bottom - P[k - 1].top <= H) k--;
-      breaks.add(k); pageStart = P[k].top - (info[k].tab ? tabOff : 0); startIdx = k; pages++;
+      // (ce que faisait « page-break-after: avoid » à l'impression, désormais décidé ici pour que l'écran le montre) ;
+      // le titre est le bloc juste avant l'unité, et il emmène ses propres images habillées
+      if (!must) for (let ub = u.bottom, t; (t = first[k] - 1) > startIdx && info[t].h && !flt[t]; k = t) {
+        ub = Math.max(ub, U[t].bottom);
+        if (!(U[t].top > pageStart + 1 && ub - U[t].top <= H)) break;
+      }
+      open(k);
     }
     // bloc plus haut que ce qui reste de la page : il continue sur la page suivante (pas de page blanche), coupé à la ligne près
     // (le bloc « Saut de page » n'a pas de hauteur à l'impression : jamais coupé)
@@ -12097,8 +12185,8 @@ function paginateNow(force, print) {
     while (!o.pb && r.bottom - pageStart > H && guard++ < 500) {
       const at = pgBreakIn(kids[i], pageStart + H, top0P);
       let c = at.y;
-      if (c <= r.top + 1 && i > 0 && !breaks.has(i) && r.top > pageStart + 1) {   // pas même sa première ligne : le bloc entier change de page
-        breaks.add(i); pageStart = r.top; startIdx = i; pages++; continue;
+      if (c <= r.top + 1 && movable && !breaks.has(i) && u.top > pageStart + 1) {   // pas même sa première ligne : le bloc entier (avec ses images habillées) change de page
+        open(i); continue;
       }
       if (c <= Math.max(pageStart, r.top) + 1) c = pageStart + H;   // rien d'insécable ne tient : coupe à la fin de la page
       else marks.push({ el: kids[i], mark: at.mark });
@@ -12108,23 +12196,50 @@ function paginateNow(force, print) {
   }
   if (print) pgPrintBreaks(marks);   // sur la mise en page imprimée (lignes, rangs) : avant de retirer la sonde
   if (probe) {
+    pgUnpad();
     document.body.classList.remove('pg-probe');
     if (scroll) { wrap.scrollTop = scroll[0]; wrap.scrollLeft = scroll[1]; }   // la feuille a changé de hauteur un instant : même défilement
   }
 
   /* 2) l'écran : marges qui poussent chaque début de page sous la bande grise, traits pointillés des coupures */
-  const S = probe ? measure(top0) : P;
+  let S = P;
+  if (probe) {   // même mesure qu'à l'étape 1, à la taille de l'écran : sans les images restées sur la page d'avant
+    const here = () => measure(docEl.getBoundingClientRect().top + padTop);
+    S = here(); pads = new Map();
+    for (const a of breaks) if (padBefore(S, s, a, pads)) S = here();
+  }
+  if (pgPads.length) { pgUnpad(); if (scroll0) { wrap.scrollTop = scroll0[0]; wrap.scrollLeft = scroll0[1]; } }
   let shift = 0, pageBase = 0;
   const ends = [];   // fin de chaque page terminée par une bande grise (coordonnées finales, depuis top0) et son numéro
   const cutY = [];   // fin de page à l'intérieur d'un bloc plus haut qu'une page (ligne pointillée : le PDF se coupe là)
   let k = 1;
+  const opens = new Map();   // premier membre de l'unité qui ouvre une page → son ancre
+  for (const a of breaks) opens.set(first[a], a);
+  let maxB = -Infinity;      // bas le plus bas des blocs déjà passés (un flottant descend plus bas que le bloc qui le suit)
   kids.forEach((el, i) => {
-    if (breaks.has(i)) {
+    if (opens.has(i)) {
+      const a = opens.get(i), pf = prevFlow[a];
       // un bloc plus haut à l'écran qu'à l'impression (frise horizontale…) allonge la page affichée plutôt que de passer sous la bande
-      const pageEnd = Math.max(pageBase + Hs, S[i - 1].bottom + shift);
-      const extra = pageEnd + GAPT - (S[i].top + shift);
-      el.classList.add('pg-first');
-      el.style.setProperty('--pg-mt', ((S[i].top - S[i - 1].bottom + extra) / s) + 'px');
+      const pageEnd = Math.max(pageBase + Hs, maxB + shift);
+      // avec des images habillées, toute l'unité descend du même pas (le bas du bloc qui précède arrive en haut de la page) : l'image
+      // garde sa place par rapport au texte qui l'habille, à l'écran comme dans la mesure et dans le PDF
+      const pad = pads.get(pf) || 0;   // marge intérieure de la mesure, retirée depuis : le bloc qui précède finit plus haut que S ne le dit
+      const extra = pageEnd + GAPT - ((a > i ? S[pf].bottom : S[a].top) + shift);
+      // chaque image de l'unité reçoit ce pas en marge ; celle qui est empilée sous une autre image de l'unité la suit toute seule
+      let fb = Infinity;   // bas le plus haut des flottants de l'unité déjà passés
+      for (let f = i; f < a; f++) {
+        if (S[f].top < fb - 1) {
+          const base = parseFloat(getComputedStyle(kids[f]).marginTop) || 0;
+          kids[f].classList.add('pg-push');
+          kids[f].style.setProperty('--pg-mt', (base + (pad + extra) / s) + 'px');
+          kids[f].style.setProperty('--pg-mt0', ((P[f].top - P[pf].bottom) / sp) + 'px');
+        }
+        fb = Math.min(fb, S[f].bottom);
+      }
+      kids[a].classList.add('pg-first');
+      kids[a].style.setProperty('--pg-mt', ((S[a].top - S[pf].bottom + pad + extra) / s) + 'px');
+      // à l'impression, le saut se fait APRÈS le bloc qui précède (Chromium ignore « break-before » sur un flottant)
+      if (a > i) { kids[a].classList.add('pg-nobrk'); kids[pf].classList.add('pg-last'); kids[a].style.setProperty('--pg-mt0', ((P[a].top - P[pf].bottom) / sp) + 'px'); }
       ends.push({ y: pageEnd, k });
       shift += extra;
       pageBase = pageEnd + GAPT; k++;
@@ -12133,9 +12248,12 @@ function paginateNow(force, print) {
       const y = Math.min(S[i].bottom, S[i].top + (c - P[i].top) * (s / sp)) + shift;
       cutY.push({ y, k }); pageBase = y; k++;
     }
+    maxB = Math.max(maxB, S[i].bottom - (pads.get(i) || 0));
   });
-  const lastBottom = S.length ? S[S.length - 1].bottom + shift : 0;
-  const lastEnd = Math.max(pageBase + Hs, lastBottom);
+  // #blocks s'arrête au dernier bloc dans le flux (il ne contient pas les flottants) : la marge du bas se compte depuis lui
+  let lastFlow = S.length - 1; while (lastFlow > 0 && flt[lastFlow]) lastFlow--;
+  const lastBottom = S.length ? S[lastFlow].bottom + shift : 0;
+  const lastEnd = Math.max(pageBase + Hs, lastBottom, S.length ? maxB + shift : 0);
   const n = pages;
   if (S.length) blocksEl.style.paddingBottom = Math.max(0, (lastEnd - lastBottom) / s) + 'px';
   const num = (y, k) => `<div class="pg-num" style="top:${((padTop + y + padBottom / 2) / s - 7).toFixed(1)}px">${k} / ${n}</div>`;
@@ -14394,7 +14512,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Correctif de la vue par pages : le numéro de page ne chevauche plus le texte, et les bandes grises entre les pages ne passent plus sur une ligne ni ne laissent de grand vide au milieu d’une page.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Correctif de la vue par pages : le texte ne passe plus dans les marges ni sous la séparation des pages pendant la frappe, une image placée à côté du texte change de page avec lui, et l’affichage d’un seul jour ne laisse plus de grands vides. Vos cours sont intacts.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   if (window.AlixoStats) AlixoStats.maybeOpen();

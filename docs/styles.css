@@ -3746,6 +3746,8 @@ body:not(.pages-mode) .print-pgtitle .ph-tab { margin: 0; color: inherit; }
 /* fin de page à l'intérieur d'un bloc plus haut qu'une page : le PDF se coupe là, le bloc continue sur la page suivante */
 #pg-layer .pg-cut { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink-3); opacity: .55; }
 #blocks > .pg-first { margin-top: var(--pg-mt) !important; }
+/* image habillée (flottante) qui ouvre une page avec le bloc qui la suit : poussée sous la bande grise avec lui */
+#blocks > .pg-push { margin-top: var(--pg-mt) !important; }
 /* bloc « Saut de page » */
 .block.pb { margin: 10px 0; padding: 6px 0; cursor: pointer; }
 .block.pb .pb-line { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-family: var(--font-ui); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
@@ -3764,6 +3766,12 @@ body.pages-mode .block.pb { margin: 0; padding: 2px 0; opacity: .75; }
   body.pages-mode #blocks > .block { orphans: 1; widows: 1; }
   body.pages-mode #blocks > .block:not(.pb):not(.scan) { break-after: auto; page-break-after: auto; }
   body.pages-mode #blocks > .print-pgbreak { padding-top: 0; }
+  /* page ouverte par une image habillée (flottante) : Chromium ignore « break-before » sur un flottant — le saut se fait APRÈS le
+     bloc qui précède (.pg-last) ; le bloc qui suit l'image (.pg-first.pg-nobrk) ne saute plus seul ; l'image et lui gardent leur
+     écart d'origine avec le haut de la page (--pg-mt0), donc la même place l'un par rapport à l'autre qu'à l'écran */
+  body.pages-mode #blocks > .pg-first.pg-nobrk { break-before: auto; page-break-before: auto; margin-top: var(--pg-mt0, 0px) !important; }
+  body.pages-mode #blocks > .pg-push { margin-top: var(--pg-mt0, 0px) !important; }
+  body.pages-mode #blocks > .pg-last { break-after: page !important; page-break-after: always !important; }
   /* bloc plus haut qu'une page : la page se coupe exactement au pointillé de l'écran (rang de tableau, événement de frise, ou suite
      d'un paragraphe isolée dans un <span class="pg-brk pg-brk-t"> le temps de l'impression — app.js › pgPrintBreaks) */
   body.pages-mode #blocks .pg-brk { break-before: page; page-break-before: always; }
