@@ -1,27 +1,27 @@
 {
- "generatedAt": "2026-11-30T16:43:58.811Z",
- "version": "1.59.0",
- "date": "2026-11-26T01:02:02Z",
+ "generatedAt": "2026-11-30T16:53:29.941Z",
+ "version": "1.59.1",
+ "date": "2026-11-30T16:53:05Z",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.0/Alixo-Setup.exe",
-   "size": 91597656
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Setup.exe",
+   "size": 91603468
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.0/Alixo-Portable.exe",
-   "size": 91223203
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Portable.exe",
+   "size": 91229003
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.0/Alixo-Mac.dmg",
-   "size": 207277999
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-Mac.dmg",
+   "size": 207252245
   },
   "macZip": {
-   "name": "Alixo-1.59.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.0/Alixo-1.59.0-mac.zip",
-   "size": 199720767
+   "name": "Alixo-1.59.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.59.1/Alixo-1.59.1-mac.zip",
+   "size": 199720786
   }
  }
 }
