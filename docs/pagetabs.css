@@ -29,6 +29,18 @@ html[data-theme="dark"] #page-tabs, html[data-theme="dark"] .pgt-panel, html[dat
   width: min(794px, 100%); margin: 0 auto 14px; padding: 0;
   font-family: var(--font-ui);
 }
+/* 1.60.0 : la barre reste calée sur le bord gauche de la feuille à tout zoom et à toute taille du texte. Seule la feuille (#doc)
+   est zoomée (styles.css : zoom = --doc-scale × --doc-zoom) : la barre, restée à 794 px centrée, « flottait » au-dessus d'elle.
+   --pgt-doc-w = largeur affichée de la feuille ; la marge gauche reprend son centrage, et la barre garde au moins 360 px (pastilles défilantes et « + » toujours visible ; la fenêtre en grille garde ses 600 px) sans dépasser le bord droit de la zone d'écriture. */
+#page-tabs {
+  --pgt-doc-w: calc(794px * var(--doc-scale, 1) * var(--doc-zoom, 1));
+  margin-left: max(0px, calc((100% - var(--pgt-doc-w)) / 2)); margin-right: 0;
+  width: min(max(var(--pgt-doc-w), 360px), 100%, calc((100% + var(--pgt-doc-w)) / 2));
+  /* feuille plus large que la zone (fort zoom) : la barre colle au bord gauche, sous la pastille du plan (fixe, en haut à gauche) ;
+     un retrait progressif (0 à 24 px) garde la première pastille dégagée */
+  padding-left: clamp(0px, calc(24px - (100% - var(--pgt-doc-w)) / 2), 24px);
+}
+body.pages-mode #page-tabs { --pgt-doc-w: calc(796px * var(--doc-zoom, 1)); }   /* vue par pages : 796 px non zoomés (bordure comprise) */
 #page-tabs .pg-strip { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
 #page-tabs .pg-strip::-webkit-scrollbar { display: none; }
 
@@ -80,7 +92,7 @@ html[data-theme="dark"] #page-tabs, html[data-theme="dark"] .pgt-panel, html[dat
 /* ---------- fenêtre « ONGLETS · N » ---------- */
 .pgt-panel {
   position: absolute; left: 0; top: calc(100% + 12px); z-index: 5;
-  box-sizing: border-box; width: min(600px, 100%);
+  box-sizing: border-box; width: 600px; min-width: min(600px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
   display: flex; flex-direction: column; gap: 14px; padding: 18px;
   border: 1px solid var(--pgt-line); border-radius: 16px;
   background: var(--surface-2); color: var(--ink);

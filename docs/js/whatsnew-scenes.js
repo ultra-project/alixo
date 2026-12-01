@@ -11,9 +11,35 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.59.0 (ou nouveautes.html?v=1.59.0 en page seule).
+   Aperçu : index.html?nouveautes=1.60.0 (ou nouveautes.html?v=1.60.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.60 : barre d’outils personnalisable, dictionnaire complet, Verdana, plan et partages redessinés, spécialités */
+AlixoWhatsNew.register('1.60.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Une barre <em>à vous</em>,<br>un correcteur complet', text: 'Barre d’outils, orthographe, plan, partages : voici ce qui change, en moins d’une minute.', dur: 5000 },
+    { title: 'Votre <em>barre</em> d’outils', text: 'Paramètres › Barre d’outils : gardez vos outils, ajoutez vos blocs préférés.',
+      bullets: ['<b>Masquer</b> les outils dont vous ne vous servez pas', '<b>Ajouter</b> un bouton Tableau, Définition, Titre… sans passer par « / »', '<b>Rétablir</b> la barre par défaut en un clic'],
+      art: 'palette', accent: '#33658a', accent2: '#b3762a', dur: 8000 },
+    { title: 'Un correcteur qui <em>connaît</em> tout', text: 'Un dictionnaire complet : toutes les conjugaisons, les pluriels, et même le latin.',
+      bullets: ['<b>835 000 formes</b> françaises, plus de deux millions en latin', '<b>Plus de fausse correction</b> : « mangeâmes » reste « mangeâmes »', '<b>Mieux rattrapé</b> : « apeller » devient « appeler »'],
+      art: 'spell', accent: '#2e8b6a', accent2: '#33658a', dur: 8000 },
+    { title: '<em>Verdana</em>, une police par séance', text: 'Les nouvelles séances s’écrivent en Verdana ; chacune choisit la sienne, comme dans Word.',
+      bullets: ['<b>Bouton Police</b> de la barre d’outils, pour la sélection ou tout le document', '<b>Vos séances</b> existantes gardent leur apparence'],
+      art: 'text', accent: '#b3762a', accent2: '#8a4b9c', dur: 7000 },
+    { title: 'Le <em>plan</em>, redessiné', text: 'Plan de la séance : les quatre modes, vos niveaux de titres et un aperçu en direct.',
+      bullets: ['<b>Aperçu</b> du plan mis à jour pendant que vous réglez', '<b>Interrupteur</b> « Plan automatique » dans Paramètres › Écriture'],
+      art: 'list', accent: '#8a4b9c', accent2: '#3d6bb5', dur: 7000 },
+    { title: 'Des <em>partages</em> plus clairs', text: 'Partagés avec moi : dossiers et fichiers rangés, avec le droit de chacun.',
+      bullets: ['<b>Reçus</b> : Lecture ou Écriture, Ouvrir, Quitter', '<b>Mes partages</b> : lien actif, copié en un clic', '<b>Votre pseudo</b> se copie depuis le haut de la page'],
+      art: 'cards', accent: '#3d6bb5', accent2: '#2e8b6a', dur: 7500 },
+    { kicker: 'Corrections', title: 'Ce qui <em>gênait</em>, réglé', text: 'Des corrections demandées par vous.',
+      bullets: ['<b>Spécialités</b> : elles restent enregistrées sur tous vos appareils', '<b>Tableaux</b> : Gauche, Centre, Droite alignent les cases, sans clic droit', '<b>Surlignage</b> à la taille du texte, même avec un style', '<b>Article de code</b> : plus de bulle après Retour arrière'],
+      art: 'list', accent: '#c04343', accent2: '#b3762a', dur: 8500 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
 
 /* 1.59.2 : correctif de la vue par pages (texte sous la séparation, images habillées, filtre par jour) */
 AlixoWhatsNew.register('1.59.2', {
@@ -45,32 +71,6 @@ AlixoWhatsNew.register('1.59.1', {
     { kicker: 'Rappel', title: 'Écran et <em>PDF</em> identiques', text: 'Les pages affichées sont celles du PDF exporté : mêmes coupures, même nombre de pages.',
       bullets: ['<b>Exporter</b> : bouton ⤓ ou Ctrl+P, rien à régler', '<b>Réglage</b> : Paramètres › Écriture › « Feuille découpée en pages A4 »'],
       art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.59 : lien de partage sans compte, scan qui trouve la feuille, quiz IA / onglets / tâches redessinés, « / » fantôme corrigé */
-AlixoWhatsNew.register('1.59.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Partagez d’un <em>lien</em>,<br>et trois écrans refaits', text: 'Un cours ouvert à qui a le lien, un scan plus sûr, et des corrections : en moins d’une minute.', dur: 5000 },
-    { title: 'Un cours, un <em>lien</em>', text: 'Boîte Partager : « Toute personne disposant du lien peut consulter ». Pas besoin de compte pour lire.',
-      bullets: ['<b>Sans compte</b> : le lien s’ouvre en lecture seule, sur ordinateur ou téléphone', '<b>Modifier</b> demande un compte : « Créer un compte » inscrit au partage', '<b>Vous gardez la main</b> : désactiver le lien coupe l’accès aussitôt'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2.1-2.1a5 5 0 0 0-7.1-7.1L11 4.9"/><path d="M14 11a5 5 0 0 0-7.1 0l-2.1 2.1a5 5 0 0 0 7.1 7.1L13 19.1"/></svg>' }, accent: '#33658a', accent2: '#2e8b6a', dur: 8000 },
-    { title: 'Le scan <em>trouve</em> la feuille', text: 'Bois, marbre, nappe à carreaux, table blanche, main dans le cadre : les quatre coins tombent juste.',
-      bullets: ['<b>Au pixel près</b> sur l’écran « Vérifiez le cadrage »', '<b>Difficile ?</b> Le meilleur cadre trouvé est proposé, un coin se glisse au doigt', '<b>Sur le téléphone</b> : rien n’est envoyé pour l’analyse'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8.5 7.5 16 8.5 15 16.5 7.5 15.5Z"/></svg>' }, accent: '#2e8b6a', accent2: '#3d6bb5', dur: 7500 },
-    { title: 'Le <em>quiz</em> d’Alixo AI, refait', text: 'Réglages, préparation, questions, correction et résultats : cinq écrans clairs.',
-      bullets: ['<b>Commencer</b> dès la première question prête', '<b>Clavier</b> : A B C D, V F, Entrée pour la suivante', '<b>Résultats</b> : score en anneau, « Refaire les questions ratées »'],
-      art: 'quiz', accent: '#b3762a', accent2: '#c04343', dur: 7500 },
-    { title: 'Des <em>onglets</em> en cartes', text: 'Jusqu’à trois : des pastilles. Au-delà : une fenêtre qui montre tous les onglets.',
-      bullets: ['<b>Cartes</b> : clic pour ouvrir, double-clic pour renommer', '<b>Glisser</b> pour réordonner, « … » pour dupliquer ou supprimer', '<b>Clavier</b> : flèches, Entrée, F2, Échap'],
-      art: 'storage', accent: '#3d6bb5', accent2: '#8a4b9c', dur: 7000 },
-    { title: 'Des <em>tâches</em> plus lisibles', text: 'Bibliothèque › Tâches : vos vues et catégories à gauche, une barre d’ajout à droite.',
-      bullets: ['<b>Ajouter</b> : Entrée, ou « ! », « !! », « #catégorie » dans la phrase', '<b>Échéance, priorité, catégorie</b> en trois boutons', '<b>Menu « … »</b> sur chaque tâche, terminées repliées'],
-      art: 'list', accent: '#8a4b9c', accent2: '#33658a', dur: 7000 },
-    { kicker: 'Correction', title: 'Fini le « / » <em>fantôme</em>', text: 'Le menu « / » s’ouvre toujours, et le caractère ne reste jamais dans votre texte.',
-      bullets: ['<b>AZERTY, clavier virtuel, IME</b> : même résultat', '<b>Listes</b> : l’aide-mémoire est enfin à côté de la puce', '<b>Collage, Échap, clic</b> referment le menu proprement'],
-      art: 'text', accent: '#c04343', accent2: '#b3762a', dur: 7000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

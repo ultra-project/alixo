@@ -965,7 +965,8 @@
     if (biz && !/^https:\/\//.test(biz)) { toast('L’adresse du tableau de bord Business doit commencer par https://'); return; }
     /* 1.56.0 : serveur MCP (Worker mcp/) — https, sans chemin ; vérifié par /health s'il répond */
     const mcpApi = $('#mcp-api').value.trim().replace(/\/+$/, '').replace(/\/mcp$/, '');
-    if (mcpApi && !/^https:\/\/[^/\s]+$/.test(mcpApi)) { toast('L’adresse du serveur MCP doit être de la forme https://alixo-mcp.xxx.workers.dev'); return; }
+    /* même liste fermée que setMcpApi (app/js/cloudconfig.js) : sinon l'application ignorerait l'adresse sans rien dire */
+    if (mcpApi && !/^https:\/\/(alixo-mcp\.[a-z0-9-]+\.workers\.dev|mcp\.alixoapp\.com)$/.test(mcpApi)) { toast('Adresse du serveur MCP refusée : elle doit être https://alixo-mcp.<compte>.workers.dev ou https://mcp.alixoapp.com (sans chemin). Rien n’a été enregistré.', { duration: 9000 }); return; }
     if (mcpApi) { try { const r = await fetch(mcpApi + '/health'); const j = await r.json(); if (!j.ok || j.service !== 'alixo-mcp') throw new Error(); } catch { toast('Serveur MCP injoignable ou inattendu : adresse enregistrée quand même, vérifiez-la'); } }
     await savePub({ plusPrice: $('#plus-price').value.trim(), plusUrl: url, plusNote: $('#plus-note').value.trim(), billingApi: api, mcpApi, businessUrl: biz ? biz.replace(/\/?$/, '/') : '' }); toast('Offre Alixo+ enregistrée');
   });

@@ -212,9 +212,12 @@ window.AlixoSync = (() => {
           const mergeById = (loc, rem) => { const m = new Map((loc || []).map(x => [x.id, x])); for (const r of rem || []) { const l = m.get(r.id); if (!l || (r.updatedAt || 0) > (l.updatedAt || 0)) m.set(r.id, r); } return [...m.values()]; };
           const todos = Array.isArray(meta.todos) ? mergeById(app.state.todos, meta.todos) : undefined;
           const todoCats = Array.isArray(meta.todoCats) ? mergeById(app.state.todoCats, meta.todoCats) : undefined;
-          // réglages (1.16) : ceux du nuage ne s'appliquent que s'ils sont datés et plus récents que ceux de cet appareil
-          const remoteAt = +meta.settingsAt || 0;
-          const settings = meta.settings && remoteAt > (+app.state.settingsAt || 0) ? meta.settings : null;
+          // réglages (1.16) : ceux du nuage ne s'appliquent que s'ils sont datés et plus récents que ceux de cet appareil.
+          // 1.60.0 : transmis aussi quand ils sont plus anciens mais que leur profil (profil.ts) est plus récent — applyRemoteMeta
+          // fusionne alors le profil seul (spécialités modifiées sur un autre appareil)
+          const remoteAt = Math.min(+meta.settingsAt || 0, Date.now() + 86400000);
+          const profTs = s => (s && s.profil && typeof s.profil === 'object') ? Math.min(+s.profil.ts || 0, Date.now() + 86400000) : -1;
+          const settings = meta.settings && typeof meta.settings === 'object' && (remoteAt > (+app.state.settingsAt || 0) || profTs(meta.settings) > profTs(app.state.settings)) ? meta.settings : null;
           if (newFolders.length || upserts.length || newEvents.length || todos || todoCats || settings) app.applyRemoteMeta([...app.state.folders, ...newFolders], settings, newEvents.length ? [...localEv, ...newEvents] : undefined, { todos, todoCats, settingsAt: remoteAt });
         } catch { }
       }

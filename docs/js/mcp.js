@@ -1,7 +1,7 @@
 /* ============================================================
    Alixo — Paramètres › Intégrations (1.56.0) : connecter une IA tierce (Claude, Cursor, VS Code…) à la bibliothèque
    par le serveur MCP d'Alixo (Worker alixo-mcp, dossier mcp/).
-   - adresse du serveur : AlixoCloud.mcp.url() (config/public.mcpApi ou ALIXO_MCP.api) ; vide → « pas encore activé » ;
+   - adresse du serveur : AlixoCloud.mcp.url() (config/public.mcpApi ou ALIXO_MCP.api) ; vide → « pas encore activé » ;
    - jetons personnels : liste, création (secret affiché une seule fois, inséré dans les guides tant que la section
      reste ouverte), révocation — par AlixoCloud.mcp.tokens (API /api/tokens, jeton Firebase du compte) ;
    - guides de connexion prêts à copier et rappel de confidentialité.
@@ -19,8 +19,8 @@ window.AlixoMcp = (() => {
   let formOpen = false;
   let fresh = null;         // { id, secret, name, copied } : jeton tout juste créé (affiché une fois)
   let loadSeq = 0;
-  let consent = false;      // 1.56.0 : case « J’ai compris… » cochée (création du premier jeton)
-  let bypass = false;       // 1.56.0 : « Quitter quand même » rejoue le clic sans nouvelle alerte
+  let consent = false;      // 1.56.0 : case « J’ai compris… » cochée (création du premier jeton)
+  let bypass = false;       // 1.56.0 : « Quitter quand même » rejoue le clic sans nouvelle alerte
   let notice = null;        // 1.56.0 : { kind: 'reauth' | 'err', text, name } — message sous la liste (création refusée)
   const AGE_MSG = 'Les intégrations sont réservées aux membres de 15 ans et plus.';
   /* 1.56.0 : tranche d'âge du profil (app.js) ; '' : âge inconnu */
@@ -28,6 +28,14 @@ window.AlixoMcp = (() => {
 
   const cloud = () => (window.AlixoCloud && AlixoCloud.enabled && AlixoCloud.mcp ? AlixoCloud.mcp : null);
   const signedIn = () => !!(window.AlixoCloud && AlixoCloud.enabled);
+  /* réservé aux administrateurs : true / false, null = statut pas encore connu (fiche admins/{uid}, voir cloudconfig.js) */
+  const adminState = () => (window.AlixoCloud && AlixoCloud.isAdmin ? AlixoCloud.isAdmin() : null);
+  /* « Vérification de votre compte… » : au bout de 10 s sans réponse, message d'échec et bouton « Réessayer » */
+  let checkLate = false, checkTimer = 0;
+  function watchCheck() {
+    if (signedIn() && adminState() === null) { if (!checkTimer && !checkLate) checkTimer = setTimeout(() => { checkTimer = 0; if (adminState() === null && rootEl()) { checkLate = true; render(); } }, 10000); }
+    else { clearTimeout(checkTimer); checkTimer = 0; checkLate = false; }
+  }
   const rootEl = () => document.getElementById('mcp-root');
   const fmtDate = t => (t ? new Date(+t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   function fmtUse(t) {
@@ -63,8 +71,8 @@ window.AlixoMcp = (() => {
   }
 
   /* ---------------- rendu ---------------- */
-  /* 1.56.0 : présentation sans jargon (revues UX et juridique) ; « MCP » expliqué en une ligne */
-  const intro = `<div class="mcp-intro"><span class="mcp-intro-ico">${ICO_PLUG}</span><div><b>Connecter une IA à votre bibliothèque</b><span>Donnez à un assistant IA installé sur votre ordinateur (Claude, Cursor, VS Code…) l’accès à vos cours : il pourra les lire, y chercher, en créer et compléter ceux qui existent. Vous lui donnez une clé d’accès (un « jeton ») que vous pouvez retirer à tout moment.</span></div></div>
+  /* 1.56.0 : présentation sans jargon (revues UX et juridique) ; « MCP » expliqué en une ligne */
+  const intro = () => `<div class="mcp-intro"><span class="mcp-intro-ico">${ICO_PLUG}</span><div><b>Connecter une IA à votre bibliothèque</b><span>Donnez à un assistant IA installé sur votre ordinateur (Claude, Cursor, VS Code…) l’accès à vos cours : il pourra les lire, y chercher, en créer et compléter ceux qui existent. Vous lui donnez une clé d’accès (un « jeton ») que vous pouvez retirer à tout moment.${signedIn() ? '' : ' <b>Fonction en test, réservée aux administrateurs.</b>'}</span></div></div>
     <div class="po-hint mcp-what">MCP est le protocole qui relie ces assistants à des applications comme Alixo.</div>`;
   function privacyHTML() {
     return `<div class="set-sect"><div class="po-label">Confidentialité</div>
@@ -86,16 +94,16 @@ window.AlixoMcp = (() => {
       const u = t.usage || {};
       const today = (u.reads || u.writes) ? `${u.reads || 0} lecture${(u.reads || 0) > 1 ? 's' : ''}, ${u.writes || 0} écriture${(u.writes || 0) > 1 ? 's' : ''} aujourd’hui` : '';
       return `<tr data-id="${esc(t.id)}"><td><b>${esc(t.name || 'Jeton')}</b><code class="mcp-prefix">${esc(t.prefix || '')}…</code></td><td>${esc(fmtDate(t.createdAt))}</td><td>${esc(fmtUse(t.lastUsedAt))}${today ? `<small>${esc(today)}</small>` : ''}</td><td>${esc(t.lastClient || '—')}</td>
-        <td class="mcp-act"><button type="button" class="cta ghost small mcp-revoke" data-act="revoke" data-id="${esc(t.id)}" aria-label="${esc(`Révoquer le jeton « ${t.name || 'Jeton'} »`)}" ${busy ? 'disabled' : ''}>Révoquer</button></td></tr>`; }).join('')}</tbody></table>`;
+        <td class="mcp-act"><button type="button" class="cta ghost small mcp-revoke" data-act="revoke" data-id="${esc(t.id)}" aria-label="${esc(`Révoquer le jeton « ${t.name || 'Jeton'} »`)}" ${busy ? 'disabled' : ''}>Révoquer</button></td></tr>`; }).join('')}</tbody></table>`;
   }
-  /* 1.56.0 : « J’ai copié mon jeton » reste désactivé tant qu'aucune copie n'a réussi */
+  /* 1.56.0 : « J’ai copié mon jeton » reste désactivé tant qu'aucune copie n'a réussi */
   function hideBtnHTML() {
     const c = !!(fresh && fresh.copied);
     return `<button type="button" class="cta ghost small" data-act="hide-secret" ${c ? '' : 'disabled aria-describedby="mcp-copyfirst"'}>J’ai copié mon jeton</button>${c ? '' : '<span class="po-hint mcp-copyfirst" id="mcp-copyfirst">Copiez d’abord votre jeton</span>'}`;
   }
   function freshHTML() {
     if (!fresh) return '';
-    return `<div class="mcp-secret" id="mcp-secret" role="status"><div class="mcp-secret-head">${ICO_WARN}<b>Jeton « ${esc(fresh.name)} » créé : copiez-le maintenant</b></div>
+    return `<div class="mcp-secret" id="mcp-secret" role="status"><div class="mcp-secret-head">${ICO_WARN}<b>Jeton « ${esc(fresh.name)} » créé : copiez-le maintenant</b></div>
       <div class="mcp-code mcp-code-one"><pre><code id="mcp-secret-val">${esc(fresh.secret)}</code></pre><button type="button" class="cta small mcp-copy" data-copy="secret">${ICO_COPY}<span>Copier</span></button></div>
       <div class="mcp-secret-warn">Il ne sera plus jamais affiché. Quiconque le détient peut lire et écrire toute votre bibliothèque : ne le partagez pas, ne le publiez pas (dépôt Git, capture d’écran…).</div>
       <div class="po-row mcp-secret-foot">${hideBtnHTML()}</div></div>`;
@@ -108,7 +116,7 @@ window.AlixoMcp = (() => {
       <div class="mcp-formrow"><input type="text" id="mcp-name" maxlength="40" placeholder="Claude Code sur mon portable" ${busy ? 'disabled' : ''}><button type="submit" class="cta small" ${off ? 'disabled' : ''}>Créer</button><button type="button" class="cta ghost small" data-act="cancel">Annuler</button></div>
       ${first ? `<label class="mcp-consent"><input type="checkbox" id="mcp-consent" ${consent ? 'checked' : ''} ${busy ? 'disabled' : ''}><span>J’ai compris que l’IA choisie recevra le contenu de ma bibliothèque</span></label>` : ''}</form>`;
   }
-  /* 1.56.0 : bouton « Créer un jeton » et son explication (âge, plafond de cinq jetons) */
+  /* 1.56.0 : bouton « Créer un jeton » et son explication (âge, plafond de cinq jetons) */
   function ageBlock() {
     const ag = ageGroup();
     return ag === 'u15' ? AGE_MSG : ag === '' ? 'Renseignez votre date de naissance (Paramètres › Compte) pour créer un jeton : ' + AGE_MSG.charAt(0).toLowerCase() + AGE_MSG.slice(1) : '';
@@ -126,13 +134,20 @@ window.AlixoMcp = (() => {
     return `<div class="mcp-notice ${notice.kind}" role="alert"><span>${esc(notice.text)}</span>${notice.kind === 'reauth' ? `<button type="button" class="cta small" data-act="reauth" ${busy ? 'disabled' : ''}>Se reconnecter</button>` : ''}</div>`;
   }
   function bodyHTML() {
-    if (!signedIn()) return `<div class="set-sect">${intro}<div class="po-hint">Connectez-vous à votre compte Alixo (Paramètres › Compte) pour créer un jeton.</div>
+    if (!signedIn()) return `<div class="set-sect">${intro()}<div class="po-hint">Connectez-vous à votre compte Alixo (Paramètres › Compte) pour créer un jeton.</div>
       <div class="po-row" style="margin-top:10px"><button type="button" class="cta small" data-act="login">Se connecter</button></div></div>${privacyHTML()}`;
+    if (adminState() !== true) {
+      const st = adminState();
+      const t = st === false ? ['En test', 'La connexion d’assistants IA à Alixo est en test : elle est pour l’instant réservée à l’équipe d’Alixo (comptes administrateurs). Elle apparaîtra ici dès son ouverture.']
+        : checkLate ? ['Vérification impossible', 'Impossible de vérifier votre compte. Vérifiez votre connexion internet.']
+          : ['Vérification de votre compte…', 'Un instant : cette page se mettra à jour d’elle-même.'];
+      return `<div class="set-sect">${intro()}<div class="mcp-off" ${st === null && !checkLate ? 'role="status"' : ''}><b>${t[0]}</b><span>${t[1]}</span>${st === null && checkLate ? '<button type="button" class="cta small" data-act="recheck" style="margin-top:10px; align-self:flex-start">Réessayer</button>' : ''}</div></div>${privacyHTML()}`;
+    }
     const C = cloud();
-    if (!C || !C.ready()) return `<div class="set-sect">${intro}<div class="mcp-off"><b>Bientôt disponible</b><span>La connexion d’assistants IA à Alixo n’est pas encore ouverte. Cette page se mettra à jour d’elle-même dès qu’elle le sera.</span></div></div>${privacyHTML()}`;
+    if (!C || !C.ready()) return `<div class="set-sect">${intro()}<div class="mcp-off"><b>Bientôt disponible</b><span>La connexion d’assistants IA à Alixo n’est pas encore ouverte. Cette page se mettra à jour d’elle-même dès qu’elle le sera.</span></div></div>${privacyHTML()}`;
     const url = C.url();
     const full = tokens && tokens.length >= MAX;
-    return `<div class="set-sect">${intro}
+    return `<div class="set-sect">${intro()}
       <div class="po-label">Adresse du serveur MCP</div>
       <div class="mcp-urlrow"><input type="text" id="mcp-url" value="${esc(url)}" readonly aria-label="Adresse du serveur MCP" spellcheck="false"><button type="button" class="cta ghost small mcp-copy" data-copy="url">${ICO_COPY}<span>Copier</span></button></div>
       <details class="mcp-dev" data-guide="dev"><summary>Pour les développeurs</summary><div class="po-hint">Transport HTTP ; authentification par en-tête <code>Authorization: Bearer</code> suivi de votre jeton.</div></details></div>
@@ -148,6 +163,7 @@ window.AlixoMcp = (() => {
     const r = rootEl(); if (!r) return;
     const open = [...r.querySelectorAll('details[open]')].map(d => d.dataset.guide);
     const name = r.querySelector('#mcp-name'); const typed = name ? name.value : '';
+    watchCheck();
     r.innerHTML = bodyHTML();
     open.forEach(k => { const d = r.querySelector(`details[data-guide="${k}"]`); if (d) d.open = true; });
     const n2 = r.querySelector('#mcp-name'); if (n2) { n2.value = typed; }
@@ -155,11 +171,11 @@ window.AlixoMcp = (() => {
 
   /* ---------------- actions ---------------- */
   async function load() {
-    const C = cloud(); if (!C || !C.ready()) return;
+    const C = cloud(); if (!C || !C.ready() || adminState() !== true) return;
     const seq = ++loadSeq;
     loadErr = '';
     try { const list = await C.tokens.list(); if (seq !== loadSeq) return; tokens = Array.isArray(list) ? list : []; }
-    catch (e) { if (seq !== loadSeq) return; tokens = null; loadErr = 'Impossible d’afficher vos jetons. Vérifiez votre connexion internet.'; console.error('[mcp] liste des jetons', e); }
+    catch (e) { if (seq !== loadSeq) return; tokens = null; loadErr = e && e.code === 'admin' ? 'Les intégrations sont réservées aux comptes administrateurs.' : 'Impossible d’afficher vos jetons. Vérifiez votre connexion internet.'; console.error('[mcp] liste des jetons', e); }
     render();
   }
   /* renvoie true si le texte a bien été copié */
@@ -171,18 +187,18 @@ window.AlixoMcp = (() => {
     ta.remove(); toast(ok ? 'Copié' : 'Copie impossible : sélectionnez le texte puis Ctrl+C');
     return ok;
   }
-  /* 1.56.0 : bouton Copier → « Copié ✓ » pendant 2 s */
+  /* 1.56.0 : bouton Copier → « Copié ✓ » pendant 2 s */
   function flashCopied(btn) {
     const s = btn && btn.querySelector('span'); if (!s) return;
     clearTimeout(btn._mcpTm); s.textContent = 'Copié ✓';
     btn._mcpTm = setTimeout(() => { if (btn.isConnected) s.textContent = 'Copier'; }, 2000);
   }
-  /* 1.56.0 : nom vide → « Jeton du 19 nov. 2026 » */
+  /* 1.56.0 : nom vide → « Jeton du 19 nov. 2026 » */
   const defaultName = () => 'Jeton du ' + fmtDate(Date.now());
   async function create(name) {
     const C = cloud(); if (!C || busy) return;
     if (ageGroup() !== '15-17' && ageGroup() !== 'adult') { toast(AGE_MSG); return; }
-    if (tokens && !tokens.length && !consent) { toast('Cochez d’abord la case « J’ai compris… »'); return; }
+    if (tokens && !tokens.length && !consent) { toast('Cochez d’abord la case « J’ai compris… »'); return; }
     busy = true; notice = null; render();
     const nm = name || defaultName();
     try {
@@ -196,6 +212,7 @@ window.AlixoMcp = (() => {
       const st = e && e.status;
       /* 1.56.0 : refus expliqués à l'endroit du bouton (le formulaire reste ouvert : le nom saisi est gardé) */
       if (st === 401 && e.code === 'reauth') notice = { kind: 'reauth', text: 'Pour votre sécurité, reconnectez-vous avant de créer un jeton.', name: nm };
+      else if (st === 403 && e.code === 'admin') notice = { kind: 'err', text: 'Les intégrations sont réservées aux comptes administrateurs.' };
       else if (st === 403) notice = { kind: 'err', text: AGE_MSG };
       else if (st === 503) notice = { kind: 'err', text: 'Le service n’est pas encore prêt. Réessayez plus tard.' };
       else toast('Le jeton n’a pas pu être créé. Réessayez dans un instant.');
@@ -208,7 +225,7 @@ window.AlixoMcp = (() => {
     return new Promise(resolve => {
       let done = false;
       const fin = v => { if (done) return; done = true; resolve(v); };
-      openDialog({ id: 'mcp-revoke', cls: 'mcp-dlg', eyebrow: 'Intégrations', title: esc(`Révoquer le jeton « ${name || 'Jeton'} » ?`),
+      openDialog({ id: 'mcp-revoke', cls: 'mcp-dlg', eyebrow: 'Intégrations', title: esc(`Révoquer le jeton « ${name || 'Jeton'} » ?`),
         body: '<p class="mcp-dlgtxt">Les IA qui l’utilisent perdent aussitôt l’accès à votre bibliothèque. Cette action est définitive : pour les reconnecter, il faudra créer un nouveau jeton.</p>',
         foot: '<button class="cta ghost" type="button" data-dlg-close>Annuler</button><button class="cta mcp-danger" type="button" id="mcp-revoke-ok">Révoquer</button>',
         onMount: (card, close) => { card.querySelector('#mcp-revoke-ok').addEventListener('click', () => { fin(true); close(); }); setTimeout(() => { const c = card.querySelector('[data-dlg-close]'); if (c) c.focus(); }, 40); },
@@ -340,7 +357,7 @@ window.AlixoMcp = (() => {
         if (text) copyText(text).then(ok => {
           if (!ok) return;
           flashCopied(cp);
-          /* le secret (seul ou dans un guide) est copié : « J’ai copié mon jeton » devient disponible */
+          /* le secret (seul ou dans un guide) est copié : « J’ai copié mon jeton » devient disponible */
           if (fresh && !fresh.copied && text.includes(fresh.secret)) {
             fresh.copied = true;
             const foot = r.querySelector('.mcp-secret-foot'); if (foot) foot.innerHTML = hideBtnHTML();
@@ -353,6 +370,7 @@ window.AlixoMcp = (() => {
       if (act === 'login') { if (typeof closeSettings === 'function') closeSettings(); if (window.AlixoAuth && AlixoAuth.openAuthOverlay) AlixoAuth.openAuthOverlay(); }
       else if (act === 'new') { formOpen = true; render(); const n = r.querySelector('#mcp-name'); if (n) n.focus(); }
       else if (act === 'cancel') { formOpen = false; consent = false; notice = null; render(); }
+      else if (act === 'recheck') { checkLate = false; clearTimeout(checkTimer); checkTimer = 0; render(); }
       else if (act === 'reauth') reauthAndCreate();
       else if (act === 'account') { if (window.AlixoApp && AlixoApp.openSettings) AlixoApp.openSettings('compte'); }
       else if (act === 'hide-secret') { fresh = null; render(); }
@@ -367,7 +385,7 @@ window.AlixoMcp = (() => {
     });
     r.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.id === 'mcp-name') { e.preventDefault(); e.stopPropagation(); formOpen = false; render(); } });
     r.addEventListener('focusin', e => { if (e.target.id === 'mcp-url') e.target.select(); });
-    load();
+    watchCheck(); load();
   }
   /* adresse du serveur changée (panneau admin) : la section ouverte se met à jour */
   function refresh() { if (!rootEl()) return; tokens = null; render(); load(); }

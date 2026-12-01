@@ -1,0 +1,4 @@
+Dictionnaires de correction d’Alixo (fr.txt, la.txt).
+Listes de mots (toutes les formes : conjugaisons, pluriels, féminins) compilées par l’équipe Alixo.
+Fichiers générés par scripts/build-dico.js : ne pas les modifier à la main.
+Format : voir l’en-tête de scripts/build-dico.js.

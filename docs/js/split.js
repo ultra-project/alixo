@@ -72,7 +72,9 @@ window.AlixoSplit = (() => {
     const ahead = state.docs.some(d => { const r = incDocs.get(d.id); return r ? (+d.updatedAt || 0) > (+r.updatedAt || 0) : !tomb(d, inc.deleted); });
     if (ahead && !upserts.length && !removed.length) save();
     const foldersChanged = JSON.stringify(inc.folders || []) !== JSON.stringify(state.folders || []);
-    const settingsNewer = (+inc.settingsAt || 0) > (+state.settingsAt || 0);
+    /* 1.60.0 : réglages plus anciens transmis quand même si leur profil est plus récent (applyRemoteMeta ne reprend alors que le profil) */
+    const profTs = s => (s && s.profil && typeof s.profil === 'object') ? Math.min(+s.profil.ts || 0, Date.now() + 86400000) : -1;
+    const settingsNewer = Math.min(+inc.settingsAt || 0, Date.now() + 86400000) > (+state.settingsAt || 0) || (!!inc.settings && profTs(inc.settings) > profTs(state.settings));
     if (foldersChanged || settingsNewer) AlixoApp.applyRemoteMeta(foldersChanged ? inc.folders : null, settingsNewer ? inc.settings : null, Array.isArray(inc.events) ? inc.events : null, { settingsAt: +inc.settingsAt || 0, todos: inc.todos, todoCats: inc.todoCats });
     if (Array.isArray(inc.files) && JSON.stringify(inc.files) !== JSON.stringify(state.files || [])) { state.files = inc.files; if (!currentDocId && typeof renderLibrary === 'function') renderLibrary(); }
   }

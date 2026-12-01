@@ -250,7 +250,7 @@ window.AlixoFiche = (() => {
      dans le dossier de la séance source, dès la fin de la génération ; « Nouvelle séance » ouvre ensuite ce document */
   function buildFicheDoc(session, f, blocks) {
     const d0 = findDoc(session.d.id) || session.d;
-    return { id: uid(), folderId: (srcReadOnly(d0) || (typeof isSharedDoc === 'function' && isSharedDoc(d0.id))) ? null : (d0.folderId || null), titre: f.title, createdAt: Date.now(), updatedAt: Date.now(), pinned: false, prof: session.d.prof || '', blocks: blocks || sheetBlocks(f), aiFrom: { docId: session.d.id, title: session.title, at: Date.now(), kind: 'fiche' } };
+    return { id: uid(), folderId: (srcReadOnly(d0) || (typeof isSharedDoc === 'function' && isSharedDoc(d0.id))) ? null : (d0.folderId || null), titre: f.title, createdAt: Date.now(), updatedAt: Date.now(), pinned: false, prof: session.d.prof || '', font: 'verdana', blocks: blocks || sheetBlocks(f), aiFrom: { docId: session.d.id, title: session.title, at: Date.now(), kind: 'fiche' } };
   }
   const savedDoc = fs => (fs && fs.savedId ? state.docs.find(x => x.id === fs.savedId) || null : null);
   function autoSave(fs) {

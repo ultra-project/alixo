@@ -334,7 +334,7 @@
 
 <!-- ===== Barre d'outils de l'éditeur ===== -->
 <div id="toolbar" class="only-editor" hidden>
-  <button data-menu="font" class="tb-font" title="Police d’écriture : de tout le document, ou du texte sélectionné"><span class="tb-fontname">Alixo</span><span class="tcaret">▾</span></button>
+  <button data-menu="font" class="tb-font" title="Police d’écriture : de tout le document, ou du texte sélectionné"><span class="tb-fontname">Verdana</span><span class="tcaret">▾</span></button>
   <div class="fsize" title="Taille du texte">
     <button data-fs="-" title="Réduire la taille (Ctrl+Maj+<)">−</button>
     <input id="fs-input" value="11" placeholder="—" inputmode="decimal" maxlength="4" aria-label="Taille du texte (points)" title="Taille du texte, en points comme dans Word (police 11 par défaut)">
@@ -369,6 +369,8 @@
   <button data-act="imgmenu" title="Image" aria-label="Image" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.6"/><path d="m4 17.5 5-5 3.6 3.6 2.6-2.6L20 18"/></svg></button>
   <!-- 1.50 : bouton Dessin — ouvre le panneau de droite (formes, flèches, zones de texte à glisser sur le document) -->
   <button data-act="draw"    title="Dessin : formes, flèches et zones de texte à glisser sur le document" aria-label="Dessin" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="9" height="7" rx="1.5"/><circle cx="16.5" cy="15.5" r="4"/><path d="M6 19.5 11 14"/></svg></button>
+  <!-- 1.60 : boutons d'insertion de blocs choisis dans Paramètres › Barre d'outils (js/toolbarprefs.js) — vide par défaut -->
+  <span class="tb-extra"></span>
   <span class="tb-sep"></span>
   <span class="tb-hint" title="Les blocs (titres, encadrés, fiches, formules, graphiques, tableaux, images, dessins) s’insèrent avec « / » sur une ligne vide">/ blocs</span>
   <span class="tb-sep"></span>
@@ -461,6 +463,7 @@
 <script src="js/aiengine.js"></script>
 <script src="js/alixoai.js"></script>
 <script src="js/grammaire.js"></script>
+<script src="js/dico.js"></script>
 <script src="js/corr.js"></script>
 <script src="js/zoom.js"></script>
 <script src="js/timeline.js"></script>
@@ -517,6 +520,7 @@
 <script src="js/bizchat.js"></script>
 <script src="js/wallpaper.js"></script>
 <script src="js/blockpicker.js"></script>
+<script src="js/toolbarprefs.js"></script>
 <script src="js/split.js"></script>
 <script src="js/photodrop.js"></script>
 <script src="js/imagepick.js"></script>

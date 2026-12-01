@@ -28,7 +28,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.59.3';
+const ALIXO_VERSION = '1.60.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -81,9 +81,19 @@ let saveTm = null;
    l'autre. Avant, l'appareil démarré en dernier imposait les siens : la police ou le thème choisis sur le PC
    « revenaient en arrière » dès que le téléphone ou la version web s'ouvrait avec d'anciens réglages. */
 let lastSettingsJson = null;
+/* 1.60.0 : valeurs propres à l'appareil ou tenues automatiquement (version installée, compteurs d'usage des blocs, références
+   récentes, présentation de la bibliothèque) : elles voyagent toujours avec les réglages mais ne les « redatent » plus. Avant,
+   le premier démarrage après une mise à jour rendait les réglages de cet appareil « plus récents » et y renvoyait d'anciennes
+   spécialités sur tous les autres. */
+const SETTINGS_UNDATED = ['lastVersion', 'blockUse', 'refRecent', 'refCode', 'libView', 'libSort'];
+function settingsJson(s) {
+  const c = Object.assign({}, s || {});
+  for (const k of SETTINGS_UNDATED) delete c[k];
+  return JSON.stringify(c);
+}
 function noteSettingsChange() {
   try {
-    const j = JSON.stringify(state.settings);
+    const j = settingsJson(state.settings);
     if (lastSettingsJson === null) { lastSettingsJson = j; return; }
     if (j !== lastSettingsJson) { lastSettingsJson = j; state.settingsAt = Math.max(Date.now(), (+state.settingsAt || 0) + 1); }   // toujours croissant, même si un autre appareil a l'horloge en avance
   } catch { /* réglages illisibles : on ne date rien */ }
@@ -2383,7 +2393,7 @@ function openMovePopover(kind, id) {
 function createDocIn(fid) {
   const d = {
     id: uid(), folderId: fid || null, titre: '', createdAt: Date.now(), updatedAt: Date.now(), pinned: false,
-    prof: folderProf(fid),
+    prof: folderProf(fid), font: DEFAULT_DOC_FONT,
     blocks: [{ id: uid(), type: 'p', text: '', day: todayKey() }]
   };
   state.docs.push(d); save();
@@ -2847,10 +2857,8 @@ async function loadExportFontUris() {
 const GEIST_OFL_NOTE = '/* Geist / Geist Mono — Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) — SIL Open Font License 1.1, https://openfontlicense.org */';
 /* 1.57.0 : police du document (comme à l'écran : la sienne, sinon celle des Paramètres) et polices embarquées utilisées */
 function exportFontCss(d, body, cssText) {
-  const dk = docFontKey(d);
-  const f = (dk !== null ? fontByKey(dk) : fontByKey(state.settings.docFont)) || DOC_FONTS[0];
-  const fh = dk !== null ? null : fontByKey(state.settings.docFontHead);
-  const vars = (f.css ? `--doc-font: ${f.css}; ` : '') + (fh && fh.css ? `--doc-font-head: ${fh.css}; ` : '');
+  const f = docBaseFont(d);
+  const vars = (f.css ? `--doc-font: ${f.css}; ` : '');
   const used = body + ' ' + vars;
   let css = cssText, embedded = false;
   for (const ef of EMBED_FONTS) {
@@ -3879,6 +3887,7 @@ const SET_ICO = {
   compte: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   apparence: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 3 0 4-1 1-2 1-3a9 9 0 0 0-7-9Z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor"/></svg>',
   ecriture: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4"/></svg>',
+  toolbar: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2.5"/><path d="M7 12h.01M11 12h.01M15 12h2"/></svg>',   // 1.60
   ia: '<svg viewBox="0 0 24 24"><path d="M4 17c3-1 6-9 8-9s3 8 8 7"/><path d="m3 20 2-2M19 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>',
   export: '<svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4 20h16"/></svg>',
   integrations: '<svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0Z"/><path d="M12 17v4"/></svg>',   // 1.56.0 : prise (serveur MCP)
@@ -3949,14 +3958,17 @@ const fontByKey = k => DOC_FONTS.find(x => x.k === (k || '')) || null;
 /* 1.35 : police propre à un document (d.font = clé de DOC_FONTS ; absente = celle des Paramètres) */
 const docFontKey = d => (d && typeof d.font === 'string' && fontByKey(d.font) ? d.font : null);
 const docFontCss = d => { const k = docFontKey(d); const f = k !== null ? fontByKey(k) : null; return f ? f.css : ''; };
+/* 1.60 : la police par défaut d'Alixo est Verdana ; il n'y a plus de réglage global — chaque séance choisit la sienne (bouton Police).
+   Les anciennes séances sans d.font gardent leur aspect : repli historique (réglage des Paramètres d'avant, sinon police Alixo) */
+const DEFAULT_DOC_FONT = 'verdana';
+const docBaseFont = d => { const k = docFontKey(d); return (k !== null ? fontByKey(k) : fontByKey(state.settings.docFont)) || DOC_FONTS[0]; };
 /* menu de choix d'une police (barre d'outils des séances, présentations, tableurs, planches) */
 /* 1.55 : defaultRow — libellé de la première ligne (« Police du document » quand on règle une portion de texte) ;
    onDoc — ajoute en bas l'entrée « Police de tout le document… » (menu Police d'une séance) */
-function openFontMenu(anchor, { current = null, title = 'Police du document', hint = '', onPick, defaultRow = null, onDoc = null } = {}) {
-  const setF = fontByKey(state.settings.docFont) || DOC_FONTS[0];
-  const first = defaultRow ? { k: null, name: defaultRow.name, sub: defaultRow.sub || '', css: defaultRow.css || '' } : { k: null, name: 'Police des Paramètres', sub: `Paramètres › Écriture (${setF.name})`, css: setF.css };
-  const rows = [first].concat(DOC_FONTS);
-  showPopover(`<h4>${esc(title)}</h4><div class="po-list po-fonts">${rows.map(f => `<button type="button" data-fk="${f.k === null ? '__default' : esc(f.k)}" class="${(current === null && f.k === null) || (current !== null && f.k === current) ? 'on' : ''}"><span class="pf-prev" style="font-family:${esc(f.css || 'var(--font-serif-base)')}">Aa</span><span class="pf-txt"><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></span></button>`).join('')}</div>${onDoc ? `<button type="button" class="po-fontdoc" data-fdoc><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span>Police de tout le document…</span></button>` : ''}${hint ? `<div class="po-hint">${hint}</div>` : ''}`,
+function openFontMenu(anchor, { current = null, title = 'Police du document', hint = '', onPick, defaultRow = null, onDoc = null, hideKey = null } = {}) {
+  const first = defaultRow ? { k: null, name: defaultRow.name, sub: defaultRow.sub || '', css: defaultRow.css || '' } : { k: null, name: 'Police par défaut', sub: 'Celle du thème d’Alixo', css: '' };
+  const rows = [first].concat(hideKey ? DOC_FONTS.filter(x => x.k !== hideKey) : DOC_FONTS);
+  showPopover(`<h4>${esc(title)}</h4><div class="po-list po-fonts">${rows.map(f => `<button type="button" data-fk="${f.k === null ? '__default' : esc(f.k)}" class="${(current === null && f.k === null) || (current !== null && f.k === current) ? 'on' : ''}" aria-pressed="${(current === null && f.k === null) || (current !== null && f.k === current) ? 'true' : 'false'}"><span class="pf-prev" style="font-family:${esc(f.css || 'var(--font-serif-base)')}">Aa</span><span class="pf-txt"><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></span></button>`).join('')}</div>${onDoc ? `<button type="button" class="po-fontdoc" data-fdoc><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span>Police de tout le document…</span></button>` : ''}${hint ? `<div class="po-hint">${hint}</div>` : ''}`,
     anchor ? anchor.getBoundingClientRect() : centerRect(), pop => {
       pop.querySelector('.po-fonts').addEventListener('click', e => {
         const b = e.target.closest('[data-fk]'); if (!b) return;
@@ -3996,8 +4008,7 @@ function syncFontButton(at) {
   const b = $('#toolbar [data-menu="font"] .tb-fontname'); if (!b) return;
   /* 1.55 : dans le texte, la police sous le curseur (plusieurs polices possibles dans une séance) ; sinon celle du document */
   if (at) { b.textContent = at.name || '—'; b.style.fontFamily = at.f ? (at.f.css || 'var(--font-serif-base)') : ''; b.parentElement.title = at.name ? `Police : ${at.name}` : 'Plusieurs polices dans la sélection'; return; }
-  const d = doc(); const k = docFontKey(d);
-  const f = k !== null ? fontByKey(k) : (fontByKey(state.settings.docFont) || DOC_FONTS[0]);
+  const f = docBaseFont(doc());
   b.textContent = f.name; b.style.fontFamily = f.css || '';
   b.parentElement.title = 'Police d’écriture : du texte sélectionné, du mot sous le curseur ou de tout le document';
 }
@@ -4005,11 +4016,9 @@ const DOC_SIZES = [['s', 'Petit', .92], ['m', 'Normal', 1], ['l', 'Grand', 1.1],
 function applyDocFont() {
   const r = document.documentElement.style;
   // 1.35 : la police du document ouvert (bouton Police de la barre d'outils) l'emporte sur celle des Paramètres
-  const dk = docFontKey(doc());
-  const f = (dk !== null ? fontByKey(dk) : fontByKey(state.settings.docFont)) || DOC_FONTS[0];
-  const fh = dk !== null ? null : fontByKey(state.settings.docFontHead);
+  const f = docBaseFont(doc());
   if (f.css) r.setProperty('--doc-font', f.css); else r.removeProperty('--doc-font');
-  if (fh && fh.css) r.setProperty('--doc-font-head', fh.css); else r.removeProperty('--doc-font-head');
+  r.removeProperty('--doc-font-head');   // 1.60 : plus de police des titres distincte
   syncFontButton(); updateToolbarState();   // 1.55 : dans le texte, le libellé revient aussitôt à la police sous le curseur
   const sz = DOC_SIZES.find(x => x[0] === (state.settings.docSize || 'm')) || DOC_SIZES[1];
   if (sz[2] !== 1) r.setProperty('--doc-scale', String(sz[2])); else r.removeProperty('--doc-scale');
@@ -4024,7 +4033,8 @@ const SET_CATS = [
   { k: 'compte', name: 'Compte', sub: 'Connexion, profil, stockage, pseudo Alixo' },
   { k: 'plus', name: 'Alixo+', sub: 'Votre formule, clé d’activation' },
   { k: 'apparence', name: 'Apparence', sub: 'Thème, affichage de la bibliothèque, fenêtres, fond d’écran des documents' },
-  { k: 'ecriture', name: 'Écriture', sub: 'Police, plan du cours et remplacements automatiques' },
+  { k: 'ecriture', name: 'Écriture', sub: 'Taille du texte, plan du cours et remplacements automatiques' },
+  { k: 'toolbar', name: 'Barre d’outils', sub: 'Outils affichés et boutons d’insertion de blocs' },   // 1.60 : js/toolbarprefs.js
   { k: 'ia', name: 'Intelligence artificielle', sub: 'Correction pendant la frappe, AlixoAI' },
   { k: 'integrations', name: 'Intégrations', sub: 'Connecter Claude, Cursor et d’autres IA à votre bibliothèque (MCP)' },   // 1.56.0 : js/mcp.js
   { k: 'widgets', name: 'Widgets', sub: 'Widgets posés sur le bureau de l’ordinateur (Alixo+)' },
@@ -4032,6 +4042,9 @@ const SET_CATS = [
   { k: 'apropos', name: 'À propos', sub: 'Version, nouveautés, raccourcis clavier' }
 ];
 let settingsCat = 'compte';
+/* Intégrations (serveur MCP) : réservées aux administrateurs (AlixoCloud.isAdmin(), fiche admins/{uid}) ; masquées tant que le statut est inconnu */
+const settingsCats = () => SET_CATS.filter(c => c.k !== 'integrations' || !!(window.AlixoCloud && AlixoCloud.isAdmin && AlixoCloud.isAdmin() === true));
+window.addEventListener('alixo-admin', () => { const so = $('#setov'); if (so && !so.hidden) renderSettingsBody(); });
 /* 1.42 : raccourcis par catégorie — chaque raccourci = combinaisons alternatives, chaque combinaison = touches */
 const SHORTCUT_GROUPS = [
   { name: 'Partout', keys: [
@@ -4053,38 +4066,46 @@ const SHORTCUT_GROUPS = [
 const keysHTML = alts => alts.map(combo => combo.map(k => (k[0] === '~' ? `<span class="k-gesture">${esc(k.slice(1))}</span>` : `<kbd>${esc(k)}</kbd>`)).join('<span class="k-plus">+</span>')).join('<span class="k-or">ou</span>');
 
 /* ---------------- Paramètres › Écriture › Plan du cours (1.24) : pyramide des niveaux ---------------- */
-function planRowsHTML(lv) {
+/* `det` (1.60, fenêtre « Plan de la séance » en mode adaptatif) : niveaux tels que détectés dans la séance — la numérotation
+   s'affiche alors en lecture seule (« détecté ») ; la valeur enregistrée reste celle du plan (data-num) */
+function planRowsHTML(lv, det) {
   lv = lv || planLevelsGlobal();
-  return lv.map((l, i) => `<div class="plan-lv" draggable="true" data-i="${i}" style="--d:${i}">
-      <span class="plan-grip" title="Glisser pour déplacer ce niveau">⋮⋮</span>
-      <span class="plan-sample" title="Exemple de numéro">${esc(NUM_STYLES[l.num][0])}</span>
-      <input class="plan-name" value="${esc(l.name)}" placeholder="Nom du niveau" maxlength="30" spellcheck="false" title="Nom du niveau (menu /, bouton Niveau de plan)">
-      <select class="plan-num" title="Numérotation de ce niveau">${Object.keys(NUM_STYLES).map(k => `<option value="${esc(k)}" ${l.num === k ? 'selected' : ''}>${esc(NUM_STYLE_NAMES[k])}</option>`).join('')}</select>
-      <input class="plan-pre" value="${esc(l.pre)}" placeholder="Mots déclencheurs : Chapitre, Chap." spellcheck="false" title="Une ligne qui commence par l’un de ces mots (séparés par des virgules) devient un titre de ce niveau">
-      <span class="plan-mv"><button type="button" data-mv="-1" title="Monter" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" data-mv="1" title="Descendre" ${i === lv.length - 1 ? 'disabled' : ''}>▼</button></span>
-      <button type="button" class="plan-del" title="Retirer ce niveau" ${lv.length <= 1 ? 'disabled' : ''}>✕</button>
-    </div>`).join('');
+  return lv.map((l, i) => { const dn = det && det[i] && ownOf(NUM_STYLES, det[i].num) ? det[i].num : l.num; return `<div class="plan-lv" draggable="true" data-i="${i}" style="--d:${i}"${det ? ' data-adaptive="1"' : ''}>
+      <span class="plan-grip" title="Glisser pour déplacer ce niveau" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span>
+      <span class="plan-sample" title="Exemple de numéro">${esc(NUM_STYLES[dn][0])}</span>
+      <span class="plan-fl plan-fl-n" aria-hidden="true">Nom</span><input class="plan-name" value="${esc(l.name)}" placeholder="Nom du niveau" maxlength="30" spellcheck="false" title="Nom du niveau (menu /, bouton Niveau de plan)" aria-label="Nom du niveau ${i + 1}">
+      <span class="plan-fl plan-fl-u" aria-hidden="true">Numérotation</span>${det ? `<div class="plan-num plan-num-det" data-num="${esc(l.num)}" title="En mode adaptatif, la numérotation suit l’ordre où vos numéros apparaissent dans la séance"><span>${esc(NUM_STYLE_NAMES[dn])}</span><small>détecté</small></div>`
+        : `<select class="plan-num" title="Numérotation de ce niveau" aria-label="Numérotation du niveau ${i + 1}">${Object.keys(NUM_STYLES).map(k => `<option value="${esc(k)}" ${l.num === k ? 'selected' : ''}>${esc(NUM_STYLE_NAMES[k])}</option>`).join('')}</select>`}
+      <span class="plan-fl plan-fl-p" aria-hidden="true">Mots déclencheurs</span><input class="plan-pre" value="${esc(l.pre)}" placeholder="Chapitre, Chap." aria-label="Mots déclencheurs du niveau ${i + 1}" spellcheck="false" title="Une ligne qui commence par l’un de ces mots (séparés par des virgules) devient un titre de ce niveau">
+      <span class="plan-end"><span class="plan-mv"><button type="button" data-mv="-1" title="Monter" aria-label="Monter ce niveau" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" data-mv="1" title="Descendre" aria-label="Descendre ce niveau" ${i === lv.length - 1 ? 'disabled' : ''}>▼</button></span>
+      <button type="button" class="plan-del" title="Retirer ce niveau" aria-label="Retirer ce niveau" ${lv.length <= 1 ? 'disabled' : ''}>✕</button></span>
+    </div>`; }).join('');
 }
 /* `store` (1.39) : { get() → niveaux, set(lv), reset() } — les paramètres (toutes les séances) ou une séance (d.plan) */
 const PLAN_STORE_GLOBAL = { get: planLevelsGlobal, set(lv) { state.settings.plan = { levels: lv.slice(0, PLAN_MAX) }; }, reset() { delete state.settings.plan; } };
 const planStoreFor = d => ({ get: () => docOwnPlan(d) || planLevelsGlobal(), set(lv) { d.plan = { levels: lv.slice(0, PLAN_MAX) }; d.updatedAt = Date.now(); }, reset() { delete d.plan; d.updatedAt = Date.now(); } });
-function bindPlanEditor(root, store = PLAN_STORE_GLOBAL) {
+/* opts (1.60, fenêtre « Plan de la séance ») : onChange() après chaque modification (aperçu en direct) ;
+   det() → niveaux détectés (mode adaptatif : numérotation en lecture seule) ou null */
+function bindPlanEditor(root, store = PLAN_STORE_GLOBAL, opts = {}) {
   const box = root.querySelector('#set-plan'); if (!box) return;
   const addBtn = root.querySelector('#set-planadd');
   const levels = () => store.get().map(l => Object.assign({}, l));
+  const rows = () => planRowsHTML(store.get(), opts.det ? opts.det() : null);
   const commit = (lv, rerender = true) => {
     store.set(lv);
     save(); applyPlanChange();
-    if (rerender) { box.innerHTML = planRowsHTML(store.get()); if (addBtn) addBtn.disabled = store.get().length >= PLAN_MAX; }
+    if (rerender) { box.innerHTML = rows(); if (addBtn) addBtn.disabled = store.get().length >= PLAN_MAX; }
+    if (opts.onChange) opts.onChange();
   };
-  const readRows = () => [...box.querySelectorAll('.plan-lv')].map(row => ({ name: row.querySelector('.plan-name').value.trim(), num: row.querySelector('.plan-num').value, pre: row.querySelector('.plan-pre').value }));
+  const numOf = row => { const n = row.querySelector('.plan-num'); return n.value !== undefined ? n.value : n.dataset.num; };
+  const readRows = () => [...box.querySelectorAll('.plan-lv')].map(row => ({ name: row.querySelector('.plan-name').value.trim(), num: numOf(row), pre: row.querySelector('.plan-pre').value }));
   box.addEventListener('input', e => {
     const row = e.target.closest('.plan-lv'); if (!row) return;
     const lv = readRows();
     const i = +row.dataset.i;
     if (!lv[i].name) lv[i].name = `Niveau ${i + 1}`;
     commit(lv, false);
-    row.querySelector('.plan-sample').textContent = NUM_STYLES[lv[i].num][0];
+    if (!row.dataset.adaptive) row.querySelector('.plan-sample').textContent = NUM_STYLES[lv[i].num][0];
   });
   box.addEventListener('change', e => { if (e.target.classList.contains('plan-num')) { commit(readRows(), false); const row = e.target.closest('.plan-lv'); row.querySelector('.plan-sample').textContent = NUM_STYLES[e.target.value][0]; } });
   box.addEventListener('click', e => {
@@ -4119,40 +4140,89 @@ function bindPlanEditor(root, store = PLAN_STORE_GLOBAL) {
     commit(lv);
     const rows = box.querySelectorAll('.plan-lv'); if (rows.length) rows[rows.length - 1].querySelector('.plan-name').select();
   });
-  root.querySelector('#set-planreset').addEventListener('click', () => { store.reset(); save(); applyPlanChange(); box.innerHTML = planRowsHTML(store.get()); if (addBtn) addBtn.disabled = false; toast(store === PLAN_STORE_GLOBAL ? 'Plan par défaut rétabli : I. A. 1. a.' : 'Cette séance suit de nouveau le plan des paramètres'); });
+  root.querySelector('#set-planreset').addEventListener('click', () => { store.reset(); save(); applyPlanChange(); box.innerHTML = rows(); if (addBtn) addBtn.disabled = false; if (opts.onChange) opts.onChange(); toast(store === PLAN_STORE_GLOBAL ? 'Plan par défaut rétabli : I. A. 1. a.' : 'Cette séance suit de nouveau le plan des paramètres'); });
 }
-/* tuiles du mode de plan ; `cur` : mode choisi, `inherit` : libellé de la tuile « comme les paramètres » (séance) ou '' */
+/* tuiles du mode de plan (1.60 : lignes « radio » pleine largeur) ; `cur` : mode choisi, `inherit` : libellé de la ligne
+   « Comme les paramètres » (séance) ou '' ; sans `inherit` (Paramètres), « Aucun plan » est remplacé par l'interrupteur « Plan automatique » */
 function planModeTilesHTML(id, cur, inherit) {
-  return `<div class="set-tiles set-tiles4 plan-modes" id="${id}">
-      ${inherit ? `<button type="button" class="set-tile ${!cur ? 'on' : ''}" data-mode=""><b>Comme les paramètres</b><span>${esc(inherit)}</span></button>` : ''}
-      ${PLAN_MODES.map(([k, n, h]) => `<button type="button" class="set-tile ${cur === k ? 'on' : ''}" data-mode="${k}"><b>${n}</b><span>${h}</span></button>`).join('')}
+  const row = (k, n, h) => `<label class="plan-mode ${cur === k ? 'on' : ''}" data-mode="${k}"><input type="radio" name="${id}" value="${k}" ${cur === k ? 'checked' : ''}><span class="plan-radio" aria-hidden="true"></span><b>${n}</b><span class="plan-mode-d">${h}</span></label>`;
+  return `<div class="plan-modes" id="${id}" role="radiogroup">
+      ${inherit ? row('', 'Comme les paramètres', `Actuellement : ${esc(inherit)}.`) : ''}
+      ${PLAN_MODES.filter(m => inherit || m[0] !== 'none').map(([k, n, h]) => row(k, n, h + '.')).join('')}
     </div>`;
 }
-/* 1.39 : « Plan de cette séance… » — mode et pyramide propres à la séance ouverte */
+/* aperçu du plan : un exemple de séance numéroté avec les niveaux réglés (ou « Titre » sans numéro en mode « Aucun plan ») */
+function planPreviewHTML(lv, mode) {
+  const depths = mode === 'none' ? [0, 1, 2, 1, 0] : (() => { const m = Math.min(lv.length, 6) || 1; const up = []; for (let i = 0; i < m; i++) up.push(i); return up.concat([m - 1], up.slice(0, m - 1).reverse()); })();
+  const cnt = [];
+  return depths.map(L => {
+    let num = '', name = 'Titre';
+    if (mode !== 'none') {
+      cnt[L] = (cnt[L] || 0) + 1; cnt.length = L + 1;
+      const l = lv[L] || lv[lv.length - 1]; const st = ownOf(NUM_STYLES, l.num) || NUM_STYLES['1'];
+      num = st[1](cnt[L]); if (l.num !== '§' && l.num !== '-') num += '.'; else if (l.num === '-') num = '—';
+      name = l.name;
+    }
+    return `<div class="pp-row ${L === 0 ? 'pp-top' : ''}" style="--d:${L}">${mode === 'none' ? '' : `<span class="pp-n">${esc(num)}</span>`}<span class="pp-t">${esc(name)}</span></div>`;
+  }).join('');
+}
+/* 1.39 : « Plan de cette séance… » — mode et pyramide propres à la séance ouverte.
+   1.60 : refonte — modes en lignes radio, niveaux en tableau, aperçu du plan en direct à droite */
 function openDocPlanDialog() {
   const d = doc(); if (!d || isSpecialDoc(d)) return;
   const inheritName = PLAN_MODES.find(m => m[0] === planModeGlobal())[1];
+  const store = planStoreFor(d);
+  const svg = p => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const lvHint = () => planModeOf(d) === 'adaptive' ? 'En mode adaptatif, la numérotation de chaque niveau suit l’ordre où vos numéros apparaissent dans la séance. Les noms et les mots déclencheurs restent réglables.'
+    : docOwnPlan(d) ? 'Cette séance a son propre plan : les changements faits dans les paramètres ne la touchent plus.' : 'Modifier un niveau ici crée un plan propre à cette séance.';
+  const detOf = () => (planModeOf(d) === 'adaptive' ? planLevels(d) : null);
+  const lvSection = () => {
+    const mode = planModeOf(d);
+    const head = `<div class="plan-lvhead"><div class="plan-label">Niveaux de titres de cette séance</div>${mode !== 'none' ? `<span class="plan-badge" id="dp-badge" ${docOwnPlan(d) ? 'hidden' : ''}>Suit le plan des paramètres</span>` : ''}</div>`;
+    if (mode === 'none') return head + `<div class="plan-empty"><b>Aucun niveau à régler</b><p>Sans plan, les titres ne sont ni détectés ni numérotés : vous écrivez comme vous voulez. Vos niveaux sont conservés et reviennent si vous choisissez un autre mode.</p></div>`;
+    const base = store.get();
+    return head + `<p class="plan-hint" id="dp-hint">${lvHint()}</p>
+      <div class="plan-cols" aria-hidden="true"><span></span><span>Niveau</span><span>Nom</span><span>Numérotation</span><span>Mots déclencheurs</span><span></span></div>
+      <div id="set-plan" class="plan-pyr">${planRowsHTML(base, detOf())}</div>
+      <div class="plan-actions"><button id="set-planadd" class="plan-btn" type="button" ${base.length >= PLAN_MAX ? 'disabled' : ''}>${svg('<path d="M12 5v14M5 12h14"/>')}Ajouter un niveau</button><button id="set-planreset" class="plan-btn" type="button">${svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}Suivre le plan des paramètres</button></div>`;
+  };
+  const previewNote = () => {
+    const mode = planModeOf(d);
+    if (mode === 'none') return 'Aucun numéro n’est ajouté : les titres s’affichent tels que vous les écrivez.';
+    if (mode === 'adaptive') { const o = adaptiveOrder(d); return o.length ? `Exemple : dans cette séance vous avez écrit ${o.map(k => `« ${NUM_STYLES[k][0]} »`).join(', puis ')}. Le plan reprend cet ordre.` : 'Aucun titre numéroté pour l’instant : le plan reprendra l’ordre dans lequel vous écrirez vos numéros.'; }
+    if (d.planMode === 'auto') return 'Les titres sont numérotés automatiquement et reconnus quand une ligne commence par « I. », « A. », « 1. »…';
+    return 'L’aperçu suit vos réglages : noms, numérotation et ordre des niveaux.';
+  };
   openDialog({ id: 'docplan', cls: 'plan-dlg', eyebrow: 'Plan de la séance', title: esc(d.titre || 'Sans titre'),
     sub: 'Ces réglages ne valent que pour cette séance ; les autres suivent Paramètres › Écriture.',
-    body: `<div class="set-sect"><div class="po-label">Mode du plan</div>${planModeTilesHTML('dp-mode', d.planMode || '', inheritName)}</div>
-      <div class="set-sect"><div class="po-label">Niveaux de titres de cette séance</div>
-        <div class="po-hint" style="margin:0 0 10px">${docOwnPlan(d) ? 'Cette séance a sa propre pyramide.' : 'Cette séance suit la pyramide des paramètres : la modifier ici crée une pyramide propre à la séance.'}</div>
-        <div id="set-plan" class="plan-pyr">${planRowsHTML(docOwnPlan(d) || planLevelsGlobal())}</div>
-        <div class="po-row" style="gap:8px; margin-top:10px; flex-wrap:wrap"><button id="set-planadd" class="cta ghost small" type="button" ${(docOwnPlan(d) || planLevelsGlobal()).length >= PLAN_MAX ? 'disabled' : ''}>＋ Ajouter un niveau</button><button id="set-planreset" class="cta ghost small" type="button">Suivre le plan des paramètres</button></div></div>`,
+    body: `<div class="plan-left">
+        <div class="plan-modewrap"><div class="plan-label" id="dp-mode-l">Mode du plan</div>${planModeTilesHTML('dp-mode', d.planMode || '', inheritName)}</div>
+        <div class="plan-lvwrap" id="dp-lv"></div>
+      </div>
+      <aside class="plan-prev" aria-label="Aperçu du plan"><div class="plan-label">Aperçu du plan</div><div class="plan-prev-list" id="dp-prev"></div><p class="plan-prev-note" id="dp-prevnote"></p></aside>`,
     foot: '<button class="cta" type="button" data-dlg-close>Fermer</button>',
     onMount(root) {
-      bindPlanEditor(root, planStoreFor(d));
-      root.querySelector('#dp-mode').addEventListener('click', e => {
-        const b = e.target.closest('[data-mode]'); if (!b) return;
-        if (b.dataset.mode) d.planMode = b.dataset.mode; else delete d.planMode;
+      const prev = root.querySelector('#dp-prev'), note = root.querySelector('#dp-prevnote');
+      const refresh = () => {
+        prev.innerHTML = planPreviewHTML(planLevels(d), planModeOf(d)); note.textContent = previewNote();
+        const b = root.querySelector('#dp-badge'); if (b) b.hidden = !!docOwnPlan(d);
+        const h = root.querySelector('#dp-hint'); if (h) h.textContent = lvHint();
+      };
+      const mountLevels = () => { const sec = root.querySelector('#dp-lv'); sec.innerHTML = lvSection(); bindPlanEditor(sec, store, { onChange: refresh, det: detOf }); };
+      mountLevels(); refresh();
+      setTimeout(() => { const c = root.querySelector('#dp-mode input:checked'); if (c && root.isConnected && !root.contains(document.activeElement)) c.focus({ preventScroll: true }); }, 30);
+      root.querySelector('#dp-mode').addEventListener('change', e => {
+        const inp = e.target.closest('input[type=radio]'); if (!inp) return;
+        if (inp.value) d.planMode = inp.value; else delete d.planMode;
         d.updatedAt = Date.now(); save(); applyPlanChange();
-        root.querySelectorAll('#dp-mode .set-tile').forEach(t => t.classList.toggle('on', t === b));
-        root.querySelector('#set-plan').innerHTML = planRowsHTML(docOwnPlan(d) || planLevelsGlobal());
+        root.querySelectorAll('#dp-mode .plan-mode').forEach(t => t.classList.toggle('on', t.contains(inp)));
+        mountLevels(); refresh();
       });
     } });
 }
 
 function settingsSectionHTML(k) {
+  if (k === 'toolbar') return window.AlixoToolbarPrefs ? AlixoToolbarPrefs.settingsHTML() : '<div class="set-sect"><div class="po-hint">Module de la barre d’outils indisponible.</div></div>';   // 1.60
   if (k === 'widgets') return window.AlixoWidgets ? AlixoWidgets.settingsHTML() : '<div class="set-sect"><div class="po-hint">Module des widgets indisponible.</div></div>';
   if (k === 'business') return window.AlixoBusiness && AlixoBusiness.enabled ? AlixoBusiness.settingsHTML() : `<div class="set-sect">${window.AlixoBusiness ? AlixoBusiness.offerHTML() : ''}<div class="po-hint">Alixo Business demande un compte Alixo connecté (Paramètres › Compte).</div></div>`;
   if (k === 'integrations') return window.AlixoMcp ? AlixoMcp.settingsHTML() : '<div class="set-sect"><div class="po-hint">Module des intégrations indisponible.</div></div>';   // 1.56.0 : serveur MCP (js/mcp.js)
@@ -4183,23 +4253,23 @@ function settingsSectionHTML(k) {
       <div class="po-hint">Le bouton en haut de la bibliothèque permet aussi de changer d’affichage à tout moment.</div></div>
     ${document.body.classList.contains('mobile') ? '' : `<div class="set-sect"><div class="po-label">Fenêtres</div>
       <div class="set-checks" id="set-windows"><label><input type="checkbox" role="switch" data-set="windowPerDoc" ${state.settings.windowPerDoc ? 'checked' : ''}><span><b>Une fenêtre par document</b><small>${IS_DESKTOP ? 'Chaque document ouvert depuis l’accueil s’ouvre dans sa propre fenêtre Alixo, sans barre d’onglets, comme dans Word. L’accueil reste ouvert. À l’activation, les onglets ouverts se ferment.' : 'Chaque document ouvert depuis l’accueil s’ouvre dans un nouvel onglet du navigateur, sans barre d’onglets Alixo ; l’accueil reste ouvert. À l’activation, les onglets Alixo ouverts se ferment.'}</small></span></label></div></div>`}${window.AlixoWall ? AlixoWall.settingsHTML() : ''}`;
-  if (k === 'ecriture') return `<div class="set-sect"><div class="po-label">Police des cours</div>
-      <div class="po-hint" style="margin:0 0 10px">Police du texte des séances (paragraphes, listes, encadrés). Les titres suivent la même police, sauf choix contraire ci-dessous. L’export PDF l’utilise aussi.</div>
-      <div class="set-tiles set-tiles4 set-fonts" id="set-font">
-        ${DOC_FONTS.map(f => `<button type="button" class="set-tile ${(state.settings.docFont || '') === f.k ? 'on' : ''} ${fontLocked(f.k) ? 'locked' : ''}" data-font="${f.k}"><span class="set-fontprev" style="font-family:${esc(f.css || 'var(--font-serif-base)')}">Aa <small>Le juge tranche.</small></span><b>${f.name}${fontLocked(f.k) ? plusBadge() : ''}</b><span>${f.sub}</span></button>`).join('')}
-      </div><div class="po-hint">Toutes les polices sont disponibles. Chaque document peut aussi avoir la sienne : bouton <b>Police</b> de la barre d’outils (séance, présentation, tableur, planche) ; ce réglage-ci vaut pour les documents qui n’en ont pas choisi.</div>
-      <div class="po-row" style="gap:16px; margin-top:12px; flex-wrap:wrap; align-items:center">
-        <label class="set-inline">Titres <select id="set-fonthead">${[{ k: '', name: 'Comme le texte' }].concat(DOC_FONTS.slice(1)).map(f => `<option value="${f.k}" ${(state.settings.docFontHead || '') === f.k ? 'selected' : ''} ${f.k && fontLocked(f.k) ? 'disabled' : ''}>${esc(f.name)}${f.k && fontLocked(f.k) ? ' (Alixo+)' : ''}</option>`).join('')}</select></label>
+  if (k === 'ecriture') return `<div class="set-sect"><div class="po-label">Texte des cours</div>
+      <div class="po-hint" style="margin:0 0 10px">Chaque séance choisit sa police : bouton <b>Police</b> de la barre d’outils, comme dans Word (Verdana par défaut). L’export PDF l’utilise aussi.</div>
+      <div class="po-row" style="gap:16px; flex-wrap:wrap; align-items:center">
         <label class="set-inline">Taille <select id="set-fontsize">${DOC_SIZES.map(([v, l]) => `<option value="${v}" ${(state.settings.docSize || 'm') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div>
       <div class="set-checks" style="margin-top:12px"><label><input type="checkbox" role="switch" id="set-pageview" ${state.settings.pageView !== false ? 'checked' : ''}><span><b>Feuille découpée en pages A4</b><small>Le cours s’affiche page par page, exactement comme dans le PDF (Ctrl+P) ; le bloc « Saut de page » du menu / force le passage à la page suivante. Décoché : une seule feuille continue.</small></span></label></div></div>
     <div class="set-sect"><div class="po-label">Mode du plan</div>
-      <div class="po-hint" style="margin:0 0 10px">Pour toutes les séances ; chaque séance peut avoir le sien (bouton Niveau de plan de la barre d’outils › « Plan de cette séance… »).</div>
-      ${planModeTilesHTML('set-planmode', planModeGlobal(), '')}</div>
-    <div class="set-sect"><div class="po-label">Plan du cours</div>
-      <div class="po-hint" style="margin:0 0 10px">Les niveaux de titres, du plus général (en haut de la pyramide) au plus fin. <b>Glissez un niveau</b> pour le monter ou le descendre (ou ▲ ▼), ajoutez-en (Chapitre, Titre, §…), choisissez sa numérotation. Les <b>mots déclencheurs</b> transforment une ligne qui commence par l’un d’eux en titre de ce niveau : avec « Chapitre » sur le niveau placé au-dessus de « Section », taper « Chapitre 1 : Le contrat » crée un chapitre — comme « I. », « A. », « 1. » et « a. » le font déjà. Tab / Maj+Tab change le niveau d’un titre ; Ctrl+Alt+1…6 le fixe.</div>
+      <div class="set-checks"><label><input type="checkbox" role="switch" id="set-planauto" ${planModeGlobal() !== 'none' ? 'checked' : ''}><span><b>Plan automatique</b><small>Le plan reconnaît vos titres et les numérote. Désactivé : vous écrivez vos titres librement, sans numéro. Les séances qui ont leur propre mode ne sont pas concernées.</small></span></label></div>
+      <div id="set-planmodes" class="plan-modewrap" style="margin-top:12px" ${planModeGlobal() !== 'none' ? '' : 'hidden'}>
+        <div class="po-hint" style="margin:0 0 10px">Choisissez la façon dont le plan suit vos titres, pour toutes les séances.</div>
+        ${planModeTilesHTML('set-planmode', planModeGlobal() !== 'none' ? planModeGlobal() : planModeLastGlobal(), '')}</div></div>
+    <div class="set-sect" id="set-plansect"><div class="po-label">Plan du cours</div>
+      <div class="po-hint plan-off-note" id="set-planoff" ${planModeGlobal() === 'none' ? '' : 'hidden'}>Vos niveaux sont conservés et reviennent si vous réactivez le plan automatique.</div>
+      <div id="set-planbody" ${planModeGlobal() === 'none' ? 'inert aria-disabled="true"' : ''}>
+      <div class="po-hint" style="margin:0 0 10px">Les niveaux de titres, du plus général (en haut de la pyramide) au plus fin. <b>Glissez un niveau</b> pour le monter ou le descendre (ou ▲ ▼), ajoutez-en (Chapitre, Titre, §…), choisissez sa numérotation. Les <b>mots déclencheurs</b> transforment une ligne qui commence par l’un d’eux en titre de ce niveau : avec « Chapitre » sur le niveau placé au-dessus de « Section », taper « Chapitre 1 : Le contrat » crée un chapitre — comme « I. », « A. », « 1. » et « a. » le font déjà. Tab / Maj+Tab change le niveau d’un titre ; Ctrl+Alt+1…6 le fixe.</div>
       <div id="set-plan" class="plan-pyr">${planRowsHTML()}</div>
-      <div class="po-row" style="gap:8px; margin-top:10px; flex-wrap:wrap"><button id="set-planadd" class="cta ghost small" type="button" ${planDepth() >= PLAN_MAX ? 'disabled' : ''}>Ajouter un niveau</button><button id="set-planreset" class="cta ghost small" type="button">Plan par défaut (I. A. 1. a.)</button></div></div>
+      <div class="po-row" style="gap:8px; margin-top:10px; flex-wrap:wrap"><button id="set-planadd" class="cta ghost small" type="button" ${planDepth() >= PLAN_MAX ? 'disabled' : ''}>Ajouter un niveau</button><button id="set-planreset" class="cta ghost small" type="button">Plan par défaut (I. A. 1. a.)</button></div></div></div>
     <div class="set-sect"><div class="po-label">Fautes de frappe</div>
       <div class="set-checks"><label><input type="checkbox" role="switch" id="set-autotypo" ${state.settings.autoTypo !== false ? 'checked' : ''}><span><b>Corriger seul les fautes de frappe courantes</b><small>« qaund » → « quand », « aevc » → « avec », « etre » → « être », « contart » → « contrat »… dès que vous tapez un espace ou une ponctuation, sans Internet ni IA : liste de fautes courantes, lexique de 24 000 mots (lettres inversées, lettre doublée, accent oublié — jamais un mot ambigu) et mots appris des corrections précédentes. Retour arrière juste après garde le mot tel que vous l’avez tapé (et il n’est plus corrigé). Les textes dans une autre langue ne sont pas touchés.</small></span></label>
       <label><input type="checkbox" role="switch" id="set-autonear" ${state.settings.autoNear !== false ? 'checked' : ''}><span><b>Corriger automatiquement les mots presque justes</b><small>Par exemple « resposabilité » devient « responsabilité » dès que vous tapez une espace. Les noms propres, sigles et mots que vous avez déjà employés ne sont jamais touchés. Décoché, la correction est seulement proposée sous le paragraphe.</small></span></label></div></div>
@@ -4248,6 +4318,7 @@ function settingsSectionHTML(k) {
 }
 
 function bindSettingsSection(k, root) {
+  if (k === 'toolbar') { if (window.AlixoToolbarPrefs) AlixoToolbarPrefs.bindSettings(root); return; }   // 1.60
   if (k === 'widgets') { if (window.AlixoWidgets) AlixoWidgets.bindSettings(root); return; }
   if (k === 'business') { if (window.AlixoBusiness) AlixoBusiness.bindSettings(root); return; }
   if (k === 'integrations') { if (window.AlixoMcp) AlixoMcp.bindSettings(root); return; }   // 1.56.0
@@ -4324,20 +4395,24 @@ function bindSettingsSection(k, root) {
     return;
   }
   if (k === 'ecriture') {
-    root.querySelector('#set-planmode').addEventListener('click', e => {
-      const b = e.target.closest('[data-mode]'); if (!b) return;
-      state.settings.planMode = b.dataset.mode; save(); applyPlanChange();
-      root.querySelectorAll('#set-planmode .set-tile').forEach(t => t.classList.toggle('on', t === b));
-      toast(`Plan : ${PLAN_MODES.find(m => m[0] === b.dataset.mode)[1]}`);
+    root.querySelector('#set-planmode').addEventListener('change', e => {
+      const inp = e.target.closest('input[type=radio]'); if (!inp || !inp.value) return;
+      state.settings.planMode = inp.value; save(); applyPlanChange();
+      root.querySelectorAll('#set-planmode .plan-mode').forEach(t => t.classList.toggle('on', t.contains(inp)));
+      toast(`Plan : ${PLAN_MODES.find(m => m[0] === inp.value)[1]}`);
     });
-    root.querySelector('#set-font').addEventListener('click', e => {
-      const b = e.target.closest('[data-font]'); if (!b) return;
-      if (fontLocked(b.dataset.font)) { openPlusDialog('polices'); return; }
-      if (b.dataset.font) state.settings.docFont = b.dataset.font; else delete state.settings.docFont;
-      save(); applyDocFont();
-      root.querySelectorAll('#set-font .set-tile').forEach(t => t.classList.toggle('on', t === b));
+    /* 1.60 : interrupteur « Plan automatique » — coupé = mode « Aucun plan » (settings.planMode = 'none'), le mode précédent est mémorisé (planModeLast) */
+    root.querySelector('#set-planauto').addEventListener('change', e => {
+      const on = e.target.checked;
+      if (on) { state.settings.planMode = planModeLastGlobal(); delete state.settings.planModeLast; }
+      else { const cur = planModeGlobal(); if (cur !== 'none') state.settings.planModeLast = cur; state.settings.planMode = 'none'; }
+      save(); applyPlanChange();
+      const box = root.querySelector('#set-planmodes'); box.hidden = !on;
+      if (on) root.querySelectorAll('#set-planmode .plan-mode').forEach(t => { const m = t.dataset.mode === planModeGlobal(); t.classList.toggle('on', m); t.querySelector('input').checked = m; });
+      const pb = root.querySelector('#set-planbody'); pb.inert = !on; if (on) pb.removeAttribute('aria-disabled'); else pb.setAttribute('aria-disabled', 'true');
+      root.querySelector('#set-planoff').hidden = on;
+      toast(on ? `Plan activé : mode ${planModeGlobal() === 'adaptive' ? 'adaptatif' : 'automatique'}` : 'Plan automatique désactivé');
     });
-    root.querySelector('#set-fonthead').addEventListener('change', e => { if (e.target.value) state.settings.docFontHead = e.target.value; else delete state.settings.docFontHead; save(); applyDocFont(); });
     root.querySelector('#set-fontsize').addEventListener('change', e => { if (e.target.value !== 'm') state.settings.docSize = e.target.value; else delete state.settings.docSize; save(); applyDocFont(); });
     root.querySelector('#set-pageview').addEventListener('change', e => { if (e.target.checked) delete state.settings.pageView; else state.settings.pageView = false; save(); applyPagesMode(); toast(e.target.checked ? 'Feuille découpée en pages A4' : 'Feuille continue'); });
     bindPlanEditor(root);
@@ -4403,8 +4478,8 @@ function bindSettingsSection(k, root) {
 
 function renderSettingsBody() {
   const ov = $('#setov'); if (!ov) return;
-  const cat = SET_CATS.find(c => c.k === settingsCat) || SET_CATS[0];
-  ov.querySelectorAll('.set-navbtn').forEach(b => { const on = b.dataset.cat === cat.k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const cats = settingsCats(); const cat = cats.find(c => c.k === settingsCat) || cats[0];
+  ov.querySelectorAll('.set-navbtn').forEach(b => { b.style.display = cats.some(c => c.k === b.dataset.cat) ? '' : 'none'; const on = b.dataset.cat === cat.k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   ov.querySelector('.set-htitle').textContent = cat.name;
   ov.querySelector('.set-hsub').textContent = cat.sub;
   const body = ov.querySelector('#set-body');
@@ -4494,8 +4569,10 @@ const NUM_STYLE_NAMES = { I: 'I. II. III.', A: 'A. B. C.', '1': '1. 2. 3.', a: '
    le niveau 1, le style suivant le niveau 2…), 'none' (aucune détection, aucun numéro automatique).
    Le mode et la pyramide se règlent dans Paramètres › Écriture (pour toutes les séances) et, depuis 1.39, pour chaque
    séance (bouton Niveau de plan › « Plan de cette séance… » : d.planMode, d.plan). */
-const PLAN_MODES = [['auto', 'Automatique', 'Le plan numérote les titres et reconnaît « I. », « A. », « 1. »… en début de ligne'], ['adaptive', 'Adaptatif', 'Le plan s’adapte à votre façon d’écrire : l’ordre de vos numéros fait la hiérarchie, rien n’est imposé'], ['none', 'Aucun plan', 'Pas de détection ni de numéro automatique : vous écrivez vos titres comme vous voulez']];
+const PLAN_MODES = [['auto', 'Automatique', 'Le plan numérote les titres et reconnaît « I. », « A. », « 1. »… en début de ligne'], ['adaptive', 'Adaptatif', 'Le plan s’adapte à votre façon d’écrire : l’ordre de vos numéros fait la hiérarchie, rien n’est imposé'], ['none', 'Aucun plan', 'Pas de détection ni de numéro automatique : vous écrivez vos titres comme vous voulez']];
 const planModeGlobal = () => (state.settings && PLAN_MODES.some(m => m[0] === state.settings.planMode) ? state.settings.planMode : 'auto');
+/* 1.60 : mode à rétablir quand on rallume « Plan automatique » (Paramètres › Écriture) : celui d'avant la coupure, sinon automatique */
+const planModeLastGlobal = () => (state.settings && ['auto', 'adaptive'].includes(state.settings.planModeLast) ? state.settings.planModeLast : 'auto');
 function planModeOf(d) {
   d = d === undefined ? (currentDocId && !isVTabId(currentDocId) ? findDoc(currentDocId) : null) : d;
   return d && PLAN_MODES.some(m => m[0] === d.planMode) ? d.planMode : planModeGlobal();
@@ -5176,7 +5253,7 @@ function renderReadOnlyBanner(info) {
   if (!info) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'ro-banner'; $('#docwrap').insertBefore(b, $('#doc')); }
   /* 1.59.0 : visiteur sans compte (js/shareview.js) — le bouton mène à la création de compte */
-  if (AlixoShare.guest) b.innerHTML = `Partagé par <b>${esc(info.owner ? '@' + info.owner : 'un membre d’Alixo')}</b> · lecture seule — <span class="ro-guest">créez un compte pour modifier</span> · <a class="ro-privacy" href="https://alixoapp.com/confidentialite.html#lien-sans-compte" target="_blank" rel="noopener">Confidentialité</a><button type="button" id="ro-info">Créer un compte</button>`;
+  if (AlixoShare.guest) b.innerHTML = `Partagé par <b>${esc(info.ownerPseudo ? '@' + info.ownerPseudo : 'un membre d’Alixo')}</b> · lecture seule — <span class="ro-guest">créez un compte pour modifier</span> · <a class="ro-privacy" href="https://alixoapp.com/confidentialite.html#lien-sans-compte" target="_blank" rel="noopener">Confidentialité</a><button type="button" id="ro-info">Créer un compte</button>`;
   else b.innerHTML = `Partagé par <b>${esc(info.owner || 'un membre')}</b> · ${info.role === 'write' ? 'vous pouvez modifier cette séance' : 'lecture seule'}<button type="button" id="ro-info">Détails</button>`;
   b.querySelector('#ro-info').addEventListener('click', () => AlixoShare.openInfo(currentDocId));
 }
@@ -5715,7 +5792,7 @@ document.addEventListener('selectionchange', () => {
     const sel = getSelection();
     if (objSel && objSel !== bl.dataset.id && sel.rangeCount && sel.isCollapsed) clearObjSel();
     /* 1.53 : le curseur est posé dans un champ du bloc sélectionné (cartes, frise, arbre) : on y écrit, la marque de sélection s'efface */
-    else if (objSel && objSel === bl.dataset.id && sel.rangeCount && sel.isCollapsed && /\b(cards|timeline|tree)\b/.test(bl.className)) {
+    else if (objSel && objSel === bl.dataset.id && sel.rangeCount && sel.isCollapsed && /\b(cards|timeline|tree|table)\b/.test(bl.className)) {
       const n = sel.focusNode && (sel.focusNode.nodeType === 3 ? sel.focusNode.parentElement : sel.focusNode);
       if (n && n.closest && n.closest(FIELD_SEL)) clearObjSel();
     }
@@ -7809,6 +7886,19 @@ function textBeforeCaret(field) {
   const pre = document.createRange(); pre.selectNodeContents(field); pre.setEnd(r.startContainer, r.startOffset);
   return pre.toString();
 }
+/* 1.60.0 : même chose, mais chaque bouton (référence d'article, résultat de calcul, lien, étiquette) compte pour un seul caractère
+   neutre (U+FFFC) : son texte ne doit pas être relu comme une saisie. Avant, un Retour arrière juste après un bouton d'article
+   ressortait la bulle « § art. … Espace » et l'Espace suivant imbriquait un second bouton dans le premier. */
+function plainBeforeCaret(field) {
+  const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return null;
+  const r = sel.getRangeAt(0); if (!field.contains(r.startContainer)) return null;
+  if (r.startContainer.nodeType === 1 ? r.startContainer.closest(ATOM_SEL) : (r.startContainer.parentElement && r.startContainer.parentElement.closest(ATOM_SEL))) return null;
+  const pre = document.createRange(); pre.selectNodeContents(field); pre.setEnd(r.startContainer, r.startOffset);
+  const frag = pre.cloneContents();
+  frag.querySelectorAll(ATOM_SEL).forEach(a => a.replaceWith('￼'));
+  frag.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  return frag.textContent;
+}
 function evalTail(line) {
   const m = line.match(CALC_TAIL); if (!m) return null;
   const expr = m[1].trim();
@@ -7859,7 +7949,7 @@ function acceptCalcGhost() {
 /* référence d'article tapée au clavier (« art. 1240 c. civ. », « article L. 121-1 c. conso ») → proposition de lien Légifrance, Tab pour accepter */
 function refOnInput(b, field) {
   if (!['p', 'li', 'quote', 'callout', 'h'].includes(b.type)) return;
-  const before = textBeforeCaret(field); if (before == null) return;
+  const before = plainBeforeCaret(field); if (before == null) return;
   const line = before.split('\n').pop();
   // 1.40 : une espace (ou , ; : ) ! ?) tapée juste après une référence complète → elle devient un lien, sans Tab
   const last = line.slice(-1);
@@ -7886,6 +7976,9 @@ function convertTypedRef(field, p, len, skip, src) {
   const endOff = offsetInField(field, r.startContainer, r.startOffset) - skip;
   const startPt = pointAtOffset(field, Math.max(0, endOff - len));
   const endPt = pointAtOffset(field, endOff);
+  // 1.60.0 : jamais de remplacement qui commence ou finit dans un bouton (référence, calcul, lien) : il serait dupliqué ou imbriqué
+  const inAtom = pt => { const el = pt.node.nodeType === 1 ? pt.node : pt.node.parentElement; return !!(el && el.closest(ATOM_SEL)); };
+  if (inAtom(startPt) || inAtom(endPt)) return false;
   const del = document.createRange(); del.setStart(startPt.node, startPt.off); del.setEnd(endPt.node, endPt.off);
   const typed = skip ? null : '&nbsp;';
   const mark = 'ref' + Date.now().toString(36);
@@ -8221,17 +8314,20 @@ function openFmtMenu(btn) {
     const d = doc(); if (!d) return;
     const docMenu = () => {
       if (readOnly) return;
-      openFontMenu(btn, { current: docFontKey(d), title: 'Police de tout le document', hint: 'Vaut pour toute la séance (texte et titres), à l’écran et dans le PDF. Les passages auxquels vous avez donné une autre police la gardent.', onPick: k => {
-        if (k === null) delete d.font; else d.font = k;
+      const fb = docBaseFont(d);
+      openFontMenu(btn, { current: fb.k === DEFAULT_DOC_FONT ? null : fb.k, hideKey: DEFAULT_DOC_FONT, title: 'Police de tout le document', hint: 'Vaut pour toute la séance (texte et titres), à l’écran et dans le PDF. Les passages auxquels vous avez donné une autre police la gardent.',
+        defaultRow: { name: `Police par défaut (${fontByKey(DEFAULT_DOC_FONT).name})`, sub: 'Utilisée pour les nouvelles séances', css: fontByKey(DEFAULT_DOC_FONT).css },
+        onPick: k => {
+        d.font = k === null ? DEFAULT_DOC_FONT : k;
         d.updatedAt = Date.now(); save(); applyDocFont(); updateToolbarState();
-        toast(k === null ? 'Police des Paramètres rétablie' : `Police « ${fontByKey(k).name} » pour ce document`);
+        toast(`Police « ${fontByKey(d.font).name} » pour ce document`);
       } });
     };
     if (inText) {
       const saved = sel.getRangeAt(0).cloneRange();
       const collapsed = saved.collapsed;
       const word = collapsed ? wordRangeAt(saved) : null;
-      const dk = docFontKey(d); const df = (dk !== null ? fontByKey(dk) : fontByKey(state.settings.docFont)) || DOC_FONTS[0];
+      const df = docBaseFont(d);
       const at = fontAtSelection(); const curF = at && at.f && at.f !== df ? at.f : null;
       openFontMenu(btn, {
         current: at && !at.name ? '__none' : curF ? curF.k : null,
@@ -8283,10 +8379,27 @@ const AL_ICO = {
   justify: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>'
 };
 /* alignement au curseur : case, bloc de texte ou image sélectionnée */
-function currentAlign() {
-  if (objSel) { const b = getBlock(objSel); if (b && b.type === 'img') return b.align === 'center' || !b.align ? 'center' : b.align; return ''; }
+/* 1.60.0 : cases de tableau d'abord (plusieurs cases sélectionnées, case du curseur, tableau sélectionné en entier) ; la sélection
+   d'objet ne l'emporte plus que pour une image. Avant, un tableau resté « sélectionné » après son insertion bloquait les boutons
+   d'alignement de la barre dans ses cases : il fallait passer par le clic droit. */
+function tableAllCells(b) {
+  const out = [], rows = Array.isArray(b.rows) ? b.rows : [];
+  rows.forEach((row, r) => { for (let c = 0; c < (Array.isArray(row) ? row.length : 0); c++) out.push({ r, c }); });
+  return out;
+}
+/* cases visées par l'alignement : { b, cells, field } ou null */
+function alignTableTarget() {
+  if (tsel) { const tb = getBlock(tsel.bid); if (tb && tb.type === 'table') return { b: tb, cells: tselCells(), field: null }; }
   const f = activeField();
-  if (f && f.classList.contains('tcell')) { const b = getBlock(f.closest('.block').dataset.id); return (b && cellTa(b, +f.dataset.r, +f.dataset.c)) || 'left'; }
+  if (f && f.classList.contains('tcell')) { const tb = getBlock(f.closest('.block').dataset.id); if (tb) return { b: tb, cells: [{ r: +f.dataset.r, c: +f.dataset.c }], field: f }; }
+  if (objSel) { const tb = getBlock(objSel); if (tb && tb.type === 'table') return { b: tb, cells: tableAllCells(tb), field: null }; }
+  return null;
+}
+function currentAlign() {
+  const tt = alignTableTarget();
+  if (tt) { const set = new Set(tt.cells.map(({ r, c }) => cellTa(tt.b, r, c) || 'left')); return set.size === 1 ? [...set][0] : ''; }
+  if (objSel) { const b = getBlock(objSel); if (b && b.type === 'img') return b.align === 'center' || !b.align ? 'center' : b.align; }
+  const f = activeField();
   const bl = blockAtSelection(); const b = bl && getBlock(bl.dataset.id);
   if (b && TEXT_TYPES.includes(b.type)) return b.al || 'left';
   if (b && f && f.dataset.f && f.closest('.block') === bl) return (b.fal && b.fal[f.dataset.f]) || 'left';   // 1.38 : champ de fiche ou de carte
@@ -8294,20 +8407,22 @@ function currentAlign() {
 }
 function setAlign(al) {
   if (!ALIGNS.includes(al)) return;
+  const tt = alignTableTarget();
+  if (tt) {
+    const snap = tt.field ? caretSnapshot() : null;
+    const keepSel = !tt.field && objSel === tt.b.id;
+    setCellsTa(tt.b, tt.cells, al);
+    if (snap) focusBlock(snap.id, snap.off, snap.key);
+    else if (keepSel) selectObj(tt.b.id);
+    else applyTsel();
+    updateToolbarState();
+    return;
+  }
   if (objSel) {
     const b = getBlock(objSel);
-    if (b && b.type === 'img' && al !== 'justify') { b.align = al; if (al !== 'center' && (b.w || 60) > 60) b.w = 45; touch(); renderBlocks('__none'); selectObj(b.id); }
-    return;
+    if (b && b.type === 'img') { if (al !== 'justify') { b.align = al; if (al !== 'center' && (b.w || 60) > 60) b.w = 45; touch(); renderBlocks('__none'); selectObj(b.id); } return; }
   }
-  if (tsel) { const tb = getBlock(tsel.bid); if (tb) setCellsTa(tb, tselCells(), al); return; }
   const f = activeField();
-  if (f && f.classList.contains('tcell')) {
-    const b = getBlock(f.closest('.block').dataset.id); if (!b) return;
-    const snap = caretSnapshot();
-    setCellsTa(b, [{ r: +f.dataset.r, c: +f.dataset.c }], al);
-    if (snap) focusBlock(snap.id, snap.off, snap.key);
-    return;
-  }
   const blocks = selectionBlocks().filter(b => TEXT_TYPES.includes(b.type));
   /* 1.38 : la mise en forme de la barre s'applique aussi dans les blocs — champ d'une fiche d'arrêt, d'une fiche ou d'une carte */
   if (!blocks.length && f && f.dataset.f) {
@@ -8847,13 +8962,39 @@ $('#pp-refart').addEventListener('click', () => {
   if (!activeField()) { const id = currentBlockId(); focusBlock(id, 'end'); }
   openArticlePopover(currentBlockId());
 });
-$('#pp-slash').addEventListener('click', () => {
-  // menu « / » sur le paragraphe courant s'il est vide, sinon sur un nouveau paragraphe inséré après
-  const d = doc(); if (!d) return;
+/* 1.60 : paragraphe vide qui recevra un bloc — le paragraphe courant s'il est vide, sinon un nouveau paragraphe inséré après */
+function slashTargetBlock() {
+  const d = doc(); if (!d) return null;
   let b = getBlock(currentBlockId());
   const empty = isEmptyPara(b);
   if (!empty) { const nb = { id: uid(), type: 'p', text: '' }; d.blocks.splice(blockIndex(b ? b.id : d.blocks[d.blocks.length - 1].id) + 1, 0, nb); touch(); renderBlocks(nb.id, 'start'); b = nb; }
   else focusBlock(b.id, 'start');
+  return b;
+}
+/* 1.60 : insère le bloc `sid` (id de SLASH_ITEMS) sans passer par le menu « / » — sur le paragraphe vide `bid` (bibliothèque des blocs) */
+function insertSlashItem(sid, bid) {
+  if (!bid || !getBlock(bid)) return;
+  focusBlock(bid, 'start');
+  slashCtx = { blockId: bid, query: '', sel: 0, inline: null, nest: null };
+  applySlash(sid);
+}
+/* 1.60 : bouton d'insertion de la barre d'outils (Paramètres › Barre d'outils) — le bloc s'insère à l'endroit du curseur
+   (texte découpé comme avec « / » au milieu d'une phrase) ; sans curseur dans un paragraphe : sous le paragraphe courant */
+function insertSlashFromToolbar(sid) {
+  if (!doc() || document.body.classList.contains('readonly')) return;
+  const ic = captureInsertCtx();
+  const bl = ic.field && ic.field.matches('.btxt') ? ic.field.closest('.block') : null;
+  const b = bl ? getBlock(bl.dataset.id) : null;
+  if (b && ic.range) {
+    if (isEmptyPara(b)) { insertSlashItem(sid, b.id); return; }
+    slashCtx = { blockId: b.id, query: '', sel: 0, inline: ic, nest: null };
+    applySlash(sid); return;
+  }
+  const t = slashTargetBlock(); if (t) insertSlashItem(sid, t.id);
+}
+$('#pp-slash').addEventListener('click', () => {
+  // menu « / » sur le paragraphe courant s'il est vide, sinon sur un nouveau paragraphe inséré après
+  const b = slashTargetBlock(); if (!b) return;
   // 1.33 : la bibliothèque des blocs (recherche + aperçu animé) ; le « / » tapé dans le texte garde le menu compact
   if (window.AlixoBlockPicker) { AlixoBlockPicker.open(b.id); return; }
   const el = $(`#blocks > .block[data-id="${b.id}"]`); if (el) openSlashMenu(el);
@@ -12781,6 +12922,7 @@ function toggleRankFilter() {
 function syncHealthUI() {
   document.body.classList.toggle('health', healthMode());
   if (!healthMode() && rankFilter) toggleRankFilter();
+  if (window.AlixoToolbarPrefs) AlixoToolbarPrefs.apply();   // 1.60 : les blocs d'insertion suivent les spécialités du profil
 }
 blocksEl.addEventListener('click', e => {
   const t = e.target.closest('.rtag'); if (!t) return;
@@ -13878,7 +14020,7 @@ if (!Array.isArray(state.settings.profs)) state.settings.profs = [];
 // noms de professeurs déjà saisis sur les dossiers / séances → suggestions
 [...state.folders.map(f => f.prof), ...state.docs.map(d => d.prof)].forEach(p => { if (p && !state.settings.profs.some(x => norm(x) === norm(p))) state.settings.profs.push(p); });
 state.settings.profs.sort((a, b) => a.localeCompare(b, 'fr'));
-lastSettingsJson = JSON.stringify(state.settings);   // point de départ : seuls les changements ultérieurs datent les réglages
+lastSettingsJson = settingsJson(state.settings);   // point de départ : seuls les changements ultérieurs datent les réglages
 renderProfsList();
 expandedFolders = new Set(state.folders.map(f => f.id)); // tout déplié au premier lancement
 // pierres tombales de plus de 90 jours : inutiles
@@ -14245,7 +14387,7 @@ function openOnboarding(edit, opts) {
     return { birth: sel.birth || '', parent: minor ? (prevParent || { email: sel.parentEmail, consentAt: Date.now() }) : null };
   }
   function finishAgeOnly() {
-    state.settings.profil = Object.assign({}, state.settings.profil || {}, ageFields(), { ts: Date.now() });
+    state.settings.profil = Object.assign({}, state.settings.profil || {}, ageFields(), { ts: Math.max(Date.now(), (+(prev && prev.ts) || 0) + 1) });
     save();
     closeOnboarding();
     if (window.AlixoCloud && AlixoCloud.enabled) AlixoCloud.beat();
@@ -14313,7 +14455,7 @@ function openOnboarding(edit, opts) {
       niveauAutre: sel.niveau === 'autre' ? sel.niveauAutre.trim() : '',
       specialites: [...sel.specialites],
       specialiteAutre: sel.specialites.has('autre') ? sel.specialiteAutre.trim() : '',
-      ts: Date.now()
+      ts: Math.max(Date.now(), (+(prev && prev.ts) || 0) + 1)
     }, withAccount ? ageFields() : { birth: (prev && prev.birth) || '', parent: (prev && prev.parent) || null });
     if (window.AlixoAuth && AlixoAuth.clearNewAccount) AlixoAuth.clearNewAccount();
     // 1.22 : plus de dossiers créés d'office pour les spécialités choisies (l'utilisateur crée les siens)
@@ -14359,6 +14501,9 @@ function openProfileModal(opener) {
     specialites: new Set(prev && Array.isArray(prev.specialites) ? prev.specialites.filter(k => OB_SPECIALITES.some(s => s.k === k)) : []),
     specialiteAutre: prev ? str(prev.specialiteAutre, 60) : ''
   };
+  /* 1.60.0 : spécialités que cette version ne connaît pas (ajoutées par une version plus récente sur un autre appareil) :
+     la fenêtre ne les affiche pas mais les conserve à l'enregistrement, au lieu de les effacer */
+  const unknownSpecs = prev && Array.isArray(prev.specialites) ? prev.specialites.filter(k => typeof k === 'string' && k && k.length <= 40 && !OB_SPECIALITES.some(s => s.k === k)).slice(0, 20) : [];
   let dirty = false;
   const back = opener && typeof opener.focus === 'function' ? opener : document.activeElement;
   const birth = prev && window.AlixoAuth && AlixoAuth.account() && /^\d{4}-\d{2}-\d{2}$/.test(prev.birth || '') ? prev.birth : '';
@@ -14472,9 +14617,9 @@ function openProfileModal(opener) {
       niveau: sel.niveau,
       niveauAutre: sel.niveau === 'autre' ? sel.niveauAutre.trim().slice(0, 60) : '',
       classe: sel.classe.trim().slice(0, PF_CLASSE_MAX),
-      specialites: [...sel.specialites],
+      specialites: [...sel.specialites, ...unknownSpecs],
       specialiteAutre: sel.specialites.has('autre') ? sel.specialiteAutre.trim().slice(0, 60) : '',
-      ts: Date.now()
+      ts: Math.max(Date.now(), (+(prev && prev.ts) || 0) + 1)
     });
     save();
     syncHealthUI();
@@ -14732,7 +14877,7 @@ window.AlixoApp = {
     if (kind === 'sheet' && window.AlixoSheets) return AlixoSheets.newDoc(null, prof);
     if (kind === 'planche' && window.AlixoBoard) return AlixoBoard.newDoc(null, prof);
     if (kind === 'quiz' && window.AlixoQuiz) return AlixoQuiz.newDoc(null, prof);
-    return { id: uid(), folderId: null, titre: '', createdAt: Date.now(), updatedAt: Date.now(), pinned: false, prof, blocks: [{ id: uid(), type: 'p', text: '', day: todayKey() }] };
+    return { id: uid(), folderId: null, titre: '', createdAt: Date.now(), updatedAt: Date.now(), pinned: false, prof, font: DEFAULT_DOC_FONT, blocks: [{ id: uid(), type: 'p', text: '', day: todayKey() }] };
   },
   /* 1.35 : polices — partagées avec les présentations, tableurs et planches */
   DOC_FONTS, fontByKey, openFontMenu, docFontCss,
@@ -14783,29 +14928,45 @@ window.AlixoApp = {
       if (currentFolderId && !folders.some(f => f.id === currentFolderId)) currentFolderId = null;
     }
     if (settings && typeof settings === 'object') {
-      const remoteAt = extra && +extra.settingsAt || 0, localAt = +state.settingsAt || 0;
+      const remoteAt = Math.min(extra && +extra.settingsAt || 0, Date.now() + 86400000), localAt = +state.settingsAt || 0;
+      /* 1.60.0 : le profil (niveau, spécialités) a sa propre date (profil.ts) et se fusionne à part : le plus récent gagne,
+         quelle que soit la date du reste des réglages. Avant, un appareil au profil ancien mais aux réglages « plus récents »
+         (une simple mise à jour suffisait) renvoyait ses anciennes spécialités partout. */
+      const TS_MAX = Date.now() + 86400000;   // 1.60 : un horodatage distant au-delà de 24 h dans le futur est plafonné (profil « figé » par une horloge déréglée)
+      const profTs = p => (p && typeof p === 'object') ? Math.min(+p.ts || 0, TS_MAX) : -1;
+      const localProfil = state.settings.profil, remoteProfil = settings.profil;
+      const profilBefore = JSON.stringify(localProfil || null);
       if (remoteAt && remoteAt >= localAt) {
         // réglages datés et plus récents que les nôtres : ils remplacent les nôtres (une police remise
         // par défaut là-bas est bien remise par défaut ici) ; la version installée reste celle de cet appareil
-        const lastVersion = state.settings.lastVersion, profil = state.settings.profil;
+        const lastVersion = state.settings.lastVersion;
         state.settings = Object.assign({}, settings);
         if (lastVersion) state.settings.lastVersion = lastVersion;
-        /* 1.29 : des réglages distants sans profil ne doivent pas effacer le profil de cet appareil — sinon toutes les
-           spécialités redevenaient disponibles (blocs de médecine proposés à un étudiant en droit) */
-        if (!state.settings.profil && profil) state.settings.profil = profil;
         state.settingsAt = remoteAt;
-        lastSettingsJson = JSON.stringify(state.settings);
+        lastSettingsJson = settingsJson(state.settings);
+        /* 1.29 : des réglages distants sans profil ne doivent pas effacer le profil de cet appareil — sinon toutes les
+           spécialités redevenaient disponibles (blocs de médecine proposés à un étudiant en droit). 1.60.0 : idem pour un
+           profil distant plus ancien que le nôtre ; le save() final redate alors les réglages et renvoie notre profil. */
+        if (localProfil && profTs(localProfil) > profTs(remoteProfil)) state.settings.profil = localProfil;
         applyTheme(); syncHealthUI();
         if (window.AlixoWidgets) { AlixoWidgets.sync(); const sov = $('#setov'); if (sov && !sov.hidden && settingsCat === 'widgets') renderSettingsBody(); }
       } else if (!remoteAt && !localAt) {
-        // anciennes versions (réglages non datés) des deux côtés : fusion comme avant 1.16
+        // anciennes versions (réglages non datés) des deux côtés : fusion comme avant 1.16 (le profil le plus récent gagne)
         state.settings = Object.assign({}, state.settings, settings);
-        lastSettingsJson = JSON.stringify(state.settings);
+        if (localProfil && profTs(localProfil) > profTs(remoteProfil)) state.settings.profil = localProfil;
+        lastSettingsJson = settingsJson(state.settings);
         applyTheme();
+      } else if (remoteProfil && typeof remoteProfil === 'object' && profTs(remoteProfil) > profTs(localProfil)) {
+        /* nos réglages sont plus récents, mais le profil a été modifié depuis sur l'autre appareil : on adopte ce profil
+           seul ; le save() final redate les réglages et les renvoie au nuage avec lui */
+        state.settings.profil = Object.assign({}, remoteProfil);
+        syncHealthUI();
       }
       // sinon : nos réglages sont plus récents, ils repartent vers le nuage au prochain envoi
+      if (JSON.stringify(state.settings.profil || null) !== profilBefore && window.AlixoCloud && AlixoCloud.enabled && AlixoCloud.beat) AlixoCloud.beat();   // profiles/{uid}.specialites à jour
     }
     save();
+    if (window.AlixoToolbarPrefs) { AlixoToolbarPrefs.apply(); const sov = $('#setov'); if (sov && !sov.hidden && settingsCat === 'toolbar') renderSettingsBody(); }   // 1.60 : barre d'outils personnalisée reçue d'un autre appareil
     // le profil vient d'arriver d'un autre appareil → inutile de le redemander
     if (state.settings.profil) closeOnboarding();
     if (!currentDocId) { renderCrumbs(); renderLibrary(); }
@@ -14867,16 +15028,20 @@ setTimeout(() => {
       else if (window.AlixoShare && AlixoShare.enabled) AlixoShare.joinByCode(code);
       else toast('Connectez-vous à votre compte Alixo pour rejoindre ce partage (Paramètres › Compte)', { duration: 8000 });
     }
-    const prev = state.settings.lastVersion;
-    if (prev !== ALIXO_VERSION) {
-      state.settings.lastVersion = ALIXO_VERSION; save();
+    /* 1.60.0 : la dernière version vue est propre à l'appareil : elle vit dans le stockage local et ne passe plus par les
+       réglages synchronisés (repli sur l'ancienne clé settings.lastVersion pour la première mise à jour) */
+    let lsPrev = null;
+    try { lsPrev = localStorage.getItem('alixo.lastVersion'); } catch { /* stockage indisponible */ }
+    const prev = lsPrev && /^\d+\.\d+/.test(lsPrev) ? lsPrev : (state.settings.lastVersion || null);
+    if (prev !== ALIXO_VERSION && state.settings.lastVersion !== ALIXO_VERSION) {
+      try { localStorage.setItem('alixo.lastVersion', ALIXO_VERSION); } catch { /* stockage indisponible */ }
       /* 1.57.1 : un correctif (x.y.z → x.y.z') s'installe en silence : ni présentation ni notification. Depuis une version
          plus ancienne, on présente la version de fonctionnalités (x.y.0) quand le correctif n'a pas sa propre présentation. */
       const minor = v => String(v || '').split('.').slice(0, 2).join('.');
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Corrections remontées par la communauté : Ctrl+A efface vraiment tout, un tableau collé reste un tableau, chaque séance a son lien, et les graphiques, le minuteur et la taille du texte refusent les valeurs absurdes. Vos cours sont intacts.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Barre d’outils personnalisable (Paramètres › Barre d’outils), correcteur appuyé sur un dictionnaire complet, Verdana et une police par séance, fenêtre du plan et page des partages redessinées. Vos spécialités restent enregistrées.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

@@ -195,9 +195,11 @@ window.AlixoShare = (() => {
      compte (il pouvait être écrit dans un partage lisible par un lien public) : vide tant que le pseudo n'existe pas — les
      écritures (createShare, setLink, joinByCode, invitations) appellent ensurePseudo() d'abord */
   const displayName = () => profile.pseudo || '';
-  /* propriétaire d'un partage tel qu'il s'affiche : son pseudo (ownerName) ; pour un partage antérieur à 1.53 sans
-     pseudo, la partie locale de l'adresse — l'adresse complète n'est plus jamais montrée */
-  const ownerLabel = sh => (sh && (sh.ownerName || (sh.ownerEmail ? String(sh.ownerEmail).split('@')[0] : ''))) || '';
+  /* propriétaire d'un partage tel qu'il s'affiche : son pseudo (ownerName). 1.60 : plus aucun repli sur l'e-mail (ni sa partie
+     locale) ; sans pseudo, « un membre d'Alixo » (pour soi-même : son propre pseudo) */
+  const OWNER_ANON = 'un membre d’Alixo';
+  const ownerLabel = sh => (sh && (sh.ownerName || (sh.owner === uid && displayName()))) || OWNER_ANON;
+  const ownerPseudo = sh => (sh && (sh.ownerName || (sh.owner === uid && displayName()))) || '';   // vide si inconnu (pour « @pseudo »)
   /* 1.56.0 (sécurité) : auteur d'une modification ou d'une présence, résolu par son uid dans la fiche du partage (pseudo du
      membre, ou du propriétaire) — le nom que l'auteur écrit lui-même (byName, presence.name) n'est jamais cru */
   function authorName(sh, by) {
@@ -1045,8 +1047,8 @@ window.AlixoShare = (() => {
       if (prev && isInvited(prev) && isMember(sh) && !isOwner(sh)) toast(`Vous avez rejoint « ${sh.title} »`);
       // centre de notifications : nouvelle invitation, cours reçu, modification par un autre membre
       if (window.AlixoNotify && !isOwner(sh)) {
-        if (!prev && isInvited(sh) && !isMember(sh)) AlixoNotify.push({ id: 'inv_' + sh.id, kind: 'share', title: `${ownerLabel(sh) || 'Un membre'} vous invite à « ${sh.title} »`, text: `${kindLabel(sh.kind)} partagé${sh.kind === 'doc' || sh.kind === 'event' ? 'e' : ''} — Bibliothèque › Partagés avec moi pour accepter.`, action: { type: 'shared' }, silent: !ready });
-        else if (prev && !isMember(prev) && isMember(sh)) AlixoNotify.push({ id: 'join_' + sh.id, kind: 'share', title: `Vous avez rejoint « ${sh.title} »`, text: `Partagé par ${ownerLabel(sh) || 'un membre'} · droit ${myRole(sh) === 'write' ? 'de modification' : 'de lecture'}.`, action: { type: 'shared' }, silent: true });
+        if (!prev && isInvited(sh) && !isMember(sh)) AlixoNotify.push({ id: 'inv_' + sh.id, kind: 'share', title: `${ownerPseudo(sh) || 'Un membre d’Alixo'} vous invite à « ${sh.title} »`, text: `${kindLabel(sh.kind)} partagé${sh.kind === 'doc' || sh.kind === 'event' ? 'e' : ''} — Bibliothèque › Partagés avec moi › Reçus › Accepter.`, action: { type: 'shared' }, silent: !ready });
+        else if (prev && !isMember(prev) && isMember(sh)) AlixoNotify.push({ id: 'join_' + sh.id, kind: 'share', title: `Vous avez rejoint « ${sh.title} »`, text: `Partagé par ${ownerLabel(sh)} · droit ${myRole(sh) === 'write' ? 'de modification' : 'de lecture'}.`, action: { type: 'shared' }, silent: true });
       }
     });
     // partages disparus de cette requête (retiré, supprimé, invitation retirée)
@@ -1152,7 +1154,7 @@ window.AlixoShare = (() => {
     const sh = shareForAny(docId); if (!sh) return null;
     /* 1.53 : plus d'e-mail dans ce qui est affiché (members[uid].email n'est plus écrit ; les anciennes fiches en ont encore un) */
     const members = Object.entries(sh.members || {}).map(([u, m]) => ({ uid: u, name: m.name || (m.email ? m.email.split('@')[0] : 'Membre'), role: safeRole(m.role) }));
-    return { sid: sh.id, kind: sh.kind, title: sh.title, isOwner: isOwner(sh), role: isOwner(sh) ? 'owner' : myRole(sh), owner: { uid: sh.owner, name: sh.ownerName || (sh.ownerEmail ? sh.ownerEmail.split('@')[0] : '') }, members, invites: (sh.invites || []).map(i => ({ name: i.pseudo ? '@' + i.pseudo : (i.name || i.email || ''), email: i.email || '', role: safeRole(i.role) })), color: sh.color };
+    return { sid: sh.id, kind: sh.kind, title: sh.title, isOwner: isOwner(sh), role: isOwner(sh) ? 'owner' : myRole(sh), owner: { uid: sh.owner, name: ownerPseudo(sh) || (isOwner(sh) ? '' : OWNER_ANON) }, members, invites: (sh.invites || []).map(i => ({ name: i.pseudo ? '@' + i.pseudo : (i.name || i.email || ''), email: i.email || '', role: safeRole(i.role) })), color: sh.color };
   }
   /* dossiers partagés avec moi, pour la bibliothèque (1.15) */
   function sharedFolders() {
@@ -1231,7 +1233,7 @@ window.AlixoShare = (() => {
   function shareOfDoc(id) { for (const [sid, m] of docsBy) if (m.has(id)) return shares.get(sid); return null; }
   function sharedDocs() { const out = []; for (const [sid, m] of docsBy) { const sh = shares.get(sid); if (!sh || isOwner(sh)) continue; for (const d of m.values()) out.push(d); } return out; }
   function canWrite(id) { const sh = shareOfDoc(id); return !!sh && myRole(sh) === 'write'; }
-  function infoFor(id) { const sh = shareOfDoc(id); return sh ? { sid: sh.id, title: sh.title, owner: ownerLabel(sh), role: myRole(sh), kind: sh.kind, color: sh.color } : null; }
+  function infoFor(id) { const sh = shareOfDoc(id); return sh ? { sid: sh.id, title: sh.title, owner: ownerLabel(sh), ownerPseudo: ownerPseudo(sh), role: myRole(sh), kind: sh.kind, color: sh.color } : null; }
   function tintFor(id) { const sh = shareOfDoc(id); return sh ? (sh.color || DEFAULT_TINT) : null; }
   function labelFor(id) { const sh = shareOfDoc(id); return sh ? (sh.kind === 'folder' ? sh.title : 'Partagé') : ''; }
   function pendingCount() { let n = 0; for (const sh of shares.values()) if (isInvited(sh) && !isMember(sh) && !isOwner(sh)) n++; return n; }
@@ -1285,9 +1287,9 @@ window.AlixoShare = (() => {
   }
   function inviteMessage(sh, inv) {
     const link = `alixo://share/${sh.id}`;
-    const subject = `${me.name} partage « ${sh.title} » avec vous sur Alixo`;
-    const text = `Bonjour${inv.name ? ' ' + inv.name : ''},\n\n${me.name} (${me.email}) vous invite à consulter ${kindThe(sh.kind)} « ${sh.title} » sur Alixo${inv.role === 'write' ? ', avec le droit d’écriture' : ''}.\n\nPour accepter : ouvrez Alixo avec le compte ${inv.email}, puis Bibliothèque › Partagés avec moi › Accepter.\nLien direct (version PC) : ${link}\n\nAlixo — cockpit d’amphi`;
-    const html = `<p>Bonjour${inv.name ? ' ' + esc(inv.name) : ''},</p><p><b>${esc(me.name)}</b> (${esc(me.email)}) vous invite à consulter ${kindThe(sh.kind)} <b>« ${esc(sh.title)} »</b> sur Alixo${inv.role === 'write' ? ', <b>avec le droit d’écriture</b>' : ''}.</p><p>Pour accepter : ouvrez Alixo avec le compte <b>${esc(inv.email)}</b>, puis <b>Bibliothèque › Partagés avec moi › Accepter</b>.</p><p><a href="${link}">Ouvrir dans Alixo</a> (version PC)</p><p style="color:#888">Alixo — cockpit d’amphi</p>`;
+    const subject = `${me.name} partage « ${sh.title} » avec vous sur Alixo`;
+    const text = `Bonjour${inv.name ? ' ' + inv.name : ''},\n\n${me.name} (${me.email}) vous invite à consulter ${kindThe(sh.kind)} « ${sh.title} » sur Alixo${inv.role === 'write' ? ', avec le droit d’écriture' : ''}.\n\nPour accepter : ouvrez Alixo avec le compte ${inv.email}, puis Bibliothèque › Partagés avec moi › Reçus › Accepter.\nLien direct (version PC) : ${link}\n\nAlixo — cockpit d’amphi`;
+    const html = `<p>Bonjour${inv.name ? ' ' + esc(inv.name) : ''},</p><p><b>${esc(me.name)}</b> (${esc(me.email)}) vous invite à consulter ${kindThe(sh.kind)} <b>« ${esc(sh.title)} »</b> sur Alixo${inv.role === 'write' ? ', <b>avec le droit d’écriture</b>' : ''}.</p><p>Pour accepter : ouvrez Alixo avec le compte <b>${esc(inv.email)}</b>, puis <b>Bibliothèque › Partagés avec moi › Reçus › Accepter</b>.</p><p><a href="${link}">Ouvrir dans Alixo</a> (version PC)</p><p style="color:#888">Alixo — cockpit d’amphi</p>`;
     return { subject, text, html };
   }
   /* envoi automatique : (0) serveur Alixo (billing/, Resend) si la personne invitée a un compte Alixo — le serveur relit
@@ -1503,6 +1505,22 @@ window.AlixoShare = (() => {
 
   /* ---------------- interface : bibliothèque « Partagés avec moi » ---------------- */
   const SH_ICO = '<svg viewBox="0 0 24 24" class="dicon"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg>';
+  /* 1.60 : icônes de la page « Partagés avec moi » (traits 1,5 comme le reste de l'interface) */
+  const shlSvg = (d, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  const SHL_ICO = {
+    copy: shlSvg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    pencil: shlSvg('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', 13),
+    eye: shlSvg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 13),
+    link: shlSvg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 13),
+    leave: shlSvg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/>', 15)
+  };
+  const SHL_KIND_ICO = {
+    folder: shlSvg('<path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 19),
+    doc: shlSvg('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>', 19),
+    file: shlSvg('<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>', 19),
+    image: shlSvg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>', 19),
+    event: shlSvg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>', 19)
+  };
   /* où en est la réception d'un partage (texte court pour une carte, bloc avec « Réessayer » pour un dossier) */
   function stateText(sh) {
     const st = docsState.get(sh.id) || {};
@@ -1524,13 +1542,32 @@ window.AlixoShare = (() => {
     let html = '';
     /* 1.53 : invitations en bandeau (toujours visibles), puis segments « Reçus » / « Mes partages ». Le propriétaire
        n'apparaît que par son pseudo (ownerName) — jamais son e-mail. */
-    const myInvRole = sh => (((sh.invites || []).find(x => (x.uid && x.uid === uid) || (x.email && x.email === me.email)) || {}).role === 'write' ? 'Peut modifier' : 'Peut consulter');
-    if (invites.length) html += `<div class="sh-section sh-banner">${invites.map(sh => `<div class="sh-invite"><div class="sh-ico">${esc(initial(ownerLabel(sh)))}</div><div class="sh-txt"><b>@${esc(ownerLabel(sh))} vous invite à ${kindThe(sh.kind)} « ${esc(sh.title || '')} »</b><span>${myInvRole(sh)} · ${kindLabel(sh.kind)}</span></div><button class="cta small" data-sh="accept" data-sid="${esc(sh.id)}">Accepter</button><button class="cta ghost small" data-sh="decline" data-sid="${esc(sh.id)}">Refuser</button></div>`).join('')}</div>`;
-    html += `<div class="sh-seghead"><div class="seg sh-seg" role="group" aria-label="Partages affichés"><button type="button" data-shseg="received" class="${shSeg === 'received' ? 'on' : ''}" aria-pressed="${shSeg === 'received'}">Reçus${received.length ? ` <span class="sh-count">${received.length}</span>` : ''}</button><button type="button" data-shseg="mine" class="${shSeg === 'mine' ? 'on' : ''}" aria-pressed="${shSeg === 'mine'}">Mes partages${mine.length ? ` <span class="sh-count">${mine.length}</span>` : ''}</button></div>${profile.pseudo ? `<span class="sh-mypseudo" title="Votre pseudo Alixo — modifiable dans Paramètres › Compte">Votre pseudo : <b>@${esc(profile.pseudo)}</b></span>` : ''}</div>`;
+    const myInvRole = sh => (((sh.invites || []).find(x => (x.uid && x.uid === uid) || (x.email && x.email === me.email)) || {}).role === 'write' ? 'Lecture et écriture' : 'Lecture seule');
+    if (invites.length) html += `<div class="sh-section sh-banner">${invites.map(sh => `<div class="sh-invite"><div class="sh-ico">${esc(initial(ownerLabel(sh)))}</div><div class="sh-txt"><b>${ownerPseudo(sh) ? '@' + esc(ownerPseudo(sh)) : 'Un membre d’Alixo'} vous invite à ${kindThe(sh.kind)} « ${esc(sh.title || '')} »</b><span>${myInvRole(sh)}</span></div><button class="cta small" data-sh="accept" data-sid="${esc(sh.id)}" aria-label="Accepter l’invitation à « ${esc(sh.title || '')} »">Accepter</button><button class="cta ghost small" data-sh="decline" data-sid="${esc(sh.id)}" aria-label="Refuser l’invitation à « ${esc(sh.title || '')} »">Refuser</button></div>`).join('')}</div>`;
+    html += `<div class="sh-seghead"><div class="seg sh-seg" role="group" aria-label="Partages affichés"><button type="button" data-shseg="received" class="${shSeg === 'received' ? 'on' : ''}" aria-pressed="${shSeg === 'received'}">Reçus${received.length ? ` <span class="sh-count">${received.length}</span>` : ''}</button><button type="button" data-shseg="mine" class="${shSeg === 'mine' ? 'on' : ''}" aria-pressed="${shSeg === 'mine'}">Mes partages${mine.length ? ` <span class="sh-count">${mine.length}</span>` : ''}</button></div>${profile.pseudo ? `<div class="sh-mypseudo" title="Votre pseudo Alixo — modifiable dans Paramètres › Compte"><span class="sh-mylabel">Votre pseudo</span><b>@${esc(profile.pseudo)}</b><button type="button" class="sh-copybtn" data-sh="copypseudo" aria-label="Copier votre pseudo" title="Copier votre pseudo">${SHL_ICO.copy}</button></div>` : ''}</div>`;
+    /* 1.60 : présentation « liste de lignes » (maquette Partage) : une carte par section, une ligne par partage */
+    const kindTone = k => (k === 'folder' ? 'folder' : k === 'file' ? 'file' : k === 'event' ? 'event' : 'doc');
+    const shlRow = ({ ico, tone, title, sub, badge = '', actions = '', extra = '' }) => `<div class="shl-item"><div class="shl-row"><span class="shl-ico t-${tone}" aria-hidden="true">${ico}</span><div class="shl-main"><p class="shl-title" title="${esc(title)}">${esc(title)}</p><p class="shl-sub">${sub}</p></div>${badge}<div class="shl-actions">${actions}</div></div>${extra}</div>`;
+    const shlSection = (label, n, rows) => `<section class="shl-sec"><p class="shl-h">${label} · ${n}</p><div class="shl-card">${rows}</div></section>`;
+    const shlRoleBadge = sh => (myRole(sh) === 'write' ? `<span class="shl-badge write">${SHL_ICO.pencil}Écriture</span>` : `<span class="shl-badge read">${SHL_ICO.eye}Lecture</span>`);
+    const shlLeave = (sh, label = 'Quitter') => `<button type="button" class="shl-btn ghost" data-sh="leave" data-sid="${esc(sh.id)}" title="Ne plus recevoir ce partage" aria-label="${label} : ${esc(sh.title || '')}">${SHL_ICO.leave}${label}</button>`;
+    const by = sh => `Partagé par ${esc(ownerLabel(sh))}`;
     if (shSeg === 'mine') {
       html += `<div class="sh-section">`;
-      if (!mine.length) html += `<div class="sh-empty">Vous ne partagez rien pour l’instant.<br>Clic droit sur une séance, un dossier ou un fichier › <b>Partager…</b> — ou le bouton Partager d’une séance ouverte.</div>`;
-      else html += `<div class="sh-mine">${mine.map(sh => { const nM = Object.keys(sh.members || {}).filter(u => u !== sh.owner).length, nI = (sh.invites || []).length, hasLink = !!(sh.link && sh.link.code); return `<div class="sh-member"><div class="sh-av" style="background:${esc(safeColor(sh.color))}">${sh.kind === 'doc' ? '📄' : sh.kind === 'folder' ? '📁' : sh.kind === 'file' ? '📎' : '📅'}</div><div class="sh-mi"><b>${esc(sh.title || '')}</b><span>${kindLabel(sh.kind)} · ${sh.org ? 'entreprise' : nM ? `${nM} personne${nM > 1 ? 's' : ''}` : 'vous seul'}${nI ? ` · ${nI} invitation${nI > 1 ? 's' : ''} en attente` : ''}${hasLink ? ' · lien actif' : ''}</span></div><button class="cta ghost small" data-sh="manage" data-sid="${esc(sh.id)}">Gérer…</button></div>`; }).join('')}</div>`;
+      if (!mine.length) html += `<div class="sh-empty">Vous ne partagez rien pour l’instant.<br>Pour partager une séance, un dossier ou un fichier, ouvrez-le puis touchez Partager. Donnez votre pseudo à la personne qui veut vous inviter.</div>`;
+      else {
+        html += shlSection('Éléments que vous partagez', mine.length, mine.map(sh => {
+          const nM = Object.keys(sh.members || {}).filter(u => u !== sh.owner).length, nI = (sh.invites || []).length, hasLink = !!(sh.link && sh.link.code);
+          const k = kindLabel(sh.kind);
+          return shlRow({
+            ico: SHL_KIND_ICO[kindTone(sh.kind)], tone: kindTone(sh.kind), title: sh.title || '',
+            sub: `${esc(k.charAt(0).toUpperCase() + k.slice(1))} · ${sh.org ? 'entreprise' : nM ? `${nM} personne${nM > 1 ? 's' : ''}` : 'vous seul pour l’instant'}${nI ? ` · ${nI} invitation${nI > 1 ? 's' : ''} en attente` : ''}`,
+            badge: hasLink ? `<span class="shl-badge write">${SHL_ICO.link}Lien actif</span>` : '',
+            actions: `${hasLink ? `<button type="button" class="shl-btn" data-sh="copylink" data-sid="${esc(sh.id)}" aria-label="Copier le lien de « ${esc(sh.title || '')} »">${SHL_ICO.copy}Copier le lien</button>` : ''}<button type="button" class="shl-btn" data-sh="manage" data-sid="${esc(sh.id)}" aria-label="Gérer le partage de « ${esc(sh.title || '')} »">Gérer</button>`
+          });
+        }).join(''));
+        html += `<p class="shl-help">Pour partager une séance, un dossier ou un fichier, ouvrez-le puis touchez Partager. Donnez votre pseudo à la personne qui veut vous inviter.</p>`;
+      }
       html += `</div>`;
       root.innerHTML = html;
       return;
@@ -1541,7 +1578,8 @@ window.AlixoShare = (() => {
       const evs = received.filter(sh => sh.kind === 'event');
       const folders = received.filter(sh => sh.kind === 'folder');
       const docs = received.filter(sh => sh.kind === 'doc');
-      for (const sh of folders) {
+      const fls = received.filter(sh => sh.kind === 'file');
+      if (folders.length) html += shlSection('Dossiers', folders.length, folders.map(sh => {
         const map = docsBy.get(sh.id) || new Map();
         const fs = (sh.folder && sh.folder.folders) || [];
         const rootId = sh.folder && sh.folder.root ? sh.folder.root.id : sh.target;
@@ -1555,16 +1593,41 @@ window.AlixoShare = (() => {
         const render = pid => fs.filter(f => (f.parentId || null) === pid).map(f => `<button class="sh-sf" data-shf="${esc(f.id)}" style="--mc:${esc(safeColor(f.couleur || sh.color))}">${f.icone ? AlixoIcons.svg(f.icone, 'ficon-ico') : FOLDER_ICON}${esc(f.nom)}</button><div style="margin-left:18px">${render(f.id)}${docsIn(f.id)}${filesIn(f.id)}</div>`).join('');
         const orphanFiles = [...fileMap.values()].filter(f => !known.has(f.folderId || null)).map(fileBtn).join('');
         const sub = render(rootId), rootLeaves = docsIn(rootId) + orphans + filesIn(rootId) + orphanFiles;
-        html += `<div class="sh-folder" style="--mc:${esc(safeColor(sh.color))}"><div class="sh-fhead">${sh.folder && sh.folder.root && sh.folder.root.icone ? AlixoIcons.svg(sh.folder.root.icone, 'ficon-ico') : FOLDER_ICON}<span>${esc(sh.title || 'Dossier')}</span><span class="sh-role ${myRole(sh)}">${myRole(sh) === 'write' ? 'écriture' : 'lecture'}</span><span class="sh-sub">par ${esc(ownerLabel(sh))} · ${map.size} séance${map.size > 1 ? 's' : ''}${fileMap.size ? ` · ${fileMap.size} fichier${fileMap.size > 1 ? 's' : ''}` : ''}</span><button class="cta ghost small" data-sh="leave" data-sid="${esc(sh.id)}" title="Ne plus recevoir ce partage">Quitter</button></div><div class="sh-tree">${sub}${rootLeaves}${!map.size && !fileMap.size ? stateHint(sh, 'Aucune séance ni fichier pour l’instant.') : ''}</div></div>`;
-      }
-      if (docs.length) html += `<div class="sh-grid">${docs.map(sh => { const d = (docsBy.get(sh.id) || new Map()).get(sh.target); const first = d && (d.blocks || []).find(b => ['p', 'callout', 'quote', 'li'].includes(b.type)); const isSl = d && d.kind === 'slides', isBd = d && d.kind === 'board', isQz = d && d.kind === 'quiz', nBd = isBd ? (d.items || []).filter(it => it.t !== 'arrow').length : 0, nQz = isQz ? (d.questions || []).length : 0; return `<button class="sh-card" data-shdoc="${esc(sh.target)}" data-sid="${esc(sh.id)}" style="--mc:${esc(safeColor(sh.color))}"><h3>${isSl ? SLIDES_ICON : isBd ? BOARD_ICON : isQz ? QUIZ_ICON : ''}${esc((d && d.titre) || sh.title || 'Sans titre')}</h3><div class="preview" style="font-size:12.5px;color:var(--ink-2)">${isSl ? `Présentation · ${(d.slides || []).length} diapositive${(d.slides || []).length > 1 ? 's' : ''}` : isBd ? `Planche · ${nBd} élément${nBd > 1 ? 's' : ''}` : isQz ? `Quiz · ${nQz} question${nQz > 1 ? 's' : ''}` : esc(first ? stripTags(first.text).slice(0, 140) : (d ? '' : stateText(sh)))}</div><div class="meta"><span class="sh-role ${myRole(sh)}">${myRole(sh) === 'write' ? 'écriture' : 'lecture'}</span><span>par ${esc(ownerLabel(sh))}</span>${d ? `<span>${fmtDate(d.updatedAt || now())}</span>` : ''}</div></button>`; }).join('')}</div>`;
-      const fls = received.filter(sh => sh.kind === 'file');
-      if (fls.length) html += `<div class="sh-stitle" style="margin-top:14px">Fichiers partagés</div><div class="sh-grid">${fls.map(sh => {
+        return shlRow({
+          ico: sh.folder && sh.folder.root && sh.folder.root.icone ? AlixoIcons.svg(sh.folder.root.icone, 'ficon-ico') : SHL_KIND_ICO.folder, tone: 'folder', title: sh.title || 'Dossier',
+          sub: `${by(sh)} · ${map.size} séance${map.size > 1 ? 's' : ''}${fileMap.size ? ` · ${fileMap.size} fichier${fileMap.size > 1 ? 's' : ''}` : ''}`,
+          badge: shlRoleBadge(sh),
+          actions: `<button type="button" class="shl-btn" data-sh="open" data-sid="${esc(sh.id)}" aria-label="Ouvrir le dossier « ${esc(sh.title || '')} »">Ouvrir</button>${shlLeave(sh)}`,
+          extra: `<div class="sh-tree shl-tree">${sub}${rootLeaves}${!map.size && !fileMap.size ? stateHint(sh, 'Aucune séance ni fichier pour l’instant.') : ''}</div>`
+        });
+      }).join(''));
+      if (docs.length) html += shlSection('Séances', docs.length, docs.map(sh => {
+        const d = (docsBy.get(sh.id) || new Map()).get(sh.target);
+        const isSl = d && d.kind === 'slides', isBd = d && d.kind === 'board', isQz = d && d.kind === 'quiz', nBd = isBd ? (d.items || []).filter(it => it.t !== 'arrow').length : 0, nQz = isQz ? (d.questions || []).length : 0;
+        const nSl = isSl ? (d.slides || []).length : 0;
+        const what = !d ? esc(stateText(sh)) : isSl ? `Présentation · ${nSl} diapositive${nSl > 1 ? 's' : ''}` : isBd ? `Planche · ${nBd} élément${nBd > 1 ? 's' : ''}` : isQz ? `Quiz · ${nQz} question${nQz > 1 ? 's' : ''}` : `Modifié le ${esc(fmtDate(d.updatedAt || now()))}`;
+        const t = (d && d.titre) || sh.title || 'Sans titre';
+        return shlRow({
+          ico: SHL_KIND_ICO.doc, tone: 'doc', title: t, sub: `${by(sh)} · ${what}`, badge: shlRoleBadge(sh),
+          actions: `<button type="button" class="shl-btn" data-shdoc="${esc(sh.target)}" data-sid="${esc(sh.id)}" aria-label="Ouvrir « ${esc(t)} »">Ouvrir</button>${shlLeave(sh)}`
+        });
+      }).join(''));
+      if (fls.length) html += shlSection('Fichiers', fls.length, fls.map(sh => {
         const f = (filesBy.get(sh.id) || new Map()).get(sh.target);
         const name = (f && f.name) || sh.title || 'Fichier';
-        return `<button class="sh-card sh-filecard" data-shfile="${esc(sh.target)}" data-sid="${esc(sh.id)}" style="--mc:${esc(safeColor(sh.color))}"><h3>${window.AlixoFiles ? AlixoFiles.iconHTML(name) : SH_ICO}${esc(name)}</h3><div class="preview" style="font-size:12.5px;color:var(--ink-2)">${f && window.AlixoFiles ? esc(AlixoFiles.fmtSize(f.size)) : esc(stateText(sh))}</div><div class="meta"><span class="sh-role ${myRole(sh)}">lecture</span><span>par ${esc(ownerLabel(sh))}</span></div></button>`;
-      }).join('')}</div>`;
-      if (evs.length) html += `<div class="sh-stitle" style="margin-top:14px">Événements partagés</div>${evs.map(sh => `<div class="sh-member"><div class="sh-av">${esc(initial(ownerLabel(sh)))}</div><div class="sh-mi"><b>${esc(sh.title || 'Événement')}</b><span>${sh.event ? esc(sh.event.date + ' · ' + sh.event.start + '–' + sh.event.end + (sh.event.lieu ? ' · ' + sh.event.lieu : '')) : ''} — par ${esc(sh.ownerName || '')}</span></div><button class="cta ghost small" data-sh="leave" data-sid="${esc(sh.id)}">Retirer</button></div>`).join('')}`;
+        const isImg = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(name);
+        return shlRow({
+          ico: isImg ? SHL_KIND_ICO.image : SHL_KIND_ICO.file, tone: isImg ? 'image' : 'file', title: name,
+          sub: `${by(sh)} · ${f && window.AlixoFiles ? esc(AlixoFiles.fmtSize(f.size)) : esc(stateText(sh))}`,
+          badge: `<span class="shl-badge read">${SHL_ICO.eye}Lecture</span>`,
+          actions: `<button type="button" class="shl-btn" data-shfile="${esc(sh.target)}" data-sid="${esc(sh.id)}" title="${esc(name)}" aria-label="Ouvrir « ${esc(name)} »">Ouvrir</button>${shlLeave(sh)}`
+        });
+      }).join(''));
+      if (evs.length) html += shlSection('Événements', evs.length, evs.map(sh => shlRow({
+        ico: SHL_KIND_ICO.event, tone: 'event', title: sh.title || 'Événement',
+        sub: `${by(sh)}${sh.event ? ' · ' + esc(sh.event.date + ' · ' + sh.event.start + '–' + sh.event.end + (sh.event.lieu ? ' · ' + sh.event.lieu : '')) : ''}`,
+        actions: shlLeave(sh, 'Retirer')
+      })).join(''));
     }
     html += `</div>`;
     root.innerHTML = html;
@@ -1580,6 +1643,9 @@ window.AlixoShare = (() => {
         else if (k === 'decline') await decline(sid);
         else if (k === 'leave') { if (await confirmDialog({ title: 'Quitter ce partage ?', text: 'Vous n’y aurez plus accès ; le propriétaire pourra vous réinviter.', ok: 'Quitter' })) await leave(sid); }
         else if (k === 'manage') { const sh = shares.get(sid); if (sh) openShareDialog(sh.kind, sh.target); }
+        else if (k === 'open') openShared(sid);
+        else if (k === 'copypseudo') { if (profile.pseudo) { try { await navigator.clipboard.writeText('@' + profile.pseudo); toast('Pseudo copié'); } catch { toast('Copie impossible'); } } return; }
+        else if (k === 'copylink') { const sh = shares.get(sid); const code = sh && sh.link ? String(sh.link.code || '') : ''; if (CODE_RE.test(code)) { try { await navigator.clipboard.writeText(joinUrl(encodeURIComponent(code))); toast('Lien copié : toute personne qui le reçoit pourra ouvrir ce partage.', { duration: 6000 }); } catch { toast('Copie impossible'); } } return; }
         else if (k === 'reload') { reloadDocs(sid); toast('Nouvel essai…'); }
       } catch (err) { console.error(err); toast('Action impossible : ' + friendly(err), { duration: 7000 }); }
       renderSharedHome();
@@ -1743,8 +1809,8 @@ window.AlixoShare = (() => {
               });
               return;
             }
-            if (e.target.closest('#sh-link-copy') && s && s.link && s.link.code) {
-              try { await navigator.clipboard.writeText(joinUrl(s.link.code)); toast('Lien de partage copié'); } catch { toast('Copie impossible'); }
+            if (e.target.closest('#sh-link-copy') && s && s.link && CODE_RE.test(String(s.link.code || ''))) {
+              try { await navigator.clipboard.writeText(joinUrl(encodeURIComponent(s.link.code))); toast('Lien copié : toute personne qui le reçoit pourra ouvrir ce partage.', { duration: 6000 }); } catch { toast('Copie impossible'); }
               return;
             }
             if (e.target.closest('#sh-content') && s) { openShareManager(s.id, 'content'); return; }
@@ -1863,7 +1929,7 @@ window.AlixoShare = (() => {
       id: 'shareov', cls: 'share-dlg narrow', eyebrow: 'Alixo Share',
       title: `${sh.kind === 'folder' ? 'Dossier partagé' : 'Séance partagée'}<span class="dlg-chip">${write ? 'lecture et écriture' : 'lecture seule'}</span>`,
       sub: sh.kind === 'folder' ? `Dossier « ${esc(sh.title)} » partagé avec vous.` : 'Séance partagée avec vous.',
-      body: `<div class="sh-ownercard"><div class="po-avatar">${esc(initial(ownerLabel(sh)))}</div><div class="po-accinfo"><div class="po-accname">@${esc(ownerLabel(sh) || 'membre')}</div><div class="po-accsync">Propriétaire du partage · ${Object.keys(sh.members || {}).length} membre${Object.keys(sh.members || {}).length > 1 ? 's' : ''}</div></div></div>
+      body: `<div class="sh-ownercard"><div class="po-avatar">${esc(initial(ownerLabel(sh)))}</div><div class="po-accinfo"><div class="po-accname">${ownerPseudo(sh) ? '@' + esc(ownerPseudo(sh)) : 'Un membre d’Alixo'}</div><div class="po-accsync">Propriétaire du partage · ${Object.keys(sh.members || {}).length} membre${Object.keys(sh.members || {}).length > 1 ? 's' : ''}</div></div></div>
         <div class="po-hint">${write ? 'Vos modifications sont envoyées au propriétaire en direct et notées dans son journal.' : 'Vous consultez la dernière version du propriétaire ; il peut vous donner le droit d’écriture.'} « Copier dans mes cours » en fait une copie indépendante dans votre bibliothèque.</div>
         ${sh.link && sh.link.anon === true ? '<div class="po-hint sh-publicnote">Ce partage a un lien public : toute personne qui le détient peut consulter son contenu ; votre pseudo peut figurer dans ses données de modification.</div>' : ''}`,
       foot: `<button class="cta ghost ev-danger" id="sh-leave" type="button">Quitter le partage</button><span class="dlg-spacer"></span><button class="cta ghost" id="sh-copy2" type="button">Copier dans mes cours</button><button class="cta" type="button" data-dlg-close>Fermer</button>`,

@@ -108,9 +108,7 @@ window.AlixoBlockPicker = (() => {
     const it = flat[i]; const bid = ctxBlock;
     close(false);
     if (!it || !bid || !getBlock(bid)) return;
-    focusBlock(bid, 'start');
-    slashCtx = { blockId: bid, query: '', sel: 0, inline: null, nest: null };
-    applySlash(it.id);
+    insertSlashItem(it.id, bid);
   }
   function close(refocus = true) {
     clearInterval(replay); clearTimeout(hoverTm);

@@ -664,6 +664,11 @@ html[data-theme="dark"] .block.callout[data-ct="exemple"]     { --cc: var(--cc-e
 
 /* Surlignage */
 mark, .hl { background: color-mix(in srgb, #e9c46a 55%, transparent); border-radius: 3px; padding: 0 1px; color: inherit; }
+/* 1.60.0 : surlignage (couleur de fond de la barre ou d'un style enregistré) qui épouse la taille du texte. Le fond se peint à la
+   hauteur de la ligne de son propre élément : un texte agrandi (24 pt) à l'intérieur d'un surlignage posé à 11 pt dépassait
+   d'une mince bande colorée. Les éléments de mise en forme à l'intérieur reprennent donc le fond (chacun à sa taille) ; un fond
+   propre (autre couleur, « aucun ») ou celui d'un bouton (résultat de calcul, étiquette…) l'emporte toujours (spécificité nulle). */
+:where(#blocks span[style*="background-color"]) :where(span, b, strong, i, em, u, s, font, sub, sup) { background-color: inherit; }
 
 /* ============================================================
    Volet plan
@@ -3431,14 +3436,59 @@ body.has-dlg #popover, body.has-dlg #ctxmenu { z-index: 1600; }
 .sh-resend { display: flex; flex-direction: column; gap: 2px; }
 .sh-resend button { text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13px; color: var(--ink); }
 .sh-resend button:hover { background: var(--hover); }
-.sh-seghead { display: flex; align-items: center; gap: 12px; margin: 2px 0 16px; flex-wrap: wrap; }
-#lib-shared .sh-seg button { width: auto; height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 0; }   /* prime sur les .seg button de la bibliothèque (34 px, icône seule) */
-.sh-count { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--tint-soft); color: var(--tint); line-height: 17px; }
-#lib-shared .sh-seg button.on .sh-count { background: var(--tint); color: #fff; }
-.sh-mypseudo { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
-.sh-mypseudo b { color: var(--ink); font-weight: 600; }
-.sh-banner { margin-bottom: 14px; }
+/* 1.60 : page « Partagés avec moi » — segments, pseudo, listes en cartes (maquette Partage) */
+.sh-seghead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 22px; flex-wrap: wrap; max-width: 1100px; }
+#lib-shared .sh-seg { display: inline-flex; gap: 4px; padding: 4px; margin: 0; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); overflow: visible; }
+#lib-shared .sh-seg button { width: auto; height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border-radius: 9px; border: 0; color: var(--ink-2); background: transparent; }   /* prime sur les .seg button de la bibliothèque (34 px, icône seule) */
+#lib-shared .sh-seg button + button { border-left: 0; }
+#lib-shared .sh-seg button:hover { background: var(--hover); color: var(--ink); }
+#lib-shared .sh-seg button.on { background: var(--surface-2); color: var(--ink); font-weight: 700; }
+#lib-shared .sh-seg button:focus-visible, .sh-copybtn:focus-visible, .shl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sh-count { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink-3) 22%, transparent); color: var(--ink-2); line-height: 1.4; }
+#lib-shared .sh-seg button.on .sh-count { background: var(--accent); color: #fff; }
+.sh-mypseudo { display: flex; align-items: center; gap: 4px; padding-left: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 13px; color: var(--ink-2); min-width: 0; }
+.sh-mypseudo b { color: var(--ink); font-size: 14px; font-weight: 700; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-copybtn { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 10px; color: var(--ink-2); }
+.sh-copybtn:hover { background: var(--hover); color: var(--ink); }
+.sh-banner { margin-bottom: 14px; max-width: 1100px; }
 .sh-mine { display: flex; flex-direction: column; gap: 6px; }
+.shl-sec { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; max-width: 1100px; }
+.shl-h { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.shl-card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.shl-item + .shl-item { border-top: 1px solid var(--border); }
+.shl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 68px; padding: 8px 10px 8px 14px; }
+.shl-ico { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; --t: var(--stor-cours); background: color-mix(in srgb, var(--t) 20%, transparent); color: var(--t); }
+.shl-ico svg { width: 19px; height: 19px; }
+.shl-ico.t-folder { --t: var(--stor-sheet); }
+.shl-ico.t-image { --t: var(--stor-board); }
+.shl-ico.t-file { --t: var(--stor-files); }
+.shl-ico.t-event { --t: var(--stor-slides); }
+.shl-main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.shl-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shl-sub { margin: 0; font-size: 13px; color: var(--ink-3); }
+.shl-badge { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12px; font-weight: 700; }
+.shl-badge.write { background: color-mix(in srgb, var(--ok) 18%, transparent); color: color-mix(in srgb, var(--ok) 35%, var(--ink)); }
+.shl-badge.read { background: var(--accent-soft); color: var(--accent-ink); }
+.shl-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.shl-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--ink-3) 40%, var(--border)); border-radius: 10px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.shl-btn:hover { background: var(--hover); }
+.shl-btn.ghost { border-color: transparent; color: var(--ink-2); padding: 0 12px; }
+.shl-btn.ghost:hover { color: var(--ink); }
+.shl-tree { margin: 0 14px 12px 68px; padding: 8px; border-radius: 10px; background: var(--bg); }
+.shl-tree button, .shl-tree [data-shfile] { font-weight: 600; font-size: 13px; }
+.shl-tree .po-hint { margin: 4px; }
+.shl-help { margin: -6px 0 0; font-size: 13px; color: var(--ink-3); max-width: 1100px; }
+@media (max-width: 639px) {
+  .sh-seghead { flex-direction: column; align-items: stretch; }
+  #lib-shared .sh-seg { display: flex; }
+  #lib-shared .sh-seg button { flex: 1; justify-content: center; padding: 0 10px; }
+  .sh-mypseudo { justify-content: flex-start; }
+  .sh-mypseudo .sh-copybtn { margin-left: auto; }
+  .shl-main { flex-basis: calc(100% - 60px); }
+  .shl-badge { margin-left: 54px; }
+  .shl-actions { flex: 1 1 auto; flex-wrap: wrap; margin-left: 0; }
+  .shl-tree { margin-left: 14px; }
+}
 .acc-pseudo .po-row { flex-wrap: wrap; align-items: center; }
 
 /* --- Alixo+ --- */
@@ -5453,3 +5503,121 @@ html:not([data-theme="dark"]) #ctxmenu .cm-tile { color: color-mix(in srgb, var(
 .mcp-dlgtxt { font-size: 14px; line-height: 1.55; color: var(--ink-2); margin: 0 0 6px; }
 .cta.mcp-danger { background: var(--danger-solid); }
 .mcp-nobr { white-space: nowrap; }   /* 1.56.0 : « --header » jamais coupé après son tiret */
+
+/* ============================================================
+   1.60 — Fenêtre « Plan de la séance » (refonte) et modes du plan (lignes radio), aussi dans Paramètres › Écriture
+   ============================================================ */
+.plan-modes { display: flex; flex-direction: column; gap: 8px; }
+.plan-mode { position: relative; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.plan-mode:hover { border-color: var(--ink-3); }
+.plan-mode input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.plan-radio { box-sizing: border-box; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--ink-3); border-radius: 999px; }
+.plan-mode > b { flex: 0 0 190px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.plan-mode-d { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.plan-mode.on { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 14%, var(--surface)); box-shadow: 0 0 0 1px var(--tint); }
+.plan-mode.on .plan-radio { border-color: var(--tint); }
+.plan-mode.on .plan-radio::after { content: ""; width: 10px; height: 10px; border-radius: 999px; background: var(--tint); }
+.plan-mode:not(.on):has(input:focus-visible) { outline: 2px solid var(--tint); outline-offset: 2px; }
+.plan-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.plan-modewrap > .plan-label { padding-bottom: 10px; }
+.plan-modewrap[hidden] { display: none; }
+
+.dlg-card.plan-dlg { width: min(1180px, 96vw); max-height: min(920px, 94vh); }
+.plan-dlg .set-head { padding: 24px 28px 20px; }
+.plan-dlg .set-htitle { font-size: 26px; }
+.plan-dlg .set-hsub { font-size: 14px; margin-top: 6px; }
+.plan-dlg .dlg-body { display: flex; gap: 28px; align-items: stretch; padding: 24px 28px 28px; background: color-mix(in srgb, var(--surface) 96%, var(--ink)); }
+.plan-dlg .dlg-foot { padding: 16px 28px; }
+.plan-left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.plan-lvwrap { display: flex; flex-direction: column; gap: 10px; }
+.plan-lvhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.plan-badge { padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.plan-badge[hidden] { display: none; }
+.plan-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.plan-cols, .plan-dlg .plan-lv { display: grid; grid-template-columns: 32px 56px minmax(0, 1fr) 150px minmax(0, 1fr) 66px; gap: 10px; align-items: center; }
+.plan-cols { padding: 6px 7px 0 5px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.plan-dlg .plan-pyr { gap: 8px; }
+.plan-dlg .plan-lv { min-height: 56px; padding: 0 6px 0 4px; margin-left: 0; width: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.plan-dlg .plan-grip { display: grid; place-items: center; width: 32px; height: 44px; }
+.plan-dlg .plan-sample { min-width: 0; text-align: left; padding-left: calc(var(--d, 0) * 9px); font-size: 17px; }
+.plan-dlg .plan-lv input, .plan-dlg .plan-lv select, .plan-dlg .plan-num-det { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; background: var(--bg); border: 1px solid color-mix(in srgb, var(--border) 70%, var(--ink-3)); }
+.plan-dlg .plan-lv .plan-name { flex: none; min-width: 0; font-weight: 700; }
+.plan-dlg .plan-lv .plan-pre { flex: none; min-width: 0; font-size: 14px; }
+.plan-dlg .plan-lv select { padding-right: 6px; font-weight: 600; }
+.plan-num-det { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; border-style: dashed !important; background: transparent !important; font-weight: 600; color: var(--ink); cursor: default; }
+.plan-num-det small { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.plan-dlg .plan-end { display: flex; align-items: center; }
+.plan-dlg .plan-mv { flex-direction: column; }
+.plan-dlg .plan-mv button { width: 22px; height: 20px; font-size: 9px; }
+.plan-dlg .plan-del { width: 44px; height: 44px; border-radius: 10px; font-size: 0; position: relative; }
+.plan-dlg .plan-del::before, .plan-dlg .plan-del::after { content: ""; position: absolute; left: 50%; top: 50%; width: 15px; height: 2px; margin: -1px 0 0 -7.5px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.plan-dlg .plan-del::after { transform: rotate(-45deg); }
+.plan-dlg .plan-lv.over-up::before, .plan-dlg .plan-lv.over-down::after { left: 8px; right: 8px; }
+.plan-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.plan-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.plan-btn:hover { border-color: var(--ink-3); background: var(--hover); }
+.plan-btn:disabled { opacity: .45; pointer-events: none; }
+.plan-btn:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.plan-empty { padding: 20px 22px; border: 1px dashed color-mix(in srgb, var(--border) 60%, var(--ink-3)); border-radius: 12px; }
+.plan-empty b { display: block; font-size: 15px; margin-bottom: 4px; color: var(--ink); }
+.plan-empty p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.plan-prev { flex: 0 0 300px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); align-self: stretch; }
+.plan-prev-list { display: flex; flex-direction: column; gap: 6px; }
+.pp-row { display: flex; align-items: baseline; gap: 6px; margin-left: calc(var(--d, 0) * 18px); font-size: 14px; color: var(--ink); }
+.pp-row.pp-top { font-size: 15px; font-weight: 700; }
+.pp-n { flex: none; min-width: 28px; font-weight: 700; color: var(--tint); }
+.pp-t { min-width: 0; overflow-wrap: anywhere; }
+.plan-prev-note { margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+@media (max-width: 720px) {
+  .dlg-card.plan-dlg { width: 100vw; max-width: 100vw; max-height: 100dvh; border-radius: 0; }
+  .plan-dlg .set-head { padding: 16px 18px 14px; }
+  .plan-dlg .set-htitle { font-size: 22px; }
+  .plan-dlg .dlg-body { flex-direction: column; padding: 18px; gap: 20px; }
+  .plan-prev { flex: none; }
+  .plan-mode { flex-wrap: wrap; row-gap: 2px; padding: 10px 14px; }
+  .plan-mode > b { flex: 1 1 0; }
+  .plan-mode-d { flex: 1 0 100%; padding-left: 34px; }
+  .plan-cols { display: none; }
+  .plan-dlg .plan-lv { grid-template-columns: 32px 1fr auto; grid-template-areas: "g s e" "ln ln ln" "n n n" "lu lu lu" "u u u" "lp lp lp" "p p p"; row-gap: 4px; padding: 6px 8px 10px 4px; }
+  .plan-dlg .plan-grip { grid-area: g; } .plan-dlg .plan-sample { grid-area: s; }
+  .plan-dlg .plan-name { grid-area: n; } .plan-dlg .plan-num { grid-area: u; } .plan-dlg .plan-pre { grid-area: p; }
+  .plan-dlg .plan-fl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); margin-top: 6px; }
+  .plan-dlg .plan-fl-n { grid-area: ln; } .plan-dlg .plan-fl-u { grid-area: lu; } .plan-dlg .plan-fl-p { grid-area: lp; } .plan-dlg .plan-end { grid-area: e; }
+}
+.plan-fl { display: none; }
+.plan-end { display: contents; }
+.plan-dlg .plan-end { display: flex; align-items: center; }
+
+/* 1.60 : barre d'outils personnalisable (js/toolbarprefs.js ; Paramètres › Barre d'outils) */
+#toolbar .tb-extra { display: contents; }
+#toolbar .tb-off { display: none !important; }
+#toolbar .tb-extra button .tt { font-size: 14px; }
+#toolbar .tb-extra button .tb-glyph { font-size: 15px; line-height: 1; font-weight: 600; }
+body.readonly #toolbar [data-tbblock] { display: none; }
+.tbp-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-width: 760px; }
+.tbp-tool { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); cursor: pointer; font-size: 13px; color: var(--ink); }
+.tbp-tool:hover { border-color: var(--ink-3); }
+.tbp-tool input { accent-color: var(--tint); flex: none; margin: 0; }
+.tbp-tool .tbp-ico { width: 26px; height: 24px; display: grid; place-items: center; flex: none; color: var(--ink-2); }
+.tbp-tool .tbp-ico svg { width: 18px; height: 18px; }
+.tbp-tool .tbp-ico .tlabel, .tbp-tool .tbp-ico .tt { font-size: 14px; }
+.tbp-tool .tbp-ico .hl-swatch, .tbp-tool .tbp-ico .color-ico { font-size: 13px; }
+.tbp-tool .tbp-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbp-tool input:not(:checked) ~ .tbp-ico, .tbp-tool input:not(:checked) ~ .tbp-nm { opacity: .5; }
+.tbp-list { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 0 0 10px; padding: 0; list-style: none; }
+.tbp-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); font-size: 13px; }
+.tbp-row .tbp-ico { width: 26px; height: 24px; display: grid; place-items: center; flex: none; color: var(--ink-2); }
+.tbp-row .tbp-ico svg { width: 18px; height: 18px; }
+.tbp-row .tbp-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbp-row button { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; display: grid; place-items: center; }
+.tbp-row button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.tbp-row button:disabled { opacity: .35; cursor: default; }
+.tbp-empty { max-width: 520px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 9px; font-size: 12.5px; color: var(--ink-3); margin-bottom: 10px; }
+.tbp-add select { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; outline: none; max-width: 100%; }
+.tbp-add select:focus-visible { outline: 2px solid var(--tint); outline-offset: 1px; }
+
+/* 1.60 UX : éditeur « Plan du cours » grisé quand le plan automatique est coupé */
+#set-planbody[inert] { opacity: .5; filter: grayscale(.4); user-select: none; }
+.plan-off-note { margin: 0 0 10px; font-weight: 600; }
+.tbp-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .sh-invite { flex-wrap: wrap; } .sh-invite .sh-txt { flex: 1 1 calc(100% - 46px); } .sh-invite .cta { flex: 1; } }

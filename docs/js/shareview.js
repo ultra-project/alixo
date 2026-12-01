@@ -207,7 +207,7 @@ window.AlixoShareView = (() => {
 
   /* ---------------- accès pour l'application (même interface qu'AlixoShare) ---------------- */
   function docById(id) { return (cur && cur.docs.get(id)) || null; }
-  function infoFor(id) { const d = docById(id); return d && cur.meta ? { sid: cur.sid, title: cur.meta.title, owner: cur.meta.owner, role: 'read', kind: cur.meta.kind || 'doc', color: tint() } : null; }
+  function infoFor(id) { const d = docById(id); return d && cur.meta ? { sid: cur.sid, title: cur.meta.title, owner: cur.meta.owner, ownerPseudo: cur.meta.owner, role: 'read', kind: cur.meta.kind || 'doc', color: tint() } : null; }
   function shareMeta(sid) { return cur && cur.meta && sid === cur.sid ? Object.assign({}, cur.meta) : null; }
   function sharedFilesIn(sid) { return cur && sid === cur.sid ? [...cur.files.values()] : []; }
   function sharedFileById(sid, id) { return (cur && sid === cur.sid && cur.files.get(id)) || null; }

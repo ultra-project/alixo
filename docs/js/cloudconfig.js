@@ -230,6 +230,21 @@ window.AlixoCloud = (() => {
   };
   setMcpApi(DEFAULT_MCP_API, true);
 
+  /* Intégrations réservées aux administrateurs : admins/{uid} (lisible par son titulaire d'après les règles Firestore).
+     isAdmin() : true / false, ou null tant que le statut n'est pas connu ; lecture refusée ou absente = pas administrateur.
+     Le Worker MCP refait lui-même ce contrôle : ceci ne sert qu'à l'affichage. */
+  let adminState = null;
+  const setAdmin = v => {
+    if (v === adminState) return;
+    adminState = v;
+    if (window.AlixoMcp && AlixoMcp.refresh) AlixoMcp.refresh();
+    try { window.dispatchEvent(new CustomEvent('alixo-admin', { detail: { admin: v } })); } catch { /* */ }
+  };
+  const unsubAdmin = db.collection('admins').doc(uid).onSnapshot(snap => setAdmin(!!snap.exists),
+    err => { if (!permErr(err)) console.warn('Cloud (administrateur) :', err && err.message); setAdmin(false); });
+  /* déconnexion : abonnement fermé et statut oublié */
+  try { if (window.firebase && firebase.auth) firebase.auth().onAuthStateChanged(u => { if (!u) { try { unsubAdmin(); } catch { /* */ } adminState = false; } }); } catch { /* */ }
+
   db.collection('billing').doc(uid).onSnapshot(snap => {
     if (window.AlixoApp && AlixoApp.setBilling) AlixoApp.setBilling(snap.exists ? snap.data() : null);
   }, err => { if (!permErr(err)) console.error('Cloud (abonnement) :', err); });
@@ -342,5 +357,5 @@ window.AlixoCloud = (() => {
   /* Paramètres › Compte › E-mails : recevoir (ou non) les invitations à un partage par e-mail (lu par le serveur d'envoi) */
   const shareMailPref = () => !noShareMail;
   const setShareMailPref = async on => { await profRef.set({ noShareMail: !on }, { merge: true }); noShareMail = !on; };
-  return { enabled: true, adminKey, beat, showMessage: showMessagePopup, redeemCode, recordPlusConsent, billing, mcp, publicConfig: () => pubConf, shareMailPref, setShareMailPref };
+  return { enabled: true, adminKey, beat, showMessage: showMessagePopup, redeemCode, recordPlusConsent, billing, mcp, isAdmin: () => adminState, publicConfig: () => pubConf, shareMailPref, setShareMailPref };
 })();

@@ -2,13 +2,18 @@
    Alixo — moteur de correction (1.22 ; 1.37 : AlixoAI ; 1.43 : correction pendant la frappe sans IA)
    Pendant la frappe, tout se passe sur l'appareil, sans IA ni carte graphique, pour tous les comptes :
    1. fautes de frappe reconnues à l'espace (liste fermée, mots appris, lexique de 24 000 mots : lettres inversées,
-      lettre doublée, accent oublié) ;
+      lettre doublée, accent oublié) ; 1.53 : appuyées sur le dictionnaire complet (js/dico.js : ≈ 835 000 formes
+      françaises, latin) quand il est chargé : un mot du dictionnaire n'est JAMAIS corrigé d'office (conjugaisons,
+      pluriels rares, termes juridiques, locutions latines) ; pour un mot absent, les candidats (accent, lettres
+      inversées, doublée, manquante, en trop, remplacée, œ, apostrophe) ne sont gardés que s'ils sont au dictionnaire,
+      et la correction n'est automatique que s'il n'y en a qu'un de sûr (sinon : suggestion) ;
    2. grammaire sûre (js/grammaire.js : il à → il a, ils on → ils ont, si il → s'il…) sur les phrases nouvelles ou
       modifiées ; une phrase déjà relue par AlixoAI (mémoire, F7) ressort telle quelle ;
    (le soulignement orthographique est celui du navigateur / de la version PC : correcteur natif, dictionnaire français).
    À la demande (F7, Alixo+) : AlixoAI (1.44 : sur l'ordinateur, js/alixoai.js → js/aiengine.js) relit le texte, phrase
    par phrase, en requêtes groupées ; ses réponses sont mémorisées (une phrase relue n'est jamais redemandée).
-   Chargé avant app.js (dépend de window.ALIXO_LEXIQUE, js/lexique.js, window.AlixoGrammar et window.AlixoAI). app.js
+   Chargé avant app.js (dépend de window.ALIXO_LEXIQUE, js/lexique.js, window.AlixoGrammar, window.AlixoAI et, facultatif,
+   window.AlixoDico : sans lui, ou tant qu'il n'est pas chargé, le comportement d'origine est inchangé). app.js
    fournit l'accès aux blocs et à l'écran via AlixoCorr.init({...}) et branche les événements de frappe.
    ============================================================ */
 'use strict';
@@ -98,6 +103,110 @@ window.AlixoCorr = (() => {
     for (let i = 0; i < cand.length; i++) if (i >= word.length || strip(cand[i]) !== word[i]) diffs.push(i);
     return diffs.every(i => i >= cand.length - 3);
   }
+  /* ---------------- 1.53 : dictionnaire complet (js/dico.js) ---------------- */
+  const DICO = () => { const D = window.AlixoDico; return D && D.ready() ? D : null; };
+  /* mot (minuscule) connu du dictionnaire français ou latin ? Latin pas encore chargé : on le demande, et seul le français compte */
+  const inDico = w => { const D = DICO(); if (!D) return false; if (D.has(w)) return true; if (!D.latinReady()) { D.wantLatin(); return false; } return D.hasLatin(w); };
+  const dicoFull = () => { const D = DICO(); return !!D && D.latinReady(); };   // français ET latin chargés : les candidats sont fiables
+  const ALPHA = 'abcdefghijklmnopqrstuvwxyzàâäçéèêëîïôöûùüÿœæ';
+  const ACC = { a: 'àâä', c: 'ç', e: 'éèêë', i: 'îï', o: 'ôö', u: 'ûùü', y: 'ÿ' };
+  /* variantes accentuées d'un squelette (trois accents au plus ; « oe » → œ, « ae » → æ) */
+  function accentVariants(sk, add) {
+    let budget = 4000;
+    (function rec(i, acc, n) {
+      if (budget-- <= 0) return;
+      if (i >= sk.length) { if (n) add(acc); return; }
+      const c = sk[i];
+      rec(i + 1, acc + c, n);
+      if (n >= 3) return;
+      if (ACC[c]) for (const v of ACC[c]) rec(i + 1, acc + v, n + 1);
+      if ((c === 'o' && sk[i + 1] === 'e') || (c === 'a' && sk[i + 1] === 'e')) rec(i + 2, acc + (c === 'o' ? 'œ' : 'æ'), n + 1);
+    })(0, '', 0);
+  }
+  /* candidats du dictionnaire pour un mot absent (k en minuscules, lettres seulement) : { tier, list: [{ w, tier }] }.
+     tier 0 = accents seuls (on s'arrête là) ; 1 = une modification (inversion, lettre en trop, manquante, remplacée) ;
+     2 = lettre doublée déplacée (« apeller » → « appeler ») ; 3 = apostrophe ou trait d'union ajouté (« aujourdhui ») */
+  function dicoCands(k) {
+    const D = DICO(); if (!D) return null;
+    if (k.length > 30) return null;                                        // 1.60 : un « mot » démesuré (collage sans espace) n'a pas de candidat ; coût borné
+    const found = new Map();
+    const add = (c, t) => { if (c !== k && !found.has(c) && D.has(c)) found.set(c, t); };
+    const sk = strip(k);
+    accentVariants(sk, c => add(c, 0));
+    if (sk !== k) add(sk, 0);
+    if (found.size) return { tier: 0, list: [...found].map(([w, tier]) => ({ w, tier })) };
+    const L = k.length;
+    for (let i = 0; i < L; i++) {
+      add(k.slice(0, i) + k.slice(i + 1), 1);                                                          // lettre en trop
+      if (i < L - 1 && k[i] !== k[i + 1]) add(k.slice(0, i) + k[i + 1] + k[i] + k.slice(i + 2), 1);   // lettres inversées
+      for (const ch of ALPHA) if (ch !== k[i]) add(k.slice(0, i) + ch + k.slice(i + 1), 1);           // lettre remplacée
+    }
+    for (let i = 0; i <= L; i++) for (const ch of ALPHA) add(k.slice(0, i) + ch + k.slice(i), 1);      // lettre manquante
+    if (L >= 6 && /(.)\1/.test(k)) {
+      const c = k.replace(/(.)\1+/g, '$1');
+      add(c, 2);
+      for (let i = 0; i < c.length; i++) add(c.slice(0, i + 1) + c[i] + c.slice(i + 1), 2);
+    }
+    for (let i = 1; i < L; i++) { add(k.slice(0, i) + "'" + k.slice(i), 3); add(k.slice(0, i) + '-' + k.slice(i), 3); }
+    return found.size ? { tier: 1, list: [...found].map(([w, tier]) => ({ w, tier })) } : null;
+  }
+  /* meilleur candidat : { to, auto, tier, cands } ou null. Un candidat courant (rang dans ALIXO_LEXIQUE) l'emporte sur les
+     formes rares du dictionnaire ; auto = correction d'office permise (un seul candidat sûr, ou un candidat nettement plus
+     fréquent que les autres) ; sinon seulement proposé (to vide s'il y a ambiguïté) */
+  const PICK_MEMO = new Map();                                            // 1.60 : résultat par mot, borné (éviction FIFO)
+  function dicoPick(k) {
+    if (!DICO()) return dicoPick1(k);                                      // dictionnaire pas encore chargé : on ne mémorise rien
+    if (PICK_MEMO.has(k)) return PICK_MEMO.get(k);
+    const r = dicoPick1(k);
+    if (PICK_MEMO.size >= 500) PICK_MEMO.delete(PICK_MEMO.keys().next().value);
+    PICK_MEMO.set(k, r);
+    return r;
+  }
+  function dicoPick1(k) {
+    const r = dicoCands(k); if (!r) return null;
+    let list = r.list;
+    if (r.tier === 0) { list = list.filter(c => !participleTrap(c.w, k)); if (!list.length) return { to: '', auto: false, tier: 0, cands: [] }; }
+    const rk = c => (LEX.has(c.w) ? LEX.get(c.w) : Infinity);
+    list = list.filter(c => c.tier !== 3 || c.w.split("'").length === 2 && c.w.split("'").every(x => LEX.has(x)));   // apostrophe seulement entre deux mots courants (« aujourd'hui ») ; pas de trait d'union (le dictionnaire contient des coupes absurdes)
+    if (!list.length) return null;
+    const ranked = list.filter(c => isFinite(rk(c)) && c.tier !== 3).sort((a, b) => rk(a) - rk(b));
+    let top, dominant;
+    if (ranked.length) { top = ranked[0]; dominant = ranked.length === 1 || (rk(top) < 6000 && rk(ranked[1]) >= rk(top) * 6); }
+    else {
+      const low = Math.min(...list.map(c => c.tier)); const same = list.filter(c => c.tier === low);
+      top = same[0]; dominant = same.length === 1 && list.length <= 3;
+    }
+    const cands = (ranked.length ? ranked : list).map(c => c.w);
+    if (!dominant) return { to: '', auto: false, tier: top.tier, cands };
+    const to = top.w, tier = top.tier, ranked1 = isFinite(rk(top));
+    let auto = true;
+    if (tier === 0) auto = k.length >= 3;
+    else if (k.length < 5 || participleTrap(to, k)) auto = false;
+    else if (tier === 2) auto = true;
+    else if (tier === 3) auto = true;                                               // « aujourdhui » : seul candidat
+    else {
+      const ek = editKind(strip(k), strip(to));
+      const longer = to.length > k.length ? to : k;
+      const dbl = (ek.type === 'ins' || ek.type === 'del') && longer[ek.pos] === longer[ek.pos - 1];
+      if (ek.type === 'trans' || dbl) auto = true;
+      else if (ek.type === 'sub') auto = ranked1 && plausibleSub(ek.a, ek.b);
+      else auto = (ranked1 || k.length >= 7) && ek.pos < ek.n - 2;                  // en trop / manquante : jamais en fin de mot (pluriel, dérivé)
+    }
+    return { to: to.replace(/'/g, '’'), auto, tier, cands };
+  }
+  /* correction automatique d'un mot absent du dictionnaire complet (word : mot tel que tapé) → { to, src } ou null */
+  function dicoFix(word, k) {
+    if (k.length < 3) return null;
+    if (opts.docCount && opts.docCount(k) >= 2) return null;                  // mot répété dans la séance : un terme voulu
+    const p = dicoPick(k);
+    if (!p || !p.auto || !p.to) return null;
+    if (p.tier > 0 || strip(p.to) !== strip(k)) {
+      if (opts.lang && opts.lang() !== 'fr') return null;
+      if (p.tier > 0 && opts.near && !opts.near() && !(k.length >= 5 && p.cands.length === 1 && p.tier === 1 && editKind(strip(k), strip(p.to)).type === 'trans')) return null;   // réglage « mots proches » décoché : les inversions restent permises
+    }
+    return { to: caseLike(word, p.to), src: p.tier === 0 ? 'accent' : 'dico' };
+  }
+
   /* mot tel que tapé (3 lettres ou plus) → { to, src } ou null. src : liste | appris | accent | frappe */
   function localFix(word) {
     if (!word || word.length < 3) return null;
@@ -107,7 +216,9 @@ window.AlixoCorr = (() => {
     if (TYPO_FIXES[k]) return { to: caseLike(word, TYPO_FIXES[k]), src: 'liste' };
     if (learned[k]) return { to: caseLike(word, learned[k]), src: 'appris' };
     if (!LEX.size || LEX.has(k)) return null;                        // mot connu : rien à faire
+    if (inDico(k)) return null;                                      // 1.53 : forme du dictionnaire complet (français ou latin) : jamais corrigée
     if (/[^a-zàâäçéèêëîïôöûùüÿœæ]/.test(k)) return null;
+    if (dicoFull()) return dicoFix(word, k);                          // 1.53 : candidats du dictionnaire complet (sinon : étages d'origine ci-dessous)
     // accent oublié : un seul mot du lexique a ce squelette (« ecole » → « école », mais « cote » reste « cote »)
     if (strip(k) === k) {
       const raw = BY_SKEL.get(k) || [];
@@ -230,14 +341,20 @@ window.AlixoCorr = (() => {
     const re = /[A-Za-zÀ-ÿœŒæÆ]+(?:['’-][A-Za-zÀ-ÿœŒæÆ]+)*/g; let m;
     while ((m = re.exec(t))) {
       const w = m[0], k = w.toLowerCase(), at = m.index;
+      if (w.length > 30) continue;                                        // 1.60 : pas de suggestion pour un « mot » démesuré
       if (w.length < 4 || w !== k) continue;                              // majuscule, sigle, CamelCase : jamais
       if (/['’-]/.test(k) || /\d/.test(t.slice(Math.max(0, at - 1), at + w.length + 1))) continue;
       if (/[^a-zàâäçéèêëîïôöûùüÿœæ]/.test(k)) continue;
       if (at > 0 && /['’]/.test(t[at - 1])) continue;                      // élision : « l'ebitda »
       if (ABBR_BEFORE.test(t.slice(0, at))) continue;                      // « art. 1240 », « C. civ. »
-      if (ignored.has(k) || LEX.has(k)) continue;
+      if (ignored.has(k) || LEX.has(k) || inDico(k)) continue;           // 1.53 : jamais pour un mot du dictionnaire complet
       if (opts.docCount && opts.docCount(k) >= 2) continue;
       let to = TYPO_FIXES[k] || learned[k] || '';
+      if (!to && dicoFull()) {
+        const p = dicoPick(k);                                          // 1.53 : candidats du dictionnaire (le plus courant d'abord)
+        if (p && p.to) to = p.to;
+        else if (p && p.cands.length && LEX.has(p.cands[0])) to = p.cands[0].replace(/'/g, '’');
+      }
       if (!to) {
         const n = nearest(k, { k: 2 });
         if (!n || !n.unique || n.rank > 20000) continue;
@@ -378,7 +495,7 @@ window.AlixoCorr = (() => {
   function minorSpelling(a, b, d) {
     const ka = a.toLowerCase(), kb = b.toLowerCase();
     if (/[^a-zàâäçéèêëîïôöûùüÿœæ-]/.test(kb) || /[^a-zàâäçéèêëîïôöûùüÿœæ-]/.test(ka)) return false;
-    if (!LEX.size || !LEX.has(kb) || LEX.has(ka)) return false;
+    if (!LEX.size || !LEX.has(kb) || LEX.has(ka) || inDico(ka)) return false;
     if (strip(ka) === strip(kb)) return true;
     return d <= (a.length >= 8 ? 2 : 1);
   }
@@ -538,7 +655,7 @@ window.AlixoCorr = (() => {
   }
 
   /* ---------------- statistiques (Paramètres › IA) ---------------- */
-  function getStats() { return Object.assign({ learned: Object.keys(learned).length, ignored: ignored.size, cacheSize: Object.keys(cache).length, lexicon: LEX.size }, stats); }
+  function getStats() { return Object.assign({ learned: Object.keys(learned).length, ignored: ignored.size, cacheSize: Object.keys(cache).length, lexicon: LEX.size, dico: window.AlixoDico ? window.AlixoDico.size() : { fr: 0, la: 0, bytes: 0 } }, stats); }
   function resetStats() { for (const k of ['req', 'sent', 'cached', 'local', 'auto', 'chars', 'tokIn', 'tokOut']) stats[k] = 0; stats.since = Date.now(); persist(); }
   const note = k => { stats[k] = (stats[k] || 0) + 1; persist(); };
 
@@ -546,6 +663,7 @@ window.AlixoCorr = (() => {
     init, typed, sentenceDone, left, drop, pending: () => pending.size,
     localFix, learn, ignore, isIgnored, forget, known,
     nearest, dlDistance, spellSuggest,   // 1.52
+    dicoCands, dicoPick,                 // 1.53
     sentences, worth, sureTypo, levenshtein, locate, align,
     analyzeBlocks, request, call,
     getConfig, setConfig, configured, isLocalUrl, isLocal,
