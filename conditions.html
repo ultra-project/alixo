@@ -65,7 +65,7 @@
   <div class="page-head-in">
     <p class="page-eyebrow">Conditions d’utilisation</p>
     <h1>Les règles du <em>jeu.</em></h1>
-    <p class="page-lead">Ce que vous pouvez attendre d’Alixo, et ce qu’Alixo attend de vous. Dernière mise à jour : 21 octobre 2026.</p>
+    <p class="page-lead">Ce que vous pouvez attendre d’Alixo, et ce qu’Alixo attend de vous. Dernière mise à jour : 4 décembre 2026.</p>
   </div>
 </section>
 
@@ -91,7 +91,7 @@
         <li>de publier ou partager un contenu illicite, diffamatoire, haineux ou portant atteinte aux droits d’autrui ;</li>
         <li>de diffuser via Alixo Share des supports de cours protégés sans l’autorisation de leur auteur ou de l’établissement ;</li>
         <li>de tenter d’accéder aux données d’un autre compte, de contourner les règles de sécurité ou de surcharger le service ;</li>
-        <li>d’utiliser AlixoAI à d’autres fins que les fonctions de l’application (correction, mise en forme, quiz, fiches de révision) ;</li>
+        <li>d’utiliser AlixoAI à d’autres fins que les fonctions de l’application (correction, mise en forme, Coco, quiz, fiches de révision), pour l’un des usages interdits à l’article 7 (voir <a href="#ia-usages">Usages interdits</a>), ou de contourner le quota et les limites d’AlixoAI en ligne ;</li>
         <li>d’utiliser un quiz en direct pour recueillir des informations personnelles des participants ou pour diffuser un contenu interdit ci-dessus ; un pseudo de participant injurieux ou usurpant l’identité d’autrui est interdit.</li>
       </ul>
       <p>Un compte qui enfreint ces règles peut être suspendu, après avertissement sauf urgence.</p>
@@ -106,16 +106,20 @@
     </section>
     <section id="disponibilite">
       <h2>6. Disponibilité et évolutions</h2>
-      <p>Alixo est fourni « en l’état ». Le service peut être interrompu pour maintenance, mise à jour ou en cas d’incident chez un prestataire (Google, GitHub, Cloudflare, Stripe). Les fonctions peuvent évoluer, être ajoutées ou retirées ; une mise à jour peut être rendue obligatoire pour des raisons de sécurité ou de compatibilité, sans jamais vous priver de l’accès à vos cours enregistrés localement ni de leur export. L’application PC se met à jour automatiquement.</p>
+      <p>Alixo est fourni « en l’état ». Le service peut être interrompu pour maintenance, mise à jour ou en cas d’incident chez un prestataire (Google, GitHub, Cloudflare, Stripe, Anthropic). Les fonctions peuvent évoluer, être ajoutées ou retirées ; une mise à jour peut être rendue obligatoire pour des raisons de sécurité ou de compatibilité, sans jamais vous priver de l’accès à vos cours enregistrés localement ni de leur export. L’application PC se met à jour automatiquement.</p>
     </section>
     <section id="ia">
       <h2>7. AlixoAI</h2>
-      <p>La relecture approfondie (F7), les propositions de mise en forme, le Quiz IA et les fiches de révision reposent sur <strong>AlixoAI</strong>, l’intelligence artificielle d’Alixo+. Depuis la version 1.44, elle fonctionne <strong>entièrement sur votre ordinateur</strong>, dans l’application PC (Windows et Mac) : un modèle de langage ouvert (Qwen3, licence Apache 2.0), téléchargé une seule fois avec votre accord, y est exécuté par le moteur llama.cpp. Aucun texte n’est envoyé à Alixo ni à un tiers (voir la <a href="/confidentialite.html#alixoai">politique de confidentialité</a>). La correction pendant la frappe fonctionne sur tous les appareils, sans envoi, gratuitement pour tous.</p>
+      <p>La relecture approfondie (F7), les propositions de mise en forme, Coco, le Quiz IA et les fiches de révision reposent sur <strong>AlixoAI</strong>, l’intelligence artificielle d’Alixo+. Depuis la version 1.44, elle fonctionne <strong>par défaut entièrement sur votre ordinateur</strong>, dans l’application PC (Windows et Mac) : un modèle de langage ouvert (Qwen3, licence Apache 2.0), téléchargé une seule fois avec votre accord, y est exécuté par le moteur llama.cpp. Dans ce mode, aucun texte n’est envoyé à Alixo ni à un tiers (voir la <a href="/confidentialite.html#alixoai">politique de confidentialité</a>). Depuis la version 1.61, un mode facultatif, <strong>AlixoAI en ligne</strong>, peut être activé par vous lorsque Alixo l’a ouvert : le texte nécessaire à chaque demande est alors transmis au serveur d’Alixo, hébergé par Cloudflare, puis, sans votre identité, à l’API Claude d’Anthropic (voir la <a href="/confidentialite.html#alixoai-en-ligne">politique de confidentialité</a>) ; ce mode rend aussi ces fonctions disponibles dans la version web et sur téléphone. La correction pendant la frappe fonctionne sur tous les appareils, sans envoi, gratuitement pour tous.</p>
       <ul>
-        <li>Avec Alixo+, AlixoAI est sans limite d’usage. Elle nécessite l’application PC et le téléchargement unique du modèle (environ 2,5 Go, ou 1,1 Go pour le profil Léger), puis fonctionne hors ligne ; sa rapidité dépend de votre ordinateur. La version web et l’application sur téléphone ne la proposent pas (voir les <a href="/cgv.html#ia">CGV</a>). Paramètres › IA permet de la désactiver ou de la réactiver.</li>
-        <li>Les corrections peuvent être inexactes. Elles ne s’appliquent jamais sans votre accord, sauf les fautes de frappe évidentes, annulables d’un geste (Ctrl+Z ou Retour arrière). Relisez toujours un texte avant de le rendre.</li>
+        <li>Avec Alixo+, AlixoAI sur votre ordinateur est sans limite d’usage. Elle nécessite l’application PC et le téléchargement unique du modèle (environ 2,5 Go, ou 1,1 Go pour le profil Léger), puis fonctionne hors ligne ; sa rapidité dépend de votre ordinateur. Sans AlixoAI en ligne, la version web et l’application sur téléphone ne la proposent pas (voir les <a href="/cgv.html#ia">CGV</a>). Paramètres › IA permet de la désactiver ou de la réactiver, et d’activer ou de désactiver AlixoAI en ligne.</li>
+        <li>Les réponses d’AlixoAI sont générées automatiquement et peuvent être inexactes : vérifiez-les. Les corrections ne s’appliquent jamais sans votre accord, sauf les fautes de frappe évidentes, annulables d’un geste (Ctrl+Z ou Retour arrière). Relisez toujours un texte avant de le rendre.</li>
         <li>Les clés Google (Gemini) et xAI (Grok) des versions antérieures à la 1.28 ne sont plus prises en charge, comme les serveurs d’IA configurés dans les versions antérieures : AlixoAI les remplace, sans rien à configurer.</li>
       </ul>
+      <h3 id="ia-quota">AlixoAI en ligne : quota d’usage</h3>
+      <p>AlixoAI sur votre ordinateur (application pour Windows et Mac) est comprise dans Alixo+ sans limite d’utilisation. AlixoAI en ligne est un mode complémentaire, activé par vous, réservé aux personnes majeures, dont l’usage est plafonné. Chaque compte dispose d’un quota mensuel, acquis jour après jour, obtenu en répartissant entre les abonnés le budget qu’Alixo consacre chaque mois à ce service : il varie donc d’un mois à l’autre et diminue lorsque le nombre d’abonnés augmente. Le quota disponible et l’heure de son renouvellement sont affichés dans Paramètres › IA. S’y ajoutent des limites techniques contre les abus (10 demandes par minute, 200 par jour, une demande à la fois). Le quota non utilisé n’est ni cédé ni remboursé. Lorsque le quota du compte ou le budget mensuel du service est atteint, ou si le service ou son fournisseur est indisponible, AlixoAI en ligne est suspendue jusqu’au renouvellement ; AlixoAI reste alors utilisable sur votre ordinateur. Alixo peut, pour un motif de sécurité, de coût ou de disponibilité, suspendre le mode en ligne pour tous les comptes ; il l’indique dans l’application. Cette clause ne limite pas la garantie légale de conformité.</p>
+      <h3 id="ia-usages">Usages interdits</h3>
+      <p>Vous n’utilisez pas AlixoAI pour obtenir un conseil médical ou juridique personnel, pour présenter comme vôtre, sans y être autorisé, un travail produit par l’IA, ni pour un usage contraire à la loi ou aux règles d’usage du fournisseur du modèle (<a href="https://www.anthropic.com/legal/aup" target="_blank" rel="noopener">anthropic.com/legal/aup</a>). N’envoyez pas à AlixoAI en ligne de données permettant d’identifier une personne (patient, client, partie à un litige), ni de contenus que vous n’avez pas le droit de transmettre ; anonymisez vos cas cliniques et cas pratiques.</p>
     </section>
     <section id="propriete">
       <h2>8. Propriété intellectuelle</h2>
