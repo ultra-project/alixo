@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-04T23:27:10.312Z",
- "version": "1.61.0",
- "date": "2026-12-04T21:20:45Z",
- "notes": "Nouveautés 1.61.0 — AlixoAI en ligne en préparation pour Alixo+, départ d’une entreprise et clé d’activation fiabilisés\n\n\n- **AlixoAI en ligne, un mode facultatif qui ouvre progressivement.** Les abonnés Alixo+ majeurs pourront, s’ils le souhaitent, faire travailler AlixoAI (relecture F7, mise en forme, Coco, quiz, fiches, création et modification de documents) sur le serveur d’Alixo plutôt que sur leur ordinateur, y compris dans la version web et sur téléphone. Les demandes passent alors par l’API Claude d’Anthropic. Ce mode n’est pas encore ouvert : il sera proposé progressivement, et d’ici là rien ne change, AlixoAI continue sur votre ordinateur, sans envoi et sans limite d’utilisation.\n- **Rien ne part sans votre accord.** Au premier usage, une fenêtre explique ce qui est envoyé, à qui, combien de temps c’est conservé et ce qu’il ne faut pas envoyer ; « Rester sur cet ordinateur » garde tout comme avant. L’accord se retire à tout moment dans Paramètres › IA ; dans l’application pour Windows et Mac, l’interrupteur « Toujours utiliser l’IA sur cet ordinateur » réserve un appareil à l’IA locale.\n- **Un quota visible, l’ordinateur en relais.** L’usage en ligne est soumis à un quota par compte, affiché dans Paramètres › IA avec l’heure de la prochaine recharge. Quota utilisé ou service indisponible : AlixoAI repart d’elle-même sur votre ordinateur si elle y est installée, avec un simple message.\n- **Quitter une entreprise retire sa licence.** En quittant une entreprise Alixo Business, la licence Alixo+ qu’elle vous avait attribuée est retirée dans la même démarche, au lieu de rester active sans personne pour la retirer.\n- **Clé d’activation Alixo+ en une seule opération.** L’abonnement et la clé sont enregistrés ensemble : une clé ne sert qu’une fois, et une activation interrompue (connexion coupée) ne laisse plus de clé à moitié utilisée ; il suffit de réessayer.\n- **Licence et mentions.** Le contrat de licence passe en version 1.7 (AlixoAI en ligne, § 5 d) et les mentions tierces (`THIRD-PARTY.txt`) citent l’API Claude d’Anthropic.\n- Côté technique : `ai/` (Worker Cloudflare « alixo-ai » : passerelle vers l’API Claude, registre de budget, quota par compte, routes d’administration — `ai/README.md`), `.github/workflows/deploy-ai.yml`, `app/js/aicloud.js` (client, adresse épinglée `AI_HOSTS`, accord `profiles/{uid}.aiOnline`), `app/js/alixoai.js` (choix du moteur et repli sur le moteur local), `app/js/app.js` (fenêtre d’accord, Paramètres › IA), `app/js/cloudconfig.js` (`config/public.aiApi` / `aiMode`, `redeemCode` en un seul lot), `app/js/business.js` (`dropOwnPlus`), `firestore.rules` (`planByCode`, `codeFresh`), `admin/` (vue « IA » : ouverture du mode, quotas, usage), `docs/ia-en-ligne-textes-site.md` (textes à publier sur le site avant l’ouverture).\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.61.0",
+ "generatedAt": "2026-12-04T23:38:04.406Z",
+ "version": "1.62.0",
+ "date": "2026-12-04T23:37:37Z",
+ "notes": "Nouveautés 1.62.0 — Coco au travail : des curseurs animés montrent l’IA écrire en direct\n\n\n- **Regardez Coco travailler.** Quand Coco crée ou modifie un document, des curseurs colorés, chacun avec son étiquette (« Coco », « Coco · rédaction », « Coco · mise en page », « Coco · correcteur »), se déplacent jusqu’à chaque élément touché, cliquent, et le contenu ajouté apparaît sous vos yeux. Plusieurs curseurs se répartissent le travail, comme une petite équipe.\n- **Dans tous les documents.** Séances (paragraphes, titres, encadrés), présentations (nouvelles diapositives et textes), tableurs (cases remplies une à une), planches (notes) et quiz (questions) ; aussi bien quand Coco crée un document depuis « Créer avec Coco » que quand vous lui demandez une modification dans le panneau Alixo AI, une correction ou une mise en forme.\n- **Jamais gênant.** Les curseurs ne prennent pas la main : un clic ou une touche dans le document affiche tout d’un coup, et vous pouvez continuer à écrire à Coco pendant l’animation. Rien ne reste caché plus de quelques secondes ; Ctrl+Z, « Annuler les modifications » et l’enregistrement fonctionnent comme avant.\n- **Aucun coût d’IA en plus.** L’animation se joue entièrement sur votre appareil, après coup : les demandes envoyées à l’IA et ses réponses sont exactement les mêmes qu’avant.\n- **À votre goût.** Paramètres › IA › « Montrer Coco au travail » pour les couper. Si votre appareil réduit les animations, sur téléphone ou sur écran tactile, seul un léger surlignage montre ce qui a changé.\n- Côté technique : `app/js/cocursors.js` (calque des curseurs, file d’animations, masquage par attribut `data-ccur`), `app/js/cocotools.js` (relevé avant / après de chaque lot appliqué, sans changer les commandes ni les consignes), méthodes `el` / `show` des façades `edit` (`app.js`, `slides.js`, `sheets.js`, `board.js`, `quiz.js`), `app/coco.css`, réglage `ai.cursors`, test `scripts/v1620-cocursors-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.62.0",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.61.0/Alixo-Setup.exe",
-   "size": 92926319
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.62.0/Alixo-Setup.exe",
+   "size": 92941740
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.61.0/Alixo-Portable.exe",
-   "size": 92551329
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.62.0/Alixo-Portable.exe",
+   "size": 92566752
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.61.0/Alixo-Mac.dmg",
-   "size": 209037597
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.62.0/Alixo-Mac.dmg",
+   "size": 209067654
   },
   "macZip": {
-   "name": "Alixo-1.61.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.61.0/Alixo-1.61.0-mac.zip",
-   "size": 201443174
+   "name": "Alixo-1.62.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.62.0/Alixo-1.62.0-mac.zip",
+   "size": 201456700
   }
  },
  "history": [
+  {
+   "version": "1.62.0",
+   "date": "2026-12-04T23:37:37Z",
+   "notes": "Nouveautés 1.62.0 — Coco au travail : des curseurs animés montrent l’IA écrire en direct\n\n\n- **Regardez Coco travailler.** Quand Coco crée ou modifie un document, des curseurs colorés, chacun avec son étiquette (« Coco », « Coco · rédaction », « Coco · mise en page », « Coco · correcteur »), se déplacent jusqu’à chaque élément touché, cliquent, et le contenu ajouté apparaît sous vos yeux. Plusieurs curseurs se répartissent le travail, comme une petite équipe.\n- **Dans tous les documents.** Séances (paragraphes, titres, encadrés), présentations (nouvelles diapositives et textes), tableurs (cases remplies une à une), planches (notes) et quiz (questions) ; aussi bien quand Coco crée un document depuis « Créer avec Coco » que quand vous lui demandez une modification dans le panneau Alixo AI, une correction ou une mise en forme.\n- **Jamais gênant.** Les curseurs ne prennent pas la main : un clic ou une touche dans le document affiche tout d’un coup, et vous pouvez continuer à écrire à Coco pendant l’animation. Rien ne reste caché plus de quelques secondes ; Ctrl+Z, « Annuler les modifications » et l’enregistrement fonctionnent comme avant.\n- **Aucun coût d’IA en plus.** L’animation se joue entièrement sur votre appareil, après coup : les demandes envoyées à l’IA et ses réponses sont exactement les mêmes qu’avant.\n- **À votre goût.** Paramètres › IA › « Montrer Coco au travail » pour les couper. Si votre appareil réduit les animations, sur téléphone ou sur écran tactile, seul un léger surlignage montre ce qui a changé.\n- Côté technique : `app/js/cocursors.js` (calque des curseurs, file d’animations, masquage par attribut `data-ccur`), `app/js/cocotools.js` (relevé avant / après de chaque lot appliqué, sans changer les commandes ni les consignes), méthodes `el` / `show` des façades `edit` (`app.js`, `slides.js`, `sheets.js`, `board.js`, `quiz.js`), `app/coco.css`, réglage `ai.cursors`, test `scripts/v1620-cocursors-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.62.0"
+  },
   {
    "version": "1.61.0",
    "date": "2026-12-04T21:20:45Z",
@@ -220,11 +225,6 @@
    "version": "1.37.2",
    "date": "2026-10-17T20:10:36Z",
    "notes": "Nouveautés 1.37.2 — Correction : « AlixoAI n’a pas répondu : le moteur a été relancé »\n\n\n- **AlixoAI s’allège toute seule quand la carte graphique reste muette.** Si aucun mot n’est produit dans le délai, AlixoAI\n  ne rend plus la main avec une erreur : elle passe à la taille en dessous (puis, au plus léger, à la variante compatible\n  f32, car certains pilotes se figent sur les programmes f16), recharge et rejoue la demande dans la foulée. L’allègement\n  est mémorisé pour les fois suivantes.\n- **Des délais adaptés aux petites puces graphiques.** La première réponse après un chargement (programmes graphiques\n  encore à préparer) dispose de 240 s, les suivantes de 150 s, au lieu de 90 s.\n- **Un message qui aide à comprendre.** Si rien ne marche malgré tout, le message indique la carte graphique détectée, la\n  taille et la variante utilisées : de quoi signaler précisément ce qui bloque.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.37.2"
-  },
-  {
-   "version": "1.37.1",
-   "date": "2026-10-17T17:06:17Z",
-   "notes": "Nouveautés 1.37.1 — Correction : « WebGPU n’a pas pu démarrer sur cet appareil »\n\n\n- **AlixoAI démarre sur davantage d’ordinateurs.** Sur bien des portables (puce graphique Intel ou AMD intégrée, pilote\n  ancien), la version PC refusait l’accélération graphique et AlixoAI répondait « WebGPU n’a pas pu démarrer sur cet\n  appareil ». La version PC force désormais l’accélération graphique et ignore la liste noire de Chromium ; AlixoAI\n  demande ensuite la carte graphique de trois façons (performante, par défaut, économe) avant de renoncer.\n- **« Réessayer » réessaie vraiment.** Un premier échec au lancement (processus graphique encore en train de démarrer)\n  n’est plus mémorisé pour toute la session : la demande suivante refait l’essai.\n- **Un message qui dit pourquoi.** En cas d’échec, le message indique la cause exacte (adaptateur absent, accélération\n  matérielle désactivée, erreur du pilote) plutôt qu’une phrase générique.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.37.1"
   }
  ]
 }
