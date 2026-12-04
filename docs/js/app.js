@@ -28,7 +28,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.61.0';
+const ALIXO_VERSION = '1.62.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -4298,6 +4298,9 @@ function settingsSectionHTML(k) {
       <div class="set-checks" id="set-ai2" ${aiIsWeb() ? 'hidden' : ''}>
         <label><input type="checkbox" role="switch" data-ai="rephrase" ${o.rephrase ? 'checked' : ''}><span><b>Proposer des reformulations (F7)</b><small>Avec parcimonie : une phrase lourde peut être reformulée plus clairement, sans changer le sens.</small></span></label>
         <label><input type="checkbox" role="switch" data-ai="multilang" ${o.multilang ? 'checked' : ''}><span><b>Corriger aussi les textes écrits dans une autre langue (F7)</b><small>Un bloc en anglais, espagnol, allemand, italien ou portugais est alors relu dans sa langue. Décoché : il est laissé tel quel.</small></span></label>
+      </div>
+      <div class="set-checks" id="set-aifx">
+        <label><input type="checkbox" role="switch" data-ai="cursors" ${o.cursors !== false ? 'checked' : ''}><span><b>Montrer Coco au travail</b><small>Des curseurs montrent en direct ce que Coco ajoute ou modifie dans votre document. Décoché, les changements s’affichent d’un coup.</small></span></label>
       </div>` : `<div class="plus-lock">${PLUS_ICO.ia}<div><b>AlixoAI relit tout le cours, propose la mise en forme, crée des quiz et des fiches de révision</b><span>Relecture approfondie (✨ ou F7), encadrés et titres, reformulations, Alixo AI (F8) : Coco répond à vos questions, quiz et fiches de révision depuis vos séances, présentations et tableurs. ${aiPrivacyHTML()}</span></div></div>${plusCtaHTML()}<div id="plus-more" class="po-row" style="margin-top:12px"><button class="cta ghost small" id="set-plusmore" type="button">Voir tout ce que comprend Alixo+</button></div>`}</div>
     <div class="set-sect"><div class="po-label">Niveau de correction</div>
       <div class="set-tiles" id="set-ailevel">${AI_LEVELS.map(([v, l, h]) => `<button type="button" class="set-tile ${o.level === v ? 'on' : ''}" data-level="${v}"><b>${l}</b><span>${h}</span></button>`).join('')}</div>
@@ -4455,9 +4458,10 @@ function bindSettingsSection(k, root) {
   if (k === 'ia') {
     if (isPlus()) bindAiSetup(root.querySelector('#po-aisetup'), 'settings');
     else { bindPlusCta(root, null); const more = root.querySelector('#set-plusmore'); if (more) more.addEventListener('click', () => { settingsCat = 'plus'; renderSettingsBody(); }); }
-    const onAiOpt = e => { const key = e.target.dataset.ai; if (!key) return; aiOpt(); state.settings.ai[key] = e.target.checked; save(); if ((key === 'auto' || key === 'fix') && !e.target.checked) dismissSug(); };
+    const onAiOpt = e => { const key = e.target.dataset.ai; if (!key) return; aiOpt(); state.settings.ai[key] = e.target.checked; save(); if ((key === 'auto' || key === 'fix') && !e.target.checked) dismissSug(); if (key === 'cursors' && !e.target.checked && window.AlixoCocursors) AlixoCocursors.stop(); };
     root.querySelector('#set-ai').addEventListener('change', onAiOpt);
     const ai2 = root.querySelector('#set-ai2'); if (ai2) ai2.addEventListener('change', onAiOpt);
+    const aifx = root.querySelector('#set-aifx'); if (aifx) aifx.addEventListener('change', onAiOpt);   // 1.62 : Montrer Coco au travail
     root.querySelector('#set-ailevel').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (!b) return; aiOpt(); state.settings.ai.level = b.dataset.level; save(); root.querySelectorAll('#set-ailevel .set-tile').forEach(t => t.classList.toggle('on', t === b)); });
     const fg = root.querySelector('#set-aiforget'); if (fg) fg.addEventListener('click', () => { AlixoCorr.forget(); toast('Mots appris et ignorés oubliés'); });
     const cc = root.querySelector('#set-aicache'); if (cc) cc.addEventListener('click', () => { AlixoCorr.clearCache(); toast('Mémoire des phrases vidée'); });
@@ -11784,7 +11788,7 @@ function applyAiItem(it) {
    ============================================================ */
 const AI_STYLE_LS = 'alixo.aiStyle';
 /* réglages de l'IA (1.15, synchronisés avec le compte) : analyse automatique, fautes, mise en forme, reformulations, niveau */
-const AI_DEFAULTS = { auto: true, fix: true, style: true, rephrase: false, level: 'standard', autofix: true, multilang: false };   // 1.21 : autofix (fautes de frappe sûres sans Tab), multilang (corriger aussi les autres langues)
+const AI_DEFAULTS = { auto: true, fix: true, style: true, rephrase: false, level: 'standard', autofix: true, multilang: false, cursors: true };   // 1.21 : autofix (fautes de frappe sûres sans Tab), multilang (corriger aussi les autres langues) ; 1.62 : cursors (Coco au travail, js/cocursors.js)
 function aiOpt() {
   if (!state.settings.ai) {
     state.settings.ai = Object.assign({}, AI_DEFAULTS);
@@ -14917,6 +14921,15 @@ const cocoEdit = (() => {
       const out = { styled: 0, done: [] };
       for (const it of items || []) { const b = getBlock(it.id); if (b && STYLE_LABELS[it.type] && applyStyle(b, it)) { out.styled++; out.done.push({ id: it.id, type: it.type }); } }
       return out;
+    },
+    /* 1.62 : curseurs de Coco (js/cocursors.js) — élément affiché d'un bloc, et l'amener à l'écran sans sélection, focus
+       ni historique (seulement s'il est hors de la zone visible) */
+    el(id) { return blocksEl ? blocksEl.querySelector(`:scope > .block[data-id="${CSS.escape(String(id))}"]`) : null; },
+    show(id) {
+      const el = this.el(id); const w = $('#docwrap'); if (!el || !w) return;
+      const r = el.getBoundingClientRect(); const top = editorTopInset();
+      if (r.bottom > top + 24 && r.top < innerHeight - 48) return;   // déjà visible
+      scrollToBlockEl(el, { smooth: !matchMedia('(prefers-reduced-motion: reduce)').matches, margin: 40 });
     }
   };
 })();
@@ -15152,7 +15165,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'AlixoAI en ligne se prépare pour les abonnés Alixo+ : un mode facultatif, sur votre accord, qui ouvrira progressivement ; d’ici là, AlixoAI continue sur votre ordinateur. Quitter une entreprise retire sa licence, et une clé d’activation Alixo+ s’applique en une seule opération.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Coco travaille sous vos yeux : quand il crée ou modifie une séance, une présentation, un tableur, une planche ou un quiz, des curseurs colorés montrent en direct ce qui s’écrit. À couper dans Paramètres › IA.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

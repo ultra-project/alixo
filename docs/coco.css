@@ -238,3 +238,94 @@ html[data-theme="dark"] .fiche-formulas code { background: color-mix(in srgb, #0
    l'infobulle), pour que le bouton « Alixo AI » et Télécharger restent visibles sans faire défiler la barre */
 body:has(#cocopanel:not([hidden])) .bd-bar .bd-lbl { display: none; }
 body:has(#cocopanel:not([hidden])) .bd-bar button { padding: 0 6px; }
+
+/* ---------------- 1.62 : curseurs Coco (js/cocursors.js) ----------------
+   Quand Coco modifie ou crée un document, un essaim de 6 à 8 curseurs colorés avec étiquette (data-tone 0 à 7) s'active
+   dans la zone de travail (le calque est découpé par clip-path : jamais sur le panneau de Coco ni sur les barres) ; ceux
+   qui ont une cible (.work) cliquent (onde) et le contenu ajouté apparaît en direct ; les autres se baladent (onde
+   légère .soft, sélection fictive .ccur-sel dessinée dans le calque). La pointe vise la marge gauche de l'élément et l'étiquette se place à
+   gauche (data-tag="l") ou au-dessus ("u") : pas sur le contenu. Calque fixe au-dessus du document et du panneau (40),
+   de la barre du haut (60), mais SOUS les menus, pop-overs (96, 97), toasts (99) et fenêtres (1500+). Sur le document, seulement deux
+   attributs : data-ccur (wait | in | hit | pop) et data-ccur-c (couleur du curseur) — jamais visibility ni display. */
+#ccur-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; contain: strict; }
+.ccur, .ccur-ripple, .ccur-sel, [data-ccur-c="0"] { --ccur-c: #b4490a; --ccur-ink: #fff; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="1"], [data-ccur-c="1"] { --ccur-c: #7c3aed; }   /* violet : distinct de l'accent et de la sélection */
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="2"], [data-ccur-c="2"] { --ccur-c: #15803d; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="3"], [data-ccur-c="3"] { --ccur-c: #be185d; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="4"], [data-ccur-c="4"] { --ccur-c: #0f766e; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="5"], [data-ccur-c="5"] { --ccur-c: #a16207; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="6"], [data-ccur-c="6"] { --ccur-c: #4d7c0f; }
+:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="7"], [data-ccur-c="7"] { --ccur-c: #b91c1c; }
+html[data-theme="dark"] :is(.ccur, .ccur-ripple, .ccur-sel, [data-ccur-c="0"]) { --ccur-c: #ff9a4d; --ccur-ink: #1b1308; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="1"], [data-ccur-c="1"]) { --ccur-c: #b69cff; --ccur-ink: #160b30; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="2"], [data-ccur-c="2"]) { --ccur-c: #4ade80; --ccur-ink: #062012; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="3"], [data-ccur-c="3"]) { --ccur-c: #f472b6; --ccur-ink: #2a0716; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="4"], [data-ccur-c="4"]) { --ccur-c: #2dd4bf; --ccur-ink: #04201c; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="5"], [data-ccur-c="5"]) { --ccur-c: #facc15; --ccur-ink: #241b02; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="6"], [data-ccur-c="6"]) { --ccur-c: #a3e635; --ccur-ink: #142003; }
+html[data-theme="dark"] :is(:is(.ccur, .ccur-ripple, .ccur-sel)[data-tone="7"], [data-ccur-c="7"]) { --ccur-c: #f87171; --ccur-ink: #2a0707; }
+.ccur { position: absolute; left: 0; top: 0; will-change: transform; transition: opacity .38s ease; }
+.ccur svg, .ccur-tag { animation: ccur-appear .24s cubic-bezier(.2, .8, .2, 1) var(--ccur-d, 0s) both; }
+.ccur.work { z-index: 1; }   /* le curseur qui traite une cible passe devant l'essaim */   /* sur les enfants : le transform du curseur porte sa position */
+.ccur.out { opacity: 0; }
+.ccur.parked:not(.out) { opacity: .5; }   /* après le clic : discret, le contenu révélé reste lisible */
+.ccur svg { display: block; width: 24px; height: 24px; overflow: visible; transform-origin: 3px 2px; transition: transform .12s ease; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+.ccur svg path { fill: var(--ccur-c); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+html[data-theme="dark"] .ccur svg path { stroke: #10131a; }
+.ccur.press svg { transform: scale(.8); }
+.ccur-tag { position: absolute; left: 17px; top: 21px; transform-origin: 0 0; padding: 3px 9px 4px; border-radius: 3px 10px 10px 10px; background: var(--ccur-c); color: var(--ccur-ink); font: 650 11.5px/1.25 var(--font-ui); letter-spacing: .01em; white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
+.ccur[data-tag="l"] .ccur-tag { left: auto; right: 27px; top: 4px; transform-origin: 100% 0; border-radius: 10px 3px 10px 10px; }
+.ccur[data-tag="u"] .ccur-tag { left: -6px; top: auto; bottom: 40px; transform-origin: 0 100%; border-radius: 10px 10px 10px 3px; }
+.ccur-ripple { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--ccur-c); background: color-mix(in srgb, var(--ccur-c) 22%, transparent); animation: ccur-ripple .3s ease-out forwards; }
+.ccur-ripple.soft { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-width: 1.5px; background: color-mix(in srgb, var(--ccur-c) 10%, transparent); opacity: .7; }
+/* sélection fictive (curseurs sans cible) : dessinée dans le calque, jamais dans le document */
+.ccur-sel { position: absolute; height: 18px; border-radius: 3px; background: color-mix(in srgb, var(--ccur-c) 20%, transparent); transform-origin: 0 50%; animation: ccur-sel-in .38s ease-out both, ccur-sel-out .45s ease-in .75s forwards; }
+@keyframes ccur-sel-in { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes ccur-sel-out { to { opacity: 0; } }
+@keyframes ccur-appear { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@keyframes ccur-ripple { from { opacity: .9; scale: .25; } to { opacity: 0; scale: 1.5; } }
+/* contenu ajouté : masqué jusqu'à l'arrivée du curseur, puis balayage de gauche à droite (marges pour les puces, numéros
+   et ombres qui débordent) ; une case du tableur garde son quadrillage : seul son texte attend */
+@media screen {
+  [data-ccur="wait"] { opacity: 0 !important; }
+  #sh-grid td[data-ccur="wait"] { opacity: 1 !important; color: transparent !important; }
+}
+[data-ccur="in"] { animation: ccur-in .5s cubic-bezier(.25, .7, .25, 1) both; }
+@keyframes ccur-in {
+  from { clip-path: inset(-14px 100% -14px -48px); opacity: .25; }
+  55% { opacity: 1; }
+  to { clip-path: inset(-14px -48px -14px -48px); opacity: 1; }
+}
+#sh-grid td[data-ccur="in"] { animation: ccur-cell .5s ease-out both; }
+@keyframes ccur-cell { from { color: transparent; background-color: color-mix(in srgb, var(--ccur-c) 30%, transparent); } }
+/* contenu modifié : fond teinté de la couleur du curseur (14 %) qui s'estompe, 1 s. La teinte passe par une image de fond
+   (dégradé uni) : la couleur de fond propre de l'élément (note, encadré) et ses bordures (quadrillage du tableur) restent. */
+@property --ccur-t { syntax: '<color>'; inherits: false; initial-value: transparent; }
+[data-ccur="hit"], [data-ccur="pop"] { background-image: linear-gradient(var(--ccur-t), var(--ccur-t)); }
+#blocks > [data-ccur="hit"], #blocks > [data-ccur="pop"] { border-radius: 6px; }
+[data-ccur="hit"] { animation: ccur-hit 1s ease-out both; }
+@keyframes ccur-hit {
+  0% { --ccur-t: transparent; }
+  20%, 60% { --ccur-t: color-mix(in srgb, var(--ccur-c) 14%, transparent); }
+  100% { --ccur-t: transparent; }
+}
+/* trop de retard : tout apparaît d'un coup, avec une pulsation teintée */
+[data-ccur="pop"] { animation: ccur-pop .6s ease-out both; }
+@keyframes ccur-pop {
+  0% { opacity: 0; --ccur-t: transparent; }
+  35% { opacity: 1; --ccur-t: color-mix(in srgb, var(--ccur-c) 14%, transparent); }
+  100% { opacity: 1; --ccur-t: transparent; }
+}
+/* téléphone, écran tactile sans survol : jamais de curseur (le module n'en crée pas ; ceinture et bretelles) */
+body.mobile #ccur-layer { display: none; }
+@media (hover: none) and (pointer: coarse) { #ccur-layer { display: none; } }
+/* mouvement réduit : ni curseur ni balayage, seulement la teinte (posée et retirée par le script après 1 s) */
+@media (prefers-reduced-motion: reduce) {
+  #ccur-layer { display: none; }
+  [data-ccur="in"], [data-ccur="pop"], #sh-grid td[data-ccur="in"] { animation: none; }
+  [data-ccur="hit"] { animation: none; --ccur-t: color-mix(in srgb, var(--ccur-c) 14%, transparent); }
+}
+@media print {
+  #ccur-layer { display: none !important; }
+  [data-ccur] { opacity: 1 !important; animation: none !important; background-image: none !important; clip-path: none !important; }
+}

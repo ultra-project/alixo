@@ -1633,7 +1633,7 @@ window.AlixoBoard = (() => {
   const edit = (() => {
     const S = v => (typeof v === 'string' ? v : '');
     const TEXTY = ['note', 'text', 'shape', 'zone'];
-    let pending = false, cursor = null;
+    let pending = false, cursor = null, showRaf = 0, showOff = null;
     const mark = () => { if (pending) { pushHist(); pending = false; } };
     const canEdit = () => { const dd = d(); return !!dd && dd.kind === 'board' && !readOnly && active() && !presenting; };
     const textOf = it => (it.t === 'zone' ? S(it.title) : S(it.text));
@@ -1661,6 +1661,33 @@ window.AlixoBoard = (() => {
         const out = { fixes: 0, blocks: 0, done: [] }; const touched = new Set();
         for (const f of fixes || []) { const it = item(f.id); if (!it || !TEXTY.includes(it.t) || !f.avant) continue; const v = textOf(it); if (!v.includes(f.avant)) continue; mark(); if (it.t === 'zone') it.title = v.replace(f.avant, f.apres); else it.text = v.replace(f.avant, f.apres); out.fixes++; touched.add(f.id); out.done.push(f); }
         out.blocks = touched.size; return out;
+      },
+      /* 1.62 : curseurs de Coco (js/cocursors.js) — élément affiché ; show() recentre la vue comme reveal(), en glissant
+         (sauf mouvement réduit), sans sélection ni historique, seulement si l'élément sort de la scène. La vue ainsi
+         déplacée n'est pas enregistrée (saveViewSoon) : seul un geste de l'étudiant l'enregistre ; son premier
+         pointerdown / wheel sur la planche interrompt le glissement. */
+      el(id) { return active() ? document.querySelector(`#bd-items > .bd-item[data-id="${CSS.escape(String(id))}"]`) : null; },
+      show(id) {
+        const st = stage(); const el = this.el(id); const it = item(id); const r = it && rectOf(it); if (!st || !el || !r) return;
+        const er = el.getBoundingClientRect(), sr = st.getBoundingClientRect();
+        if (er.left >= sr.left && er.right <= sr.right && er.top >= sr.top && er.bottom <= sr.bottom) return;
+        const z = view.z < 0.8 ? 1 : view.z;
+        const to = { x: st.clientWidth / 2 - (r.x + r.w / 2) * z, y: st.clientHeight / 2 - (r.y + r.h / 2) * z, z };
+        cancelAnimationFrame(showRaf); showRaf = 0; if (showOff) showOff();
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(view, to); applyView(); return; }
+        const interrupt = () => { cancelAnimationFrame(showRaf); showRaf = 0; off(); };
+        const off = () => { st.removeEventListener('pointerdown', interrupt, true); st.removeEventListener('wheel', interrupt, true); if (showOff === off) showOff = null; };
+        st.addEventListener('pointerdown', interrupt, { capture: true, passive: true });
+        st.addEventListener('wheel', interrupt, { capture: true, passive: true });
+        showOff = off;
+        const from = Object.assign({}, view); const t0 = performance.now(); const D = 380;
+        const step = now => {
+          const k = Math.min(1, (now - t0) / D); const e = 1 - Math.pow(1 - k, 3);
+          Object.assign(view, { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z + (to.z - from.z) * e });
+          applyView();
+          if (k < 1) showRaf = requestAnimationFrame(step); else { showRaf = 0; off(); }
+        };
+        showRaf = requestAnimationFrame(step);
       }
     };
   })();

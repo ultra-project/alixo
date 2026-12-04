@@ -1180,6 +1180,24 @@ window.AlixoSlides = (() => {
           mark(); e.html = h.replace(safe, safeTo); out.fixes++; touched.add(f.id); out.done.push(f);
         }
         out.blocks = touched.size; return out;
+      },
+      /* 1.62 : curseurs de Coco (js/cocursors.js) — « sid.eid » : l'élément sur la diapositive affichée, sinon sa vignette ;
+         « sid » (ou « sid.notes ») : la vignette. Jamais de changement de diapositive, de sélection ni d'historique. */
+      el(id) {
+        const k = String(id).indexOf('.'); const sid = k < 0 ? String(id) : String(id).slice(0, k); const eid = k < 0 ? '' : String(id).slice(k + 1);
+        if (eid && eid !== 'notes' && sid === curSlide) {
+          const e = document.querySelector(`#sl-canvas .sl-slide[data-sid="${CSS.escape(sid)}"] .sl-el[data-id="${CSS.escape(eid)}"]`);
+          if (e) return e;
+        }
+        return document.querySelector(`#sl-strip .sl-thumb[data-sid="${CSS.escape(sid)}"]`);
+      },
+      show(id) {
+        const el = this.el(id); if (!el || !el.classList.contains('sl-thumb')) return;   // la diapositive affichée est toujours à l'écran
+        const strip = $('#sl-strip'); if (!strip) return;
+        const r = el.getBoundingClientRect(), sr = strip.getBoundingClientRect();
+        if (r.top >= sr.top && r.bottom <= sr.bottom) return;
+        const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        strip.scrollTo({ top: strip.scrollTop + (r.top - sr.top) - (sr.height - r.height) / 2, behavior: smooth ? 'smooth' : 'instant' });
       }
     };
   })();

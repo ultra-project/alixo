@@ -11,9 +11,26 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.61.0 (ou nouveautes.html?v=1.61.0 en page seule).
+   Aperçu : index.html?nouveautes=1.62.0 (ou nouveautes.html?v=1.62.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.62 : Coco au travail — curseurs animés quand l’IA crée ou modifie un document */
+AlixoWhatsNew.register('1.62.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Regardez <em>Coco</em><br>travailler', text: 'Quand Coco crée ou modifie un document, vous le voyez faire, en direct.', dur: 5000 },
+    { title: 'Des <em>curseurs</em> qui s’activent', text: 'Plusieurs curseurs colorés se répartissent le travail et vont droit à ce qui change.',
+      bullets: ['<b>Rédaction</b> : le texte ajouté apparaît sous le curseur', '<b>Mise en page</b> et <b>correction</b> : chaque curseur a son rôle et sa couleur', '<b>Un clic</b> à chaque modification : rien ne passe inaperçu'],
+      art: 'text', accent: '#b4490a', accent2: '#7c3aed', dur: 8000 },
+    { title: 'Partout où Coco <em>écrit</em>', text: 'Séances, présentations, tableurs, planches et quiz : même spectacle.',
+      bullets: ['<b>Tableur</b> : les cases se remplissent une à une', '<b>Présentation</b> : les nouvelles diapositives se dessinent', '<b>Création</b> : la séance se construit pendant que Coco l’écrit'],
+      art: 'grid', accent: '#15803d', accent2: '#b4490a', dur: 8000 },
+    { kicker: 'À votre main', title: 'Jamais <em>gênant</em>', text: 'Les curseurs ne prennent pas la main : vous gardez la vôtre à tout moment.',
+      bullets: ['<b>Un clic ou une touche</b> : tout s’affiche d’un coup', '<b>Aucune IA en plus</b> : l’animation se joue sur votre appareil', '<b>Paramètres › IA</b> : « Montrer Coco au travail » pour les couper'],
+      art: 'list', accent: '#7c3aed', accent2: '#2e8b6a', dur: 8000 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Demandez quelque chose à Coco et regardez-le faire. Le détail est sur alixoapp.com/versions.', dur: 6000 }
+  ]
+});
 
 /* 1.61 : AlixoAI en ligne en préparation (Alixo+, facultatif, sur accord, quota), départ d’une entreprise, clé d’activation */
 AlixoWhatsNew.register('1.61.0', {
@@ -57,23 +74,6 @@ AlixoWhatsNew.register('1.60.0', {
     { kicker: 'Corrections', title: 'Ce qui <em>gênait</em>, réglé', text: 'Des corrections demandées par vous.',
       bullets: ['<b>Spécialités</b> : elles restent enregistrées sur tous vos appareils', '<b>Tableaux</b> : Gauche, Centre, Droite alignent les cases, sans clic droit', '<b>Surlignage</b> à la taille du texte, même avec un style', '<b>Article de code</b> : plus de bulle après Retour arrière'],
       art: 'list', accent: '#c04343', accent2: '#b3762a', dur: 8500 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.59.2 : correctif de la vue par pages (texte sous la séparation, images habillées, filtre par jour) */
-AlixoWhatsNew.register('1.59.2', {
-  scenes: [
-    { kind: 'intro', kicker: 'Correctif installé', title: 'Le texte reste<br>dans sa <em>page</em>', text: 'La vue par pages est réparée. Vos cours sont intacts : ils se remettent en place à l’ouverture.', dur: 6500 },
-    { kicker: 'Correction', title: 'Plus de texte sous la <em>bande</em>', text: 'Pendant la frappe, les pages se recalculent dès qu’un paragraphe change de hauteur.',
-      bullets: ['<b>Correcteur</b> : sa suggestion ne décale plus les pages', '<b>Encadrés</b> : y placer le curseur ne déplace plus rien', '<b>Marges</b> : le bas de page reste vide, le numéro lisible'],
-      art: 'spell', accent: '#33658a', accent2: '#2e8b6a', dur: 9500 },
-    { kicker: 'Correction', title: 'L’<em>image</em> suit son texte', text: 'Une image placée à gauche ou à droite change de page avec le paragraphe qui l’accompagne.',
-      bullets: ['<b>À l’écran</b> : plus de texte qui continue sans son image', '<b>Dans le PDF</b> : exactement les mêmes pages'],
-      art: { svg: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="9" height="8" rx="1.5"/><path d="M15 5h6M15 8.5h6M15 12h6M3 16h18M3 19.5h12"/></svg>' }, accent: '#2e8b6a', accent2: '#3d6bb5', dur: 8500 },
-    { kicker: 'Correction', title: 'Un seul <em>jour</em>, des pages justes', text: 'Plan › Jours : n’afficher qu’un jour de cours ne laisse plus de grands vides.',
-      bullets: ['<b>Blocs masqués</b> : ils ne comptent plus dans les pages', '<b>Mode Santé</b> : pareil pour le filtre de rang'],
-      art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

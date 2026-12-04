@@ -26,6 +26,8 @@
    - 1.55 : Coco CRÉE des documents : create(d, opts) (appelé par js/cococreate.js) montre la progression pendant que le
      document neuf s'écrit ; dans le chat, « crée-moi une présentation sur… » (AlixoCocoTools.matchCreate) lance le même flux ;
      un document vide n'est plus bloqué : Coco propose de l'écrire (intention « modifier » directe).
+   - 1.62 : Coco au travail (js/cocursors.js) : sync() arrête les curseurs quand un autre document s'affiche ; à la fin
+     d'une tâche (envoi, création), flush(3000) leur laisse 3 s au plus pour finir.
    Chargé APRÈS app.js, quizcore.js, aiquiz.js, aifiche.js et cocotools.js : utilise leurs globales (doc, findDoc, state, save,
    openRightPanel, closeRightPanels, requirePlus, openSettings, openAiModelDialog, toast, esc, uid, AlixoAI…).
    ============================================================ */
@@ -161,6 +163,7 @@ window.AlixoCoco = (() => {
   /* appelé après l'ouverture d'un document : si le panneau est ouvert, il rebascule sur sa session */
   function sync() {
     const d = typeof doc === 'function' ? doc() : null;
+    if (window.AlixoCocursors) AlixoCocursors.sync(d && d.id);   // 1.62 : un autre document s'affiche → les curseurs s'arrêtent
     if (!isOpen() || !d || (cur && cur.d.id === d.id)) { if (cur && d && cur.d.id === d.id) { cur.d = d; renderHead(cur); } return; }
     cur = session(d); refreshText(cur);   // 1.52 : planche et quiz compris
     render();
@@ -322,6 +325,7 @@ window.AlixoCoco = (() => {
       else cm.error = (e && e.message) || 'AlixoAI n’a pas répondu';
     }
     if (s.gen === gen) s.gen = null;
+    if (window.AlixoCocursors) AlixoCocursors.flush(3000);   // 1.62 : tâche finie → les curseurs terminent (3 s au plus)
     cm.streaming = false;
     if (cm.error) {
       cm.actions = [{ name: 'chat-retry', payload: { question: text, msgId: cm.id } }];
@@ -383,6 +387,7 @@ window.AlixoCoco = (() => {
       else { cm.error = (e && e.message) || 'AlixoAI n’a pas répondu'; cm.actions = [{ name: 'coco-create-retry', payload: opts }]; if (/install|désactiv|Paramètres/i.test(cm.error)) cm.actions.push({ name: 'settings' }); }
     }
     if (s.gen === gen) s.gen = null;
+    if (window.AlixoCocursors) AlixoCocursors.flush(3000);   // 1.62 : document écrit → les curseurs terminent (3 s au plus)
     cm.streaming = false;
     if (cur === s) { refreshText(s); render(); } else setBusy(s, false);
     return true;

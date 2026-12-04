@@ -2196,7 +2196,14 @@ window.AlixoSheets = (() => {
         const s = sheet(); const out = { fixes: 0, blocks: 0, done: [] }; const touched = new Set(); if (!s) return out;
         for (const f of fixes || []) { const p = ref(f.id); const c = p && cellAt(s, p.r, p.c); if (!c || !f.avant) continue; const v = S(c.v); if (v[0] === '=' || !v.includes(f.avant)) continue; mark(); setValue(s, p.r, p.c, v.replace(f.avant, f.apres)); out.fixes++; touched.add(f.id); out.done.push(f); }
         out.blocks = touched.size; return out;
-      }
+      },
+      /* 1.62 : curseurs de Coco (js/cocursors.js) — case affichée (feuille courante) ; défilement de la grille seulement,
+         sans sélection ni focus */
+      el(id) {
+        const p = ref(id); const host = $('#sh-grid'); if (!p || !host || !active()) return null;
+        return host.querySelector(`td[data-r="${CSS.escape(String(p.r))}"][data-c="${CSS.escape(String(p.c))}"]`);
+      },
+      show(id) { const p = ref(id); if (p && this.el(id)) scrollIntoView(p.r, p.c); }
     };
   })();
 

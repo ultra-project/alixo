@@ -1436,6 +1436,14 @@ window.AlixoQuiz = (() => {
         const out = { fixes: 0, blocks: 0, done: [] }; const touched = new Set();
         for (const f of fixes || []) { const q = find(f.id); if (!q || !f.avant || !S(q.text).includes(f.avant)) continue; mark(); q.text = S(q.text).replace(f.avant, f.apres); out.fixes++; touched.add(f.id); out.done.push(f); }
         out.blocks = touched.size; return out;
+      },
+      /* 1.62 : curseurs de Coco (js/cocursors.js) — carte de la question dans la liste ; défilement de la liste seulement */
+      el(id) { return active() ? document.querySelector(`#qz-list .qz-card[data-q="${CSS.escape(String(id))}"]`) : null; },
+      show(id) {
+        const c = this.el(id); const list = $('#qz-list'); if (!c || !list) return;
+        const r = c.getBoundingClientRect(), lr = list.getBoundingClientRect();
+        if (r.top >= lr.top && r.bottom <= lr.bottom) return;
+        c.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     };
   })();

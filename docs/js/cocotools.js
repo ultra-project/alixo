@@ -21,6 +21,8 @@
    `create` (AJOUTE, COUVERTURE, LIGNE, AJOUTE_DIAPO, AJOUTE_NOTE, AJOUTE_QCM…), appliquées pendant la génération ;
    matchCreate() reconnaît l'intention « créer » dans le chat (« crée-moi une présentation sur… »). La tâche du moteur
    est AlixoAI.run('create').
+   1.62 : chaque bloc begin…commit passe par traced() : les éléments ajoutés ou modifiés sont confiés à js/cocursors.js
+   (curseurs animés, purement visuel — aucune commande, consigne ni requête de plus).
    ============================================================ */
 'use strict';
 
@@ -166,24 +168,74 @@ AJOUTE_QCM | Quel est le délai de prescription de droit commun ? | Deux ans | C
   const idOk = (ctx, short, extra) => ctx.ids.has(short) || (extra && extra.includes(short)) ? null : `identifiant inconnu « ${cut(short, 20)} »`;
   const entry = (ctx, short) => ctx.ids.get(short) || null;
 
+  /* ---------------- 1.62 : Coco au travail (js/cocursors.js) ----------------
+     Purement visuel : avant / après chaque bloc begin…commit, une empreinte des éléments (edit.items()) donne les
+     identifiants ajoutés et modifiés, dans l'ordre du document ; AlixoCocursors.play() les anime (curseurs, onde de clic,
+     contenu qui apparaît en direct). Les suppressions ne sont pas animées. Rien n'est relevé quand l'animation est coupée
+     (réglage « Montrer Coco au travail », onglet caché, module absent) : items() n'est alors jamais appelé. */
+  function live() {
+    if (!window.AlixoCocursors || typeof document === 'undefined' || document.hidden) return false;
+    const ai = typeof state !== 'undefined' && state && state.settings ? state.settings.ai : null;   // app.js (réglages IA)
+    return !(ai && ai.cursors === false);
+  }
+  /* identifiant → empreinte : séance, tableur, planche, quiz : type + texte (+ propositions du quiz) ; présentation :
+     diapositive (sid), éléments (sid.eid) et notes (sid.notes) */
+  function fingerprint(edit) {
+    const m = new Map(); const items = edit.items() || [];
+    if (edit.kind === 'slides') {
+      for (const s of items) {
+        m.set(String(s.id), 'slide');
+        for (const e of s.els || []) m.set(`${s.id}.${e.id}`, e.t + '\u0001' + e.text);
+        if (s.notes) m.set(`${s.id}.notes`, s.notes);
+      }
+    } else {
+      for (const it of items) m.set(String(it.id), it.type + '\u0001' + it.text + (edit.kind === 'quiz' ? '\u0001' + (it.opts || []).join('\u0002') : ''));
+    }
+    return m;
+  }
+  /* restyled : modifiés dont seul le type (style) a changé, le texte restant le même (étiquette « Coco · mise en page ») */
+  function notify(tx, why, before, after) {
+    const added = [], changed = [], restyled = [], order = [];
+    const rest = v => { const k = v.indexOf('\u0001'); return k < 0 ? null : v.slice(k + 1); };
+    for (const [id, v] of after) {
+      if (!before.has(id)) { added.push(id); order.push(id); } else if (before.get(id) !== v) {
+        changed.push(id); order.push(id);
+        const r0 = rest(before.get(id)), r1 = rest(v); if (r0 !== null && r0 === r1) restyled.push(id);
+      }
+    }
+    if (!order.length || !window.AlixoCocursors) return;
+    window.AlixoCocursors.play({ kind: tx.kind, docId: tx.docId, why, added, changed, restyled, order });
+  }
+  /* exécute fn (un bloc begin…commit) en relevant l'empreinte avant / après ; une erreur de l'animation ne touche jamais
+     l'édition, une erreur de l'édition remonte telle quelle (sans animation) */
+  function traced(tx, why, fn) {
+    let before = null;
+    if (live()) { try { before = fingerprint(tx.edit); } catch (err) { console.error(err); before = null; } }
+    const r = fn();
+    if (before) { try { notify(tx, why, before, fingerprint(tx.edit)); } catch (err) { console.error(err); } }
+    return r;
+  }
+
   /* ---------------- exécution d'un lot (transactionnel) ----------------
      ordre : phase 0 (remplacer, retyper, cases, notes, titre) → 1 (ajouter) → 2 (supprimer) ; un seul edit.commit(). */
   function execute(tx, commands, ids) {
-    const ctx = { tx, edit: tx.edit, ids, real: short => (ids.get(short) || {}).id };
-    const ordered = commands.slice().sort((a, b) => (a.def.phase - b.def.phase));
-    let n = 0;
-    tx.edit.begin();
-    try {
-      for (const c of ordered) {
-        let ok = false;
-        try { ok = !!c.def.run(c.args, ctx); } catch (err) { console.error(err); ok = false; }
-        if (ok) n++; else tx.rejected.push({ line: c.line, why: 'non appliquée' });
+    return traced(tx, tx.creating ? 'cree' : 'modifie', () => {
+      const ctx = { tx, edit: tx.edit, ids, real: short => (ids.get(short) || {}).id };
+      const ordered = commands.slice().sort((a, b) => (a.def.phase - b.def.phase));
+      let n = 0;
+      tx.edit.begin();
+      try {
+        for (const c of ordered) {
+          let ok = false;
+          try { ok = !!c.def.run(c.args, ctx); } catch (err) { console.error(err); ok = false; }
+          if (ok) n++; else tx.rejected.push({ line: c.line, why: 'non appliquée' });
+        }
+      } finally {
+        if (n) { tx.edit.commit(); tx.changes += n; }
+        const d = current(); tx.lastSeen = d ? (d.updatedAt || 0) : tx.lastSeen;
       }
-    } finally {
-      if (n) { tx.edit.commit(); tx.changes += n; }
-      const d = current(); tx.lastSeen = d ? (d.updatedAt || 0) : tx.lastSeen;
-    }
-    return n;
+      return n;
+    });
   }
 
   /* ---------------- transaction ---------------- */
@@ -601,13 +653,15 @@ AJOUTE_VF | La suspension efface le délai déjà couru. | faux`
     const d = current(); if (!d || d.id !== tx.docId || !tx.edit.canEdit()) return;
     const edit = tx.edit;
     const title = S(d.titre) || cut(S(opts.subject) || S(opts.prompt).replace(/^(cr[ée]e|g[ée]n[èe]re|fais|pr[ée]pare)\S*\s+/i, ''), 80);
-    let n = 0; edit.begin();
-    if (!S(d.titre) && title) { if (setTitle(edit, title.charAt(0).toUpperCase() + title.slice(1))) n++; }
-    if (edit.kind === 'slides' && !tx.counts.replaced) {
-      const first = (edit.items() || [])[0]; const t = first && first.els.find(e => e.t === 'title');
-      if (t && S(d.titre)) { if (edit.setElText(first.id, t.id, safe(d.titre), [safe(d.titre)])) n++; }
-    }
-    if (n) edit.commit();
+    traced(tx, 'titre', () => {
+      let n = 0; edit.begin();
+      if (!S(d.titre) && title) { if (setTitle(edit, title.charAt(0).toUpperCase() + title.slice(1))) n++; }
+      if (edit.kind === 'slides' && !tx.counts.replaced) {
+        const first = (edit.items() || [])[0]; const t = first && first.els.find(e => e.t === 'title');
+        if (t && S(d.titre)) { if (edit.setElText(first.id, t.id, safe(d.titre), [safe(d.titre)])) n++; }
+      }
+      if (n) edit.commit();
+    });
     const dd = current(); tx.lastSeen = dd ? (dd.updatedAt || 0) : tx.lastSeen;
   }
 
@@ -632,9 +686,12 @@ AJOUTE_VF | La suspension efface le délai déjà couru. | faux`
       const seen = new Set(); const fixes = [];
       for (const f of all) { const k = f.id + '|' + f.at + '|' + f.avant; if (seen.has(k) || !f.avant || f.avant === f.apres) continue; seen.add(k); fixes.push(f); }
       if (!fixes.length) return;
-      tx.edit.begin();
-      const r = tx.edit.applyFixes(fixes);
-      if (r.fixes) { tx.edit.commit(); tx.changes += r.fixes; }
+      const r = traced(tx, 'corrige', () => {
+        tx.edit.begin();
+        const r0 = tx.edit.applyFixes(fixes);
+        if (r0.fixes) { tx.edit.commit(); tx.changes += r0.fixes; }
+        return r0;
+      });
       const d = current(); tx.lastSeen = d ? (d.updatedAt || 0) : tx.lastSeen;
       tx.counts.fixes += r.fixes; tx.counts.blocks += r.blocks;
       for (const f of r.done) tx.details.push({ id: f.id, label: f.regle || 'Correction', avant: f.avant, apres: f.apres });
@@ -654,9 +711,12 @@ AJOUTE_VF | La suspension efface le délai déjà couru. | faux`
       if (wantsBox && !wantsTitle) list = list.filter(x => !/^h[1-4]$/.test(x.type));
       if (wantsTitle && !wantsBox) list = list.filter(x => /^h[1-4]$/.test(x.type));
       if (!list.length) return;
-      tx.edit.begin();
-      const r = tx.edit.applyStyles(list.map(x => ({ id: String(x.id), type: x.type, terme: String(x.terme || '').trim() })));
-      if (r.styled) { tx.edit.commit(); tx.changes += r.styled; }
+      const r = traced(tx, 'embellit', () => {
+        tx.edit.begin();
+        const r0 = tx.edit.applyStyles(list.map(x => ({ id: String(x.id), type: x.type, terme: String(x.terme || '').trim() })));
+        if (r0.styled) { tx.edit.commit(); tx.changes += r0.styled; }
+        return r0;
+      });
       const d = current(); tx.lastSeen = d ? (d.updatedAt || 0) : tx.lastSeen;
       tx.counts.styled += r.styled; tx.counts.callouts = (tx.counts.callouts || 0); tx.counts.titles = (tx.counts.titles || 0);
       const byId = new Map(items.map(x => [String(x.id), x.text]));
