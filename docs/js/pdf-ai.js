@@ -117,8 +117,8 @@ window.AlixoPdfAI = (() => {
         <button type="button" data-ai="copytext" class="pdx-aichip pdx-noai" title="Copier tout le texte du PDF">${IC.copy}<span>Texte</span></button>
       </div>
       <div class="pdx-aibody" aria-live="polite"></div>
-      <form class="pdx-aicomp" autocomplete="off"><div class="coco-field"><textarea class="pdx-aiinput coco-input" rows="1" placeholder="Pose une question sur ce PDF…" aria-label="Question pour Alixo AI" enterkeyhint="send"></textarea><button type="submit" class="coco-send pdx-aisend">Envoyer</button></div>
-      <p class="pdx-aifoot">Réponses rédigées par AlixoAI sur cet ordinateur (rien n’est envoyé à un service d’IA) : relis-les, l’IA peut se tromper.</p></form>`;
+      <form class="pdx-aicomp" autocomplete="off"><div class="coco-field"><textarea class="pdx-aiinput coco-input" rows="1" placeholder="Pose une question sur ce PDF…" aria-label="Question pour AlixoAI" enterkeyhint="send"></textarea><button type="submit" class="coco-send pdx-aisend">Envoyer</button></div>
+      <p class="pdx-aifoot">${esc(footText())}</p></form>`;
     p.addEventListener('click', e => {
       const b = e.target.closest('[data-ai]'); if (b && !b.disabled) { onAction(my, b.dataset.ai, b); return; }
       const a = e.target.closest('[data-aiact]'); if (a) { noteAction(my, a.dataset.aiact); return; }
@@ -135,8 +135,11 @@ window.AlixoPdfAI = (() => {
     document.addEventListener('alixo-ai', () => { if (isOpen(my)) render(my); });
   }
   const autosize = inp => { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; };
+  /* mention du pied : où répond AlixoAI (en ligne, ou sur cet ordinateur — aussi pendant un repli) */
+  const footText = () => (window.AlixoAI && AlixoAI.online && AlixoAI.online() && window.AlixoCloudAI ? AlixoCloudAI.TEXTS.privacy + ' Relisez les réponses : l’IA peut se tromper.' : 'Réponses rédigées par AlixoAI sur cet ordinateur (dans ce mode, rien n’est envoyé à un service d’IA) : relisez-les, l’IA peut se tromper.');
   function render(my) {
     const p = panel(my); if (!p.firstElementChild) return;
+    const ft = p.querySelector('.pdx-aifoot'); if (ft && ft.textContent !== footText()) ft.textContent = footText();
     const s = sessionOf(my); const key = aiKey(); const ok = aiOk();
     p.querySelector('.pdx-aidoc').textContent = `· ${s.title}${s.nWords ? ` · ${s.nWords.toLocaleString('fr-FR')} mots${s.cut ? ' (début lu)' : ''}` : ''}`;
     const dot = p.querySelector('.coco-state'); const st = window.AlixoAI ? AlixoAI.state() : 'web';
@@ -165,7 +168,7 @@ window.AlixoPdfAI = (() => {
   function stateHTML(st, noText) {
     const E = window.AlixoEngine;
     const settings = `<button class="cta ghost small" type="button" data-aq="settings">${IC.gear}<span>Paramètres › IA</span></button>`;
-    if (st === 'web') return `<div class="pdx-aistate"><img src="img/coco.png" alt="" width="720" height="449"><b>${esc(E && E.MSG && E.MSG.web ? E.MSG.web : 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.')}</b><p>Résumé, explications, traduction, quiz et fiche de révision sont préparés par AlixoAI directement sur ton ordinateur, sans rien envoyer à un service d’IA.</p><a class="cta ghost small" href="${esc(E && E.DOWNLOAD_URL ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener"><span>Télécharger l’application Alixo</span>${IC.arrow}</a></div>${noAiActs(noText)}`;
+    if (st === 'web') return `<div class="pdx-aistate"><img src="img/coco.png" alt="" width="720" height="449"><b>${esc(E && E.MSG && E.MSG.web ? E.MSG.web : 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.')}</b><p>Résumé, explications, traduction, quiz et fiche de révision sont préparés par AlixoAI directement sur votre ordinateur : dans ce mode, rien n’est envoyé à un service d’IA.</p><a class="cta ghost small" href="${esc(E && E.DOWNLOAD_URL ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener"><span>Télécharger l’application Alixo</span>${IC.arrow}</a></div>${noAiActs(noText)}`;
     if (st === 'nomodel' || st === 'downloading') return `<div class="pdx-aistate"><img src="img/coco.png" alt="" width="720" height="449"><b>${st === 'downloading' ? 'AlixoAI est en cours de téléchargement.' : 'AlixoAI n’est pas encore installée sur ton ordinateur.'}</b><p>Un seul téléchargement suffit : ensuite tout se passe sur ton ordinateur.</p><div class="pdx-aisacts"><button type="button" class="cta small" data-aq="install">${ICON}<span>${st === 'downloading' ? 'Voir le téléchargement' : 'Installer AlixoAI'}</span></button>${settings}</div></div>${noAiActs(noText)}`;
     return `<div class="pdx-aistate"><img src="img/coco.png" alt="" width="720" height="449"><b>AlixoAI n’est pas disponible pour le moment.</b><p>${esc(window.AlixoAI && AlixoAI.enabled && !AlixoAI.enabled() ? 'Tu l’as désactivée dans les Paramètres › IA.' : (window.AlixoAI && AlixoAI.available ? AlixoAI.available().reason || '' : ''))}</p>${settings}</div>${noAiActs(noText)}`;
   }

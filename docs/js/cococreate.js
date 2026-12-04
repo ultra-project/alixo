@@ -48,8 +48,10 @@ window.AlixoCocoCreate = (() => {
     const st = AI ? AI.state() : 'web';
     if (AI && AI.ready()) return { ok: true, html: '' };
     const btn = (act, label, primary) => `<button type="button" class="cc-nbtn${primary ? ' primary' : ''}" data-cc="${act}">${e(label)}</button>`;
-    if (st === 'web') return { ok: false, st, html: `<b>Coco crée des documents dans l’application Alixo pour Windows et Mac.</b><p>L’IA y tourne directement sur l’ordinateur : rien n’est envoyé à un service en ligne, sans limite d’utilisation. Vos documents créés ici se retrouvent ensuite partout.</p><a class="cc-nbtn primary" href="${e(E ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener">Télécharger l’application Alixo</a>` };
-    if (st === 'nomodel') return { ok: false, st, html: `<b>AlixoAI n’est pas encore installée sur cet ordinateur.</b><p>Un seul téléchargement suffit : ensuite, Coco crée vos documents directement sur l’ordinateur, sans rien envoyer en ligne.</p>${btn('install', 'Installer AlixoAI', true)}${btn('settings', 'Paramètres › IA')}` };
+    /* AlixoAI en ligne proposée à ce compte mais pas utilisée sur cet appareil (accord non donné) */
+    if (st === 'web' && window.AlixoCloudAI && AlixoCloudAI.offered()) return { ok: false, st, html: `<b>AlixoAI en ligne n’est pas activée sur cet appareil.</b><p>Avec votre accord, Coco peut créer vos documents en ligne : le texte concerné est alors envoyé à Claude (Anthropic). Sinon, Coco crée des documents dans l’application Alixo pour Windows et Mac.</p>${btn('settings', 'Paramètres › IA', true)}` };
+    if (st === 'web') return { ok: false, st, html: `<b>Coco crée des documents dans l’application Alixo pour Windows et Mac.</b><p>L’IA y tourne directement sur l’ordinateur : dans ce mode, rien n’est envoyé à un service en ligne et il n’y a pas de limite d’utilisation. Vos documents créés ici se retrouvent ensuite partout.</p><a class="cc-nbtn primary" href="${e(E ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener">Télécharger l’application Alixo</a>` };
+    if (st === 'nomodel') return { ok: false, st, html: `<b>AlixoAI n’est pas encore installée sur cet ordinateur.</b><p>Un seul téléchargement suffit : ensuite, Coco crée vos documents directement sur l’ordinateur ; dans ce mode, rien n’est envoyé en ligne.</p>${btn('install', 'Installer AlixoAI', true)}${btn('settings', 'Paramètres › IA')}` };
     if (st === 'downloading') return { ok: false, st, html: `<b>AlixoAI est en cours de téléchargement.</b><p>Coco pourra créer vos documents dès la fin du téléchargement.</p>${btn('install', 'Voir le téléchargement', true)}` };
     if (st === 'off') return { ok: false, st, html: `<b>AlixoAI est désactivée sur cet appareil.</b><p>Réactivez-la pour que Coco puisse créer des documents.</p>${btn('settings', 'Paramètres › IA', true)}` };
     return { ok: false, st, html: `<b>AlixoAI n’est pas disponible pour le moment.</b><p>${e(AI ? AI.available().reason : '')}</p>${btn('settings', 'Paramètres › IA', true)}` };
@@ -57,6 +59,7 @@ window.AlixoCocoCreate = (() => {
   /* message court (chat de Coco, appel direct) */
   function unavailableText() {
     const st = window.AlixoAI ? AlixoAI.state() : 'web';
+    if (st === 'web' && window.AlixoCloudAI && AlixoCloudAI.offered()) return 'AlixoAI en ligne n’est pas activée sur cet appareil : Paramètres › IA.';
     if (st === 'web') return 'Je crée des documents dans l’application Alixo pour Windows et Mac (l’IA tourne sur l’ordinateur).';
     if (st === 'nomodel') return 'AlixoAI n’est pas encore installée sur cet ordinateur : Paramètres › IA.';
     if (st === 'downloading') return 'AlixoAI est en cours de téléchargement : je pourrai créer ce document dès la fin.';
@@ -144,7 +147,7 @@ window.AlixoCocoCreate = (() => {
         <div class="cc-foot"><span class="cc-hint"><kbd>Entrée</kbd> pour créer · <kbd>Maj</kbd>+<kbd>Entrée</kbd> : retour à la ligne</span>
           <span class="cc-plus" hidden>Alixo+</span>
           <button type="submit" class="cc-go">${SPARK}<span>Créer</span></button></div>
-        <p class="cc-legal">Contenu généré par AlixoAI, sur votre ordinateur : relisez-le, l’IA peut se tromper.</p>
+        <p class="cc-legal">${e(legalText())}</p>
       </form></div>`;
     document.body.appendChild(ov);
     document.body.classList.add('cc-open');
@@ -213,8 +216,11 @@ window.AlixoCocoCreate = (() => {
     ov.querySelector('.cc-sugs').innerHTML = `<span class="cc-sugh">Idées</span>${t.ex.map(x => `<button type="button" class="cc-sug" data-v="${e(x)}">${e(x)}</button>`).join('')}`;
     syncGo();
   }
+  /* mention sous la barre : où AlixoAI crée le document (en ligne, ou sur cet ordinateur — aussi pendant un repli) */
+  const legalText = () => (window.AlixoAI && AlixoAI.online && AlixoAI.online() && window.AlixoCloudAI ? AlixoCloudAI.TEXTS.privacy + ' Contenu généré : relisez-le, l’IA peut se tromper.' : 'Contenu généré par AlixoAI, sur cet ordinateur (rien n’est envoyé dans ce mode) : relisez-le, l’IA peut se tromper.');
   function syncNote() {
     const ov = root(); if (!ov) return;
+    const lg = ov.querySelector('.cc-legal'); if (lg && lg.textContent !== legalText()) lg.textContent = legalText();
     const av = availability(); const n = ov.querySelector('.cc-note');
     n.hidden = av.ok; n.innerHTML = av.ok ? '' : av.html;
     n.dataset.st = av.st || '';

@@ -28,7 +28,7 @@ const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.60.0';
+const ALIXO_VERSION = '1.61.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -3210,7 +3210,7 @@ const PLUS_FEATURES = [
   { k: 'stockage', name: 'Plus de 3 Go de stockage', free: '3 Go', plus: 'Au-delà de 3 Go', text: 'Fichiers, images et cours au-delà de la limite de 3 Go du compte gratuit.' },
   { k: 'themes', name: 'Tous les thèmes de couleurs', free: 'Clair, sombre, automatique', plus: 'Tous les thèmes', text: 'Bleu galaxie, Nuit d’encre, Forêt, Ardoise, Ambre, Rose néon, Violette, Océan, Braise, Azur, Vert sauge, Rose pastel, Sable, Lavande…' },
   { k: 'slidesthemes', name: 'Thèmes signature des présentations', free: '12 thèmes', plus: '24 thèmes', text: 'Douze thèmes supplémentaires avec motif de fond et forme signature (Aurore, Granit, Lagon, Kraft, Bauhaus, Prisme, Olive, Cobalt, Pointillé, Rubis, Nuit étoilée, Menthe).' },   // 1.54
-  { k: 'ia', name: 'Intelligence artificielle', free: 'Correction pendant la frappe', plus: 'AlixoAI incluse', text: 'Pour tous : fautes de frappe et de grammaire corrigées pendant la frappe, sur l’appareil. Avec Alixo+ : AlixoAI, sur votre ordinateur et sans limite, relit tout le cours (F7), propose la mise en forme et des reformulations.' },
+  { k: 'ia', name: 'Intelligence artificielle', free: 'Correction pendant la frappe', plus: 'AlixoAI incluse', text: 'Pour tous : fautes de frappe et de grammaire corrigées pendant la frappe, sur l’appareil. Avec Alixo+ : AlixoAI relit tout le cours (F7), propose la mise en forme et des reformulations — sur votre ordinateur (sans envoi et sans limite dans ce mode) ou, avec votre accord, en ligne (avec un quota).' },
   { k: 'quizia', name: 'Alixo AI : Coco, quiz et fiches de révision', free: '—', plus: 'Inclus', text: 'Depuis une séance, une présentation, un tableur, une planche, un quiz ou un PDF : Coco, la mascotte, répond à vos questions sur le cours et peut modifier le document à votre demande (corriger, mettre en forme, compléter), avec annulation ; quiz (QCM, vrai / faux, réponses courtes) corrigés sur place ; fiches de révision colorées (à retenir, grandes idées, définitions, dates, pièges), générés par l’IA à partir de vos notes.' },
   { k: 'taches', name: 'Tâches à faire', free: '—', plus: 'Incluses', text: 'Tâches, catégories, échéances, priorités et rappel du matin, synchronisés avec le compte.' },
   { k: 'fond', name: 'Fond d’écran des documents', free: '—', plus: 'Inclus', text: 'Une image à vous (ou un dégradé) derrière vos séances, présentations, tableurs et planches, avec réglage de l’assombrissement et du flou.' },
@@ -3787,7 +3787,8 @@ function openDialog(o) {
   document.body.classList.add('has-dlg');
   ov._onClose = o.onClose || null;
   ov._opener = opener;
-  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.set-x') || e.target.closest('[data-dlg-close]')) closeDialog(ov.id); });
+  /* o.keepOnVeil : un clic sur le voile ne ferme pas la fenêtre (accord pour AlixoAI en ligne : la réponse doit être un geste net) */
+  ov.addEventListener('click', e => { if ((e.target === ov && !o.keepOnVeil) || e.target.closest('.set-x') || e.target.closest('[data-dlg-close]')) closeDialog(ov.id); });
   const card = ov.querySelector('.dlg-card');
   if (o.onMount) o.onMount(card, () => closeDialog(ov.id));
   /* focus initial : celui du module (souvent posé après 30-40 ms) l'emporte ; sinon premier champ, puis premier bouton
@@ -4292,7 +4293,7 @@ function settingsSectionHTML(k) {
         <label><input type="checkbox" role="switch" data-ai="fix" ${o.fix ? 'checked' : ''}><span><b>Proposer les corrections sous le paragraphe</b><small>Décoché : seulement le soulignement du correcteur orthographique et la relecture à la demande (✨ ou F7).</small></span></label>
         <label><input type="checkbox" role="switch" data-ai="autofix" ${o.autofix ? 'checked' : ''}><span><b>Corriger d’office les fautes de frappe simples</b><small>Lettres inversées, lettre doublée, accent oublié : quand la correction ne change qu’un mot d’une lettre, elle s’applique d’elle-même (le mot est surligné un instant, Ctrl+Z pour revenir) et le mot est appris. Les autres fautes restent proposées sous le paragraphe.</small></span></label>
       </div></div>
-    <div class="set-sect"><div class="po-label">AlixoAI${aiIsWeb() ? '' : ' sur cet ordinateur'} <span class="set-tag">Alixo+</span></div>
+    <div class="set-sect"><div class="po-label"><span id="set-ailabel">${aiSetLabel()}</span> <span class="set-tag">Alixo+</span></div>
       ${plus ? `<div id="po-aisetup">${aiSetupHTML('settings')}</div>
       <div class="set-checks" id="set-ai2" ${aiIsWeb() ? 'hidden' : ''}>
         <label><input type="checkbox" role="switch" data-ai="rephrase" ${o.rephrase ? 'checked' : ''}><span><b>Proposer des reformulations (F7)</b><small>Avec parcimonie : une phrase lourde peut être reformulée plus clairement, sans changer le sens.</small></span></label>
@@ -11118,6 +11119,10 @@ function toggleDrawPanel() { if (window.AlixoDraw) togglePanel('#drawpanel', Ali
    engine/llm-host.js, processus séparé), rien n'est envoyé en ligne, aucune limite d'utilisation. Il est téléchargé une
    fois, avec l'accord de l'utilisateur (fenêtre « Installer AlixoAI »). Sur le web : message et lien vers l'application.
    Paramètres › IA : état, profil (Standard / Léger), téléchargement, mode carte graphique / processeur, interrupteur.
+   AlixoAI en ligne (js/aicloud.js → Worker alixo-ai → Claude) : quand l'administrateur l'a ouverte (config/public.aiMode)
+   et que l'utilisateur a donné son accord (fenêtre « AlixoAI passe en ligne », au premier usage), les demandes partent
+   en ligne, avec un quota quotidien ; Paramètres › IA : accord modifiable, quota restant, « Toujours utiliser l'IA sur
+   cet ordinateur ». Les textes ci-dessous disent où tourne AlixoAI selon le moteur réellement utilisé (aiOnline()).
    ============================================================ */
 function aiCfg() { return AlixoCorr.getConfig(); }
 /* AlixoAI est active et peut répondre (modèle installé sur l'ordinateur) */
@@ -11126,8 +11131,11 @@ let aiState = null;   // { items: [{ n, id, avant, apres, regle, done }], label 
 
 function aiCorrectable(b) { return TEXT_TYPES.includes(b.type) || isFiche(b) || b.type === 'table' || b.type === 'cards'; }
 
-/* mention affichée partout où AlixoAI est proposée (Paramètres › IA, panneau, Quiz IA) */
-const AI_PRIVACY = 'AlixoAI fonctionne entièrement sur cet ordinateur : elle n’envoie vos cours à aucun service d’IA et il n’y a aucune limite d’utilisation. Seul le modèle d’IA est téléchargé, une fois.';
+/* AlixoAI en ligne (js/aicloud.js) ; aiOnline() : les demandes partent réellement en ligne (accord donné, pas de repli local) */
+const aiCloud = () => window.AlixoCloudAI || null;
+const aiOnline = () => !!(window.AlixoAI && AlixoAI.online && AlixoAI.online());
+/* mention affichée partout où AlixoAI est proposée (Paramètres › IA, panneau, Quiz IA) — moteur local ; en ligne : aiCloud().TEXTS.privacy */
+const AI_PRIVACY = 'AlixoAI fonctionne entièrement sur cet ordinateur : dans ce mode, elle n’envoie vos cours à aucun service d’IA et il n’y a aucune limite d’utilisation. Seul le modèle d’IA est téléchargé, une fois.';
 const AI_HF_PRIVACY_URL = 'https://huggingface.co/privacy';
 /* Paramètres › IA ouverts : leurs messages suffisent (pas de toast en double) */
 const aiSettingsOpen = () => { const ov = $('#setov'); return !!(ov && !ov.hidden && ov.querySelector('#po-aisetup')); };
@@ -11136,8 +11144,10 @@ const AI_PRIVACY_URL = 'https://alixoapp.com/confidentialite.html#alixoai';
 const AI_LICENSE_URL = 'https://www.apache.org/licenses/LICENSE-2.0';
 const aiEngine = () => window.AlixoEngine || null;
 const aiEng = () => (aiEngine() ? aiEngine().status() : { state: 'web', profiles: {} });
-const aiIsWeb = () => !aiEngine() || !aiEngine().local();
-const aiPrivacyHTML = () => aiIsWeb()
+/* pas de moteur local sur cet appareil (web, téléphone) ; aiIsWeb : et pas d'IA en ligne non plus */
+const aiNoLocal = () => !aiEngine() || !aiEngine().local();
+const aiIsWeb = () => aiNoLocal() && !aiOnline();
+const aiPrivacyHTML = () => aiOnline() ? `${esc(aiCloud().TEXTS.privacy)} <a class="ai-more" href="${AI_PRIVACY_URL}" target="_blank" rel="noopener">En savoir plus</a>` : aiIsWeb()
   ? `${esc(aiMsg('web'))} <a class="ai-more" href="${aiEngine() ? aiEngine().DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger'}" target="_blank" rel="noopener">Télécharger l’application Alixo</a>`
   : `${esc(AI_PRIVACY)} <a class="ai-more" href="${AI_PRIVACY_URL}" target="_blank" rel="noopener">En savoir plus</a>`;
 /* textes : une seule source, AlixoEngine.MSG (js/aiengine.js) */
@@ -11146,6 +11156,12 @@ const aiGo = n => (n / 1e9).toFixed(1).replace('.', ',') + ' Go';
 const aiPct = d => (d && d.total ? Math.min(100, Math.floor(d.received * 100 / d.total)) : 0);
 function aiStateText(st) {
   const s = aiEng();
+  if (aiOnline()) {
+    if (st === 'ready') return 'AlixoAI est prête · relecture F7, mise en forme, quiz et fiches, en ligne';
+    if (st === 'busy') return 'AlixoAI travaille…';
+    if (st === 'off') return 'AlixoAI est désactivée sur cet appareil.';
+    return aiCloud().status().error || aiCloud().MSG.unavailable;
+  }
   if (st === 'ready') return 'AlixoAI est prête · relecture F7, mise en forme, quiz et fiches, sur cet ordinateur';
   if (st === 'busy') return 'AlixoAI travaille…';
   if (st === 'loading') return aiMsg('loading');
@@ -11157,6 +11173,78 @@ function aiStateText(st) {
 }
 /* message à afficher quand AlixoAI ne peut pas répondre tout de suite (F7, mise en forme) */
 function aiNotReadyText() { const A = window.AlixoAI; return aiStateText(A ? A.state() : 'unavailable'); }
+
+/* ---------------- AlixoAI en ligne : accord explicite, quota, préférence de l'appareil ----------------
+   Fenêtre de consentement ouverte au premier usage (js/alixoai.js → AlixoCloudAI.askConsent) ou depuis Paramètres › IA.
+   Le texte est dans AlixoCloudAI.TEXTS (js/aicloud.js). Trois issues : « Activer » → true (accord enregistré sur le compte,
+   profiles/{uid}.aiOnline) ; bouton de refus → false (refus mémorisé sur l'appareil, message de confirmation) ; croix ou
+   Échap → null (rien n'est mémorisé ; la question ne revient pas d'elle-même avant le prochain lancement). Un clic sur
+   le voile ne ferme pas la fenêtre. → Promise<true | false | null> */
+function aiConsentDialog() {
+  const C = aiCloud(); if (!C) return Promise.resolve(null);
+  const T = C.TEXTS; const web = aiNoLocal();
+  return new Promise(res => {
+    let answer = null;
+    const blocks = T.paras.concat(web ? T.lastWeb : T.last);
+    /* deux boutons de même poids, aucun présélectionné : le focus va au titre de la fenêtre */
+    openDialog({ id: 'aiconsent', cls: 'ai-notice-dlg ai-consent', eyebrow: 'AlixoAI', title: esc(T.title), keepOnVeil: true,
+      body: `<div id="aicons-body"><p class="ai-notice-txt">${esc(web ? T.introWeb : T.intro)}</p>${blocks.map((t, i) => `<h3 class="ai-consent-h">${esc(T.heads[i] || '')}</h3><p class="ai-notice-txt">${esc(t)}</p>`).join('')}</div><p class="ai-notice-more"><a href="${AI_PRIVACY_URL}" target="_blank" rel="noopener">${esc(T.more)}</a></p>`,
+      foot: `<button class="cta ghost" id="aicons-no" type="button">${esc(web ? T.noWeb : T.no)}</button><button class="cta ghost" id="aicons-yes" type="button">${esc(T.yes)}</button>`,
+      onMount: (card, close) => {
+        card.setAttribute('aria-describedby', 'aicons-body');
+        const h = card.querySelector('.set-htitle'); h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch { /* */ }
+        card.querySelector('#aicons-no').addEventListener('click', () => { answer = false; close(); toast(web ? T.declinedWeb : T.declined, { duration: 7000 }); });
+        card.querySelector('#aicons-yes').addEventListener('click', () => { answer = true; close(); });
+      },
+      onClose: () => res(answer) });
+  });
+}
+if (aiCloud()) aiCloud().setAsker(aiConsentDialog);
+const aiSetLabel = () => 'AlixoAI' + (aiOnline() ? ' en ligne' : aiIsWeb() ? '' : ' sur cet ordinateur');
+/* ligne discrète de Paramètres › IA : part du quota du jour encore disponible (pourcentage calculé par le Worker, jamais
+   de montant), heure (locale) de la prochaine recharge */
+function aiQuotaText() {
+  /* refus durable en cours : jamais de pourcentage (sur « quota_user », le Worker peut annoncer jusqu'à 100 % — la
+     demande était simplement plus grosse que le reste) ; le message du refus est affiché à la place */
+  const C = aiCloud(); const q = C && !C.blocked() ? C.quota() : null; if (!q) return '';
+  const at = Date.parse(q.resetAt); const now = Date.now();
+  const next = !(at > now) ? '' : at - now < 26 * 3600000 ? ` · prochaine recharge à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : ` · prochaine recharge le ${new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  if (!q.pct) return `Quota du jour utilisé${next}`;
+  return `Quota du jour : ${q.pct} % disponible${next}`;
+}
+const aiQuotaPct = () => { const C = aiCloud(); const q = C && !C.blocked() ? C.quota() : null; return q ? q.pct : 0; };
+/* la ligne de quota et sa barre : masquées sans quota connu, et tant qu'un refus durable (quota utilisé, budget, arrêt)
+   est affiché à la place */
+const aiQuotaHidden = () => { const C = aiCloud(); return !C || !!C.blocked() || !aiQuotaText(); };
+const aiQuotaHTML = () => `<div class="ai-quota"${aiQuotaHidden() ? ' hidden' : ''}><div class="po-hint ai-quota-txt" aria-live="polite">${esc(aiQuotaText())}</div><progress class="ai-quota-bar" max="100" value="${aiQuotaPct()}" aria-label="Part du quota du jour encore disponible"></progress></div>`;
+/* un modèle d'AlixoAI est-il installé sur cet ordinateur ? */
+const aiLocalInstalled = () => !aiNoLocal() && Object.values(aiEng().profiles || {}).some(p => p && p.installed);
+/* refus durable d'AlixoAI en ligne dû au quota du compte ou au budget du service (pas un arrêt ni une panne) */
+const aiCloudLimit = () => { const C = aiCloud(); const b = C && C.active() ? C.blocked() : null; return b && (C.isQuota(b.code) || b.code === 'budget_global' || b.code === 'budget_day') ? b : null; };
+/* message persistant du bloc « Votre accord » après un retrait (jusqu'à la fermeture des Paramètres ou un nouvel accord) */
+let aiWithdrawNote = false;
+/* Paramètres › IA : bloc « Votre accord » (seulement quand l'administrateur a ouvert l'IA en ligne et qu'un compte est connecté) */
+function aiCloudHTML() {
+  const C = aiCloud(); if (!C || !C.offered()) return '';
+  const T = C.TEXTS; const agreed = C.consent() === 'yes'; const prefer = C.preferLocal(); const web = aiNoLocal();
+  let body;
+  if (agreed) {
+    const at = C.consentAt();
+    body = `<div class="po-hint ai-agreed">Vous avez accepté que vos textes soient envoyés à Claude (Anthropic).${at ? ` Accord donné le ${esc(new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : ''}</div>
+      <div class="po-row ai-keybtns"><button class="cta ghost small ai-cloudoff" type="button" aria-describedby="ai-cloudoff-help">Retirer mon accord</button></div>
+      <div class="po-hint" id="ai-cloudoff-help">${web ? 'Vaut pour tous vos appareils, tout de suite.' : 'Vaut pour tous vos appareils, tout de suite. AlixoAI continue sur cet ordinateur, sans envoi et sans limite.'}</div>`;
+  } else {
+    const note = aiWithdrawNote ? `<div class="ai-keymsg ok ai-withdrawn" role="status">${web ? 'Accord retiré.' : 'Accord retiré. AlixoAI travaille sur cet ordinateur.'}</div>` : '';
+    const hint = `<div class="po-hint">${esc(prefer ? 'AlixoAI en ligne est disponible pour votre compte, mais cet appareil utilise AlixoAI sur cet ordinateur.' : (web ? T.introWeb : T.intro) + ' Le texte concerné est alors envoyé à Claude (Anthropic) ; rien n’est envoyé sans votre accord.')}</div>`;
+    body = `${note}${hint}${prefer ? '' : `<div class="po-row ai-keybtns"><button class="pobtn ai-cloudon" type="button">${esc(T.yes)}…</button></div>`}`;
+  }
+  /* préférence de l'appareil : seulement là où l'IA peut tourner sur l'ordinateur (version PC) */
+  const pref = web ? '' : `<div class="set-checks ai-cloudpref"><label><input type="checkbox" role="switch" class="ai-preferlocal" ${prefer ? 'checked' : ''}><span><b>${esc(T.preferLocal)}</b><small>Seulement sur cet appareil : rien n’est envoyé en ligne, même si votre accord reste valable ailleurs.${prefer && !aiLocalInstalled() ? ' AlixoAI devra être installée sur cet ordinateur.' : ''}</small></span></label></div>`;
+  return `<div class="ai-cloud"><div class="po-label" style="margin-top:14px">Votre accord</div>${body}${pref}</div>`;
+}
+/* Paramètres › IA, bas de section : couper AlixoAI sur cet appareil (jamais à côté de « Installer ») */
+const aiDisableHTML = st => (st === 'nomodel' || st === 'downloading' ? '' : `<div class="ai-disable"><div class="po-row ai-keybtns"><button class="cta ghost small ai-keyremove" type="button" aria-describedby="ai-disable-help">Désactiver AlixoAI sur cet appareil</button></div><div class="po-hint" id="ai-disable-help">Coupe la relecture F7, Coco, les quiz et les fiches. La correction pendant la frappe continue.</div></div>`);
 
 /* ---------------- fenêtre unique « Installer AlixoAI » : accord explicite avant le téléchargement du modèle ----------------
    Taille, nom et licence du modèle (Qwen3, Apache 2.0), source (Hugging Face, qui reçoit l'adresse IP), choix du profil ;
@@ -11203,7 +11291,7 @@ function openAiModelDialog(preset) {
     const s = aiEng(); const p = (s.profiles || {})[profile] || {};
     const total = s.totalMem ? ` (${Math.round(s.totalMem / 1073741824)} Go de mémoire sur cet ordinateur)` : '';
     if (s.state === 'downloading' && phase !== 'err') phase = 'dl';
-    return `<p class="ai-notice-txt">AlixoAI relit vos cours (F7), propose la mise en forme et prépare quiz et fiches de révision <b>directement sur cet ordinateur</b>&nbsp;: AlixoAI n’envoie vos textes à aucun service en ligne et il n’y a aucune limite d’utilisation.</p>
+    return `<p class="ai-notice-txt">AlixoAI relit vos cours (F7), propose la mise en forme et prépare quiz et fiches de révision <b>directement sur cet ordinateur</b>&nbsp;: dans ce mode, AlixoAI n’envoie vos textes à aucun service en ligne et il n’y a aucune limite d’utilisation.</p>
       <p class="ai-notice-txt">Pour cela, Alixo télécharge <b>une seule fois</b> le modèle d’IA <b>${esc(p.name || 'Qwen3')}</b> (≈ ${aiGo(p.approxBytes || 0)}), publié par l’équipe Qwen d’Alibaba Cloud sous licence libre Apache 2.0, depuis le site Hugging Face (Hugging Face, Inc., États-Unis), qui reçoit à cette occasion l’adresse IP de l’ordinateur et la traite selon sa propre politique de confidentialité. Le fichier est vérifié avant d’être utilisé.</p>
       ${phase === 'dl' || phase === 'done' ? '' : `<div class="po-label" style="margin-top:6px">Profil${esc(total)}</div>${aiProfileTiles(Object.assign({}, s, { profile }), 'ai-profiles-dlg')}`}
       ${phase === 'dl' ? aiDlHTML(s) + '<p class="po-hint">Vous pouvez fermer cette fenêtre : le téléchargement continue (Paramètres › IA).</p>' : ''}${phase === 'dl' && s.state !== 'downloading' && (s.profiles[s.profile] || {}).installed ? `<p class="po-hint">En attendant, AlixoAI continue avec le profil ${esc((s.profiles[s.profile] || {}).label || '')}.</p>` : ''}
@@ -11275,7 +11363,7 @@ let aiLastKey = 0;
 document.addEventListener('keydown', () => { aiLastKey = Date.now(); }, { capture: true, passive: true });
 function aiOffNotice(tries) {
   try { if (localStorage.getItem('alixo.ai.off') !== '1' || localStorage.getItem(AI_OFFNOTICE_LS) === '1') return; } catch { return; }
-  if (ALIXO_PANE || aiIsWeb()) return;
+  if (ALIXO_PANE || aiNoLocal()) return;
   /* jamais par-dessus une autre fenêtre ni pendant la frappe : plus tard (au plus une quarantaine de tentatives) */
   const busy = $('.dlgov') || $('#obov') || $('#wnov') || ($('#authov') && !$('#authov').hidden) || Date.now() - aiLastKey < 5000 || !$('#popover').hidden;
   if (busy) { if ((tries || 0) < 40) setTimeout(() => aiOffNotice((tries || 0) + 1), 15000); return; }
@@ -11303,6 +11391,8 @@ function aiOffNotice(tries) {
 const AI144_FIRST = (() => { try { let t = +localStorage.getItem('alixo.v144.first'); if (!t) { t = Date.now(); localStorage.setItem('alixo.v144.first', String(t)); } return t; } catch { return Date.now(); } })();
 function aiLocalNotice144() {
   if (ALIXO_PANE || !window.AlixoNotify || !planActive(planInfo)) return;
+  /* AlixoAI en ligne ouverte par l'administrateur : cette annonce (« uniquement sur l'ordinateur, sans limite ») ne vaut plus */
+  if (aiCloud() && aiCloud().mode() === 'claude') return;
   /* abonnement souscrit après le passage de cet appareil à la 1.44 : souscrit en connaissance de cause, rien à annoncer */
   if (planInfo.since && planInfo.since > AI144_FIRST) return;
   const k = 'alixo.ai.notif144' + (window.AlixoAuth && AlixoAuth.storageSuffix ? AlixoAuth.storageSuffix() : '');
@@ -11321,20 +11411,31 @@ function aiSetupHTML(mode) {
   const s = aiEng();
   const ok = st === 'ready' || st === 'busy' || st === 'loading';
   const state = `<div class="ai-keystate ${ok ? 'ok' : ''}"><span class="ai-dot"></span>${esc(aiStateText(st))}</div>`;
-  if (st === 'web') return `${state}<div class="po-row ai-keybtns"><a class="pobtn" href="${aiEngine() ? aiEngine().DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger'}" target="_blank" rel="noopener">Télécharger l’application Alixo</a></div>`;
+  if (st === 'web') return `${state}<div class="po-row ai-keybtns"><a class="pobtn" href="${aiEngine() ? aiEngine().DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger'}" target="_blank" rel="noopener">Télécharger l’application Alixo</a></div>${mode === 'panel' ? '' : aiCloudHTML()}`;
   if (st === 'off') return `${state}<div class="po-row ai-keybtns"><button class="pobtn ai-keyon" type="button">Activer AlixoAI</button></div><div class="ai-keymsg" aria-live="polite"></div>${mode === 'panel' ? '' : `<div class="ai-privacy">${aiPrivacyHTML()}</div>`}`;
   const cur = (s.profiles || {})[s.profile] || {};
   const btns = [];
   if (st === 'nomodel') btns.push(`<button class="pobtn ai-install" type="button">Installer AlixoAI (${aiGo(cur.approxBytes || 0)})</button>`);
   if (s.download) btns.push('<button class="cta ghost small ai-dlstop" type="button">Annuler le téléchargement</button>');
-  if (st === 'unavailable') btns.push('<button class="pobtn ai-keytest" type="button">Réessayer</button>');
+  /* AlixoAI en ligne en pause pour quota ou budget : rien à « réessayer » avant la recharge ; « Réessayer » reste pour un
+     arrêt du service, une panne ou le moteur local */
+  const limit = aiCloudLimit();
+  if (st === 'unavailable' && !limit) btns.push('<button class="pobtn ai-keytest" type="button">Réessayer</button>');
+  if (st === 'unavailable' && limit && mode !== 'panel' && !aiNoLocal() && !aiLocalInstalled() && !s.download) btns.push(`<button class="pobtn ai-install" type="button">Installer AlixoAI sur cet ordinateur (${aiGo(cur.approxBytes || 0)})</button>`);
   if (mode === 'panel' && st !== 'nomodel' && st !== 'downloading') btns.push('<button class="cta ghost small ai-tosettings" type="button">Réglages d’AlixoAI</button>');
-  /* rien d'installé : pas de « Désactiver » à côté de « Installer » (deux actions opposées) */
-  if (st !== 'nomodel' && st !== 'downloading') btns.push('<button class="cta ghost small ai-keyremove" type="button">Désactiver AlixoAI</button>');
+  /* panneau : « Désactiver » reste dans la rangée (jamais à côté de « Installer ») ; Paramètres : en bas de section (aiDisableHTML) */
+  if (mode === 'panel' && st !== 'nomodel' && st !== 'downloading') btns.push('<button class="cta ghost small ai-keyremove" type="button">Désactiver AlixoAI</button>');
+  const row = btns.length ? `<div class="po-row ai-keybtns">${btns.join('')}</div>` : '';
   /* téléchargement en cours (aussi celui d'un autre profil, pendant qu'AlixoAI reste utilisable) */
   const dlOther = s.download && st !== 'downloading' ? `<div class="po-hint">Téléchargement du modèle ${esc(((s.profiles || {})[s.download.profile] || {}).label || '')} : AlixoAI l’utilisera dès qu’il sera installé.</div>` : '';
   const dl = s.download ? dlOther + aiDlHTML(s) : (s.downloadError ? `<div class="ai-keymsg err" role="alert">${esc(s.downloadError)}</div>` : '');
   if (mode === 'panel') return `${state}${dl}<div class="po-row ai-keybtns">${btns.join('')}</div><div class="ai-keymsg" aria-live="polite"></div>`;
+  /* AlixoAI en ligne : état, quota du jour, accord ; les réglages du moteur local (profil, carte graphique, modèles)
+     reviennent avec « Toujours utiliser l’IA sur cet ordinateur » ou quand l’IA en ligne n’est plus utilisée */
+  if (aiOnline()) return `${state}${aiQuotaHTML()}${dl}${row}<div class="ai-keymsg" aria-live="polite"></div>${aiCloudHTML()}${aiDisableHTML(st)}
+    <div class="ai-privacy">${aiPrivacyHTML()}</div>`;
+  /* repli en cours (quota ou budget en ligne atteint, modèle installé) : on dit pourquoi AlixoAI travaille ici */
+  const limitNote = limit && aiLocalInstalled() ? `<div class="po-hint ai-cloudlimit" role="status">${esc(limit.error)} En attendant, AlixoAI continue sur cet ordinateur.</div>` : '';
   const loaded = s.backend !== null && s.backend !== undefined && (st === 'ready' || st === 'busy');
   /* « Carte graphique » choisie mais le moteur tourne sur le processeur (carte écartée au chargement) : on le dit */
   const gpuMiss = !s.autoCpu && loaded && s.mode === 'gpu' && s.gpuCapable && s.tier === 'cpu';
@@ -11344,14 +11445,14 @@ function aiSetupHTML(mode) {
   const engineLine = loaded ? `<div class="po-hint">Moteur : ${s.tier === 'gpu' ? `carte graphique${s.devices && s.devices.length ? ' (' + esc(s.devices.join(', ')) + ')' : ''}` : `processeur${s.mode !== 'cpu' && s.rejected ? ` (carte graphique écartée : ${esc(s.rejected)})` : ''}`}</div>` : '';
   const anyInstalled = Object.values(s.profiles || {}).filter(p => p.installed);
   const cpuSel = s.mode === 'cpu' || !s.gpuCapable;   // Mac Intel : pas d'accélération graphique
-  return `${state}${dl}<div class="po-row ai-keybtns">${btns.join('')}</div><div class="ai-keymsg" aria-live="polite"></div>
+  return `${state}${limitNote}${dl}${row}<div class="ai-keymsg" aria-live="polite"></div>
     <div class="po-label" style="margin-top:14px">Profil</div>${aiProfileTiles(s)}
     <div class="po-label" style="margin-top:14px">Moteur</div>
     <div class="set-tiles ai-modes" role="radiogroup" aria-label="Moteur d’AlixoAI">
       <button type="button" class="set-tile ${!cpuSel ? 'on' : ''}" data-mode="gpu" role="radio" aria-checked="${!cpuSel}" tabindex="${!cpuSel ? 0 : -1}" ${s.gpuCapable ? '' : 'disabled'}><b>Carte graphique</b><span>${s.gpuCapable ? 'Plus rapide. Si la carte graphique ne suit pas, AlixoAI passe d’elle-même au processeur.' : 'Indisponible sur cet ordinateur : AlixoAI utilise le processeur.'}</span></button>
       <button type="button" class="set-tile ${cpuSel ? 'on' : ''}" data-mode="cpu" role="radio" aria-checked="${cpuSel}" tabindex="${cpuSel ? 0 : -1}"><b>Processeur</b><span>Nettement plus lent, mais n’utilise jamais la carte graphique.</span></button>
     </div>${gpuNote}${engineLine}
-    ${anyInstalled.length ? `<div class="po-row ai-keybtns" style="margin-top:10px">${anyInstalled.map(p => `<button class="cta ghost small ai-rmmodel" data-profile="${p.id}" type="button">Supprimer le modèle ${esc(p.label)} (${aiGo(p.bytes)})</button>`).join('')}</div>` : ''}
+    ${anyInstalled.length ? `<div class="po-row ai-keybtns" style="margin-top:10px">${anyInstalled.map(p => `<button class="cta ghost small ai-rmmodel" data-profile="${p.id}" type="button">Supprimer le modèle ${esc(p.label)} (${aiGo(p.bytes)})</button>`).join('')}</div>` : ''}${aiCloudHTML()}${aiDisableHTML(st)}
     <div class="ai-privacy">${aiPrivacyHTML()} · Modèle Qwen3 (Alibaba Cloud), <a href="${AI_LICENSE_URL}" target="_blank" rel="noopener">licence Apache 2.0</a>.</div>`;
 }
 function bindAiSetup(root, mode) {
@@ -11372,25 +11473,35 @@ function bindAiSetup(root, mode) {
     if (key) { const f = root.querySelector(key); if (f) f.focus(); }
   };
   /* nouvel affichage quand l'état change ; pendant le téléchargement, seule la barre avance */
-  const sig = () => { const s = aiEng(); return [A.state(), s.profile, s.mode, s.autoCpu, s.backend, Object.values(s.profiles || {}).map(p => p.installed).join(), s.downloadError, s.download ? s.download.profile : '', s.tier, s.rejected].join('|'); };
+  const C = aiCloud();
+  const fillQuota = () => { const q = root.querySelector('.ai-quota'); if (!q) return; q.hidden = aiQuotaHidden(); const t = q.querySelector('.ai-quota-txt'); if (t && t.textContent !== aiQuotaText()) t.textContent = aiQuotaText(); const bar = q.querySelector('.ai-quota-bar'); if (bar) bar.value = aiQuotaPct(); };
+  /* Paramètres rouverts : le message « Accord retiré » d'une ouverture précédente ne revient pas */
+  if (!root.dataset.aiBound && aiWithdrawNote) { aiWithdrawNote = false; const n = root.querySelector('.ai-withdrawn'); if (n) n.remove(); }
+  const sig = () => { const s = aiEng(); const bk = C ? C.blocked() : null; return [C ? [aiOnline(), C.offered(), C.consent(), C.preferLocal(), C.status().error, bk ? bk.code : '', C.consentAt(), aiWithdrawNote].join() : '', A.state(), s.profile, s.mode, s.autoCpu, s.backend, Object.values(s.profiles || {}).map(p => p.installed).join(), s.downloadError, s.download ? s.download.profile : '', s.tier, s.rejected].join('|'); };
   const onEv = () => {
     if (!root.isConnected) { document.removeEventListener('alixo-ai-engine', onEv); document.removeEventListener('alixo-ai', onEv); return; }
     if (root.dataset.aiSig !== sig()) { root.dataset.aiSig = sig(); rerender(); return; }
-    aiDlUpdate(root);
+    aiDlUpdate(root); fillQuota();
     const ks = root.querySelector('.ai-keystate'); if (ks && A.state() === 'downloading') ks.lastChild.textContent = aiStateText('downloading');
   };
   if (!root.dataset.aiBound) { root.dataset.aiBound = '1'; document.addEventListener('alixo-ai-engine', onEv); document.addEventListener('alixo-ai', onEv); }
   root.dataset.aiSig = sig();
   aiRadioKeys(root);
   /* le toast d'il y a un instant (même message que l'état affiché ici) n'est pas répété par-dessus les Paramètres */
-  if (mode === 'settings') { const t = $('#toast'); if (t && !t.hidden && t.textContent === aiStateText(A.state())) t.hidden = true; }
+  if (mode === 'settings') { const t = $('#toast'); if (t && !t.hidden && t.textContent === aiStateText(A.state())) t.hidden = true; const lab = $('#set-ailabel'); if (lab && lab.textContent !== aiSetLabel()) lab.textContent = aiSetLabel(); }
   const on = (sel, fn) => root.querySelectorAll(sel).forEach(b => b.addEventListener('click', fn));
+  /* AlixoAI en ligne : quota relu une fois à l'ouverture des Paramètres, accord et préférence de l'appareil */
+  if (C && mode === 'settings' && aiOnline() && !root.dataset.aiQuota) { root.dataset.aiQuota = '1'; C.check().then(() => { if (root.isConnected) fillQuota(); }); }
+  on('.ai-cloudon', async () => { const yes = await C.askConsent(); if (yes) { aiWithdrawNote = false; toast('AlixoAI en ligne est activée'); } rerender(); });
+  /* retrait de l'accord : sans confirmation, effet immédiat ; le message reste affiché dans le bloc (pas de toast fugitif) */
+  on('.ai-cloudoff', () => { C.setConsent(false); aiWithdrawNote = true; rerender(); const f = root.querySelector('.ai-cloudon, .ai-preferlocal'); if (f) f.focus(); });
+  root.querySelectorAll('.ai-preferlocal').forEach(c => c.addEventListener('change', () => { C.setPreferLocal(c.checked); toast(c.checked ? 'AlixoAI restera sur cet ordinateur' : 'AlixoAI peut de nouveau travailler en ligne sur cet appareil'); rerender(); const f = root.querySelector('.ai-preferlocal'); if (f) f.focus(); }));
   on('.ai-keyon', () => { A.setEnabled(true); toast('AlixoAI activée'); rerender(); });
   on('.ai-keyremove', () => { A.setEnabled(false); toast('AlixoAI désactivée — la correction pendant la frappe continue'); rerender(); });
   on('.ai-install', () => openAiModelDialog());
   on('.ai-dlstop', () => { if (E) E.cancelDownload(); });
   on('.ai-tosettings', () => openSettings('ia'));
-  on('.ai-keytest', async e => { const b = e.currentTarget; b.disabled = true; if (E) await E.retry(); setMsg('Démarrage d’AlixoAI…', ''); const r = await aiTestConfig(); if (r.ok) { setMsg('AlixoAI répond ✓', 'ok'); setTimeout(rerender, 600); } else { setMsg(r.error, 'err'); b.disabled = false; } });
+  on('.ai-keytest', async e => { const b = e.currentTarget; b.disabled = true; if (E && !aiOnline()) await E.retry(); setMsg(aiOnline() ? 'Vérification d’AlixoAI…' : 'Démarrage d’AlixoAI…', ''); const r = await aiTestConfig(); if (r.ok) { setMsg('AlixoAI répond ✓', 'ok'); setTimeout(rerender, 600); } else { setMsg(r.error, 'err'); b.disabled = false; } });
   on('.ai-gpuretry', async () => { if (E) await E.setPrefs({ mode: 'gpu' }); toast('AlixoAI réessaiera la carte graphique à la prochaine demande'); rerender(); });
   on('[data-mode]', async e => { const m = e.currentTarget.dataset.mode; if (E) await E.setPrefs({ mode: m }); toast(m === 'cpu' ? 'AlixoAI utilisera le processeur' : 'AlixoAI utilisera la carte graphique'); rerender(); });
   /* profil non installé : la fenêtre d'installation, profil présélectionné ; le profil actif ne change qu'une fois le
@@ -11452,11 +11563,11 @@ const AI_TASK_LABEL = { correct: 'AlixoAI relit…', style: 'AlixoAI met en form
     if (!bar) {
       bar = document.createElement('div'); bar.id = 'ai-loadbar';
       bar.innerHTML = '<span class="ai-lbico" aria-hidden="true">✨</span><span class="ai-lbtext" role="status"></span><i class="ai-lbbar indet" aria-hidden="true"><b></b></i><button type="button" class="ai-lbcancel" aria-label="Annuler la demande">Annuler</button>';
-      bar.querySelector('.ai-lbcancel').addEventListener('click', () => { if (aiEngine()) aiEngine().cancelVisible(); });
+      bar.querySelector('.ai-lbcancel').addEventListener('click', () => { if (aiEngine()) aiEngine().cancelVisible(); if (aiCloud()) aiCloud().cancelVisible(); });
       document.body.appendChild(bar);
     }
     /* processeur : une réponse peut prendre une ou deux minutes, on le dit (pas de durée chiffrée sans mesure) */
-    const slow = aiEng().tier === 'cpu' ? ' — sur le processeur, cela peut prendre une ou deux minutes' : '';
+    const slow = !aiOnline() && aiEng().tier === 'cpu' ? ' — sur le processeur, cela peut prendre une ou deux minutes' : '';
     const t = bar.querySelector('.ai-lbtext'); const label = (s.state === 'loading' ? 'AlixoAI se prépare…' : (AI_TASK_LABEL[s.task] || 'AlixoAI travaille…')) + slow;
     if (t.textContent !== label) t.textContent = label;
     bar.hidden = false;
@@ -15041,7 +15152,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Barre d’outils personnalisable (Paramètres › Barre d’outils), correcteur appuyé sur un dictionnaire complet, Verdana et une police par séance, fenêtre du plan et page des partages redessinées. Vos spécialités restent enregistrées.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'AlixoAI en ligne se prépare pour les abonnés Alixo+ : un mode facultatif, sur votre accord, qui ouvrira progressivement ; d’ici là, AlixoAI continue sur votre ordinateur. Quitter une entreprise retire sa licence, et une clé d’activation Alixo+ s’applique en une seule opération.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

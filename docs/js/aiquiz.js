@@ -241,7 +241,7 @@ window.AlixoAIQuiz = (() => {
         ${row('level', 'Niveau', LEVELS.map(([k, lab, hint]) => pill('level', k, lab, k === opts.level, `<i class="aq-dot" style="--c:${LEVEL_DOT[k]}"></i>`, hint)).join(''))}
       </div></div>
       <div class="aq-foot">
-        <p class="aq-note"><span class="aq-lock">${I.lock}</span><span>Le quiz est construit à partir de ce document, sur cet appareil : rien n’est envoyé à un service d’IA. <a href="https://alixoapp.com/confidentialite.html#alixoai" target="_blank" rel="noopener">En savoir plus</a>${s.cut ? ' Document très long : seul le début est lu.' : ''}</span></p>
+        <p class="aq-note"><span class="aq-lock">${I.lock}</span><span>${window.AlixoAI && AlixoAI.online && AlixoAI.online() && window.AlixoCloudAI ? 'Le quiz est construit à partir de ce document. ' + AlixoCloudAI.TEXTS.privacy : 'Le quiz est construit à partir de ce document, sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA.'} <a href="https://alixoapp.com/confidentialite.html#alixoai" target="_blank" rel="noopener">En savoir plus</a>${s.cut ? ' Document très long : seul le début est lu.' : ''}</span></p>
         <div class="aq-fright"><span class="aq-sum">${summary()}</span><button type="button" class="aq-go" data-aq="go">Générer le quiz${I.arrow}</button></div>
       </div>
     </div>`;

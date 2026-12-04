@@ -173,6 +173,14 @@ window.AlixoCoco = (() => {
     const docEl = p.querySelector('.coco-doc'); if (docEl) docEl.textContent = `· ${s.title} · ${s.nWords.toLocaleString('fr-FR')} mot${s.nWords > 1 ? 's' : ''}${s.cut ? ' (début lu)' : ''}`;
     const st = window.AlixoAI ? AlixoAI.state() : 'web';
     const dot = p.querySelector('.coco-state');
+    /* mention sous la zone de saisie : où répond AlixoAI — en ligne quand js/aicloud.js est actif (et pas en repli sur le
+       moteur local), sur cet ordinateur dans la version PC, sinon (web, téléphone) dans l'application pour Windows et Mac */
+    const pv = p.querySelector('.coco-privacy');
+    if (pv && pv.firstChild && pv.firstChild.nodeType === 3) {
+      const E = window.AlixoEngine; const noLocal = !E || !E.local || !E.local();
+      const t = (aiOnline() ? AlixoCloudAI.TEXTS.privacy : noLocal ? ((E && E.MSG && E.MSG.web) || 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.') : 'AlixoAI répond sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA.') + ' ';
+      if (pv.firstChild.textContent !== t) pv.firstChild.textContent = t;
+    }
     if (dot) { const lab = st === 'ready' ? 'AlixoAI prête' : st === 'busy' || st === 'loading' ? 'AlixoAI travaille…' : st === 'web' ? 'AlixoAI : application Windows / Mac' : st === 'off' ? 'AlixoAI désactivée' : st === 'nomodel' ? 'AlixoAI à installer' : st === 'downloading' ? 'AlixoAI en cours de téléchargement' : 'AlixoAI indisponible'; dot.dataset.state = st; dot.title = lab; dot.setAttribute('aria-label', lab); }
   }
   /* les cartes Fiche / Quiz (hors du fil, toujours visibles) : compactes dès que le fil dépasse deux messages */
@@ -206,15 +214,20 @@ window.AlixoCoco = (() => {
     syncSend(s); syncMascot();
     scrollBottom(true);
   }
-  /* 1.44 : AlixoAI tourne sur l'ordinateur — modèle à installer, version web (lien vers l'application), désactivée ou en pause */
+  const aiOnline = () => !!(window.AlixoAI && AlixoAI.online && AlixoAI.online() && window.AlixoCloudAI);
+  /* 1.44 : AlixoAI tourne sur l'ordinateur — modèle à installer, version web (lien vers l'application), désactivée ou en pause.
+     AlixoAI en ligne proposée mais refusée (ou écartée sur cet appareil) : les textes du moteur local restent vrais, avec
+     un rappel « Paramètres › IA » pour changer d'avis ; AlixoAI en ligne indisponible (quota, budget) : le motif s'affiche. */
   function noAiHTML() {
     const st = window.AlixoAI ? AlixoAI.state() : 'web';
     const E = window.AlixoEngine;
     const settings = `<button class="cta ghost small" type="button" data-aq="settings">${I.gear}<span>Paramètres › IA</span></button>`;
-    if (st === 'web') return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${esc(E ? E.MSG.web : 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.')}</b><p>Coco, le quiz et la fiche de révision sont préparés par AlixoAI directement sur l’ordinateur, sans rien envoyer à un service d’IA et sans limite d’utilisation.</p><a class="cta small" href="${esc(E ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener"><span>Télécharger l’application Alixo</span>${I.arrow}</a></div>`;
+    const offered = !!(window.AlixoCloudAI && AlixoCloudAI.offered());
+    if (st === 'web' && offered) return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>AlixoAI en ligne n’est pas utilisée sur cet appareil.</b><p>Avec votre accord, Coco, le quiz et la fiche de révision peuvent être préparés en ligne : le texte concerné est alors envoyé à Claude (Anthropic). Le choix se fait dans Paramètres › IA.</p>${settings}</div>`;
+    if (st === 'web') return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${esc(E ? E.MSG.web : 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.')}</b><p>Coco, le quiz et la fiche de révision sont préparés par AlixoAI directement sur l’ordinateur : dans ce mode, rien n’est envoyé à un service d’IA et il n’y a pas de limite d’utilisation.</p><a class="cta small" href="${esc(E ? E.DOWNLOAD_URL : 'https://alixoapp.com/index.html?site#telecharger')}" target="_blank" rel="noopener"><span>Télécharger l’application Alixo</span>${I.arrow}</a></div>`;
     const es = E ? E.status() : {}; const ep = (es.profiles || {})[es.profile] || {};
     const size = ep.approxBytes ? ` (${(ep.approxBytes / 1e9).toFixed(1).replace('.', ',')} Go)` : '';
-    if (st === 'nomodel' || st === 'downloading') return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${st === 'downloading' ? 'AlixoAI est en cours de téléchargement.' : 'AlixoAI n’est pas encore installée sur cet ordinateur.'}</b><p>${st === 'downloading' ? 'Coco sera disponible dès la fin du téléchargement (Paramètres › IA pour suivre la progression).' : 'Un seul téléchargement suffit : ensuite, tout se passe sur l’ordinateur, sans rien envoyer à un service d’IA et sans limite d’utilisation.'}</p><div class="coco-eacts"><button type="button" class="cta small" data-aq="install">${ICON}<span>${st === 'downloading' ? 'Voir le téléchargement' : 'Installer AlixoAI' + size}</span></button>${settings}</div></div>`;
+    if (st === 'nomodel' || st === 'downloading') return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${st === 'downloading' ? 'AlixoAI est en cours de téléchargement.' : 'AlixoAI n’est pas encore installée sur cet ordinateur.'}</b><p>${st === 'downloading' ? 'Coco sera disponible dès la fin du téléchargement (Paramètres › IA pour suivre la progression).' : 'Un seul téléchargement suffit : ensuite, tout se passe sur l’ordinateur ; dans ce mode, rien n’est envoyé à un service d’IA et il n’y a pas de limite d’utilisation.'}</p><div class="coco-eacts"><button type="button" class="cta small" data-aq="install">${ICON}<span>${st === 'downloading' ? 'Voir le téléchargement' : 'Installer AlixoAI' + size}</span></button>${settings}</div></div>`;
     return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>AlixoAI n’est pas disponible pour le moment.</b><p>${esc((window.AlixoAI && !AlixoAI.enabled()) ? 'Elle a été désactivée dans les Paramètres › IA (Activer).' : (window.AlixoAI ? AlixoAI.available().reason : ''))}</p>${settings}</div>`;
   }
   const emptyHTML = s => (window.AlixoCocoTools && AlixoCocoTools.facadeOf(s.d)

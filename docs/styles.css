@@ -1612,7 +1612,8 @@ body.printing .cards-tools { display: none !important; }
 .ai-setuptitle { font-size: 14px; font-weight: 700; padding: 8px 2px 4px; }
 .ai-keystate { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); padding: 6px 8px; border-radius: 6px; background: var(--bg); margin: 4px 0 8px; line-height: 1.4; }
 .ai-keystate .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
-.ai-keystate.ok { color: var(--ok); }
+/* état « prête » : la pastille porte le vert, le texte reste en --ink (contraste d'au moins 4,5:1 sur le fond) */
+.ai-keystate.ok { color: var(--ink); }
 .ai-keystate.ok .ai-dot { background: var(--ok); }
 .ai-steps { margin: 4px 0 10px 18px; padding: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
 .ai-steps li { margin-bottom: 6px; }
@@ -1650,6 +1651,31 @@ body.printing .cards-tools { display: none !important; }
 .ai-nowrap { white-space: nowrap; }
 .ai-privacy a, .ai-notice-more a, .ai-notice-txt a { color: color-mix(in srgb, var(--tint) 70%, var(--ink)); }
 .ai-profiles .set-tile:focus-visible, .ai-modes .set-tile:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+/* AlixoAI en ligne — Paramètres › IA : quota du jour (texte + barre de 4 px), bloc « Votre accord », désactivation */
+.ai-quota { margin: 0 0 8px; }
+.ai-quota[hidden], .ai-disable[hidden] { display: none; }
+.ai-quota-bar { display: block; width: 100%; max-width: 320px; height: 4px; margin-top: 5px; border: 0; border-radius: 999px; overflow: hidden; background: var(--hover); color: var(--tint); accent-color: var(--tint); -webkit-appearance: none; appearance: none; }
+.ai-quota-bar::-webkit-progress-bar { background: var(--hover); border-radius: 999px; }
+.ai-quota-bar::-webkit-progress-value { background: var(--tint); border-radius: 999px; }
+.ai-quota-bar::-moz-progress-bar { background: var(--tint); border-radius: 999px; }
+.ai-cloud .ai-agreed { color: var(--ink); }
+.ai-cloud .ai-keybtns + .po-hint, .ai-disable .ai-keybtns + .po-hint { margin-top: 6px; }
+.ai-cloud .ai-withdrawn { margin: 0 0 8px; }
+.ai-cloudlimit { color: var(--ink); margin: 0 0 8px; }
+.ai-disable { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ai-disable .ai-keybtns { margin-top: 0; }
+/* AlixoAI en ligne — fenêtre d'accord : largeur de lecture, texte en --ink, un intertitre par bloc ; le titre reçoit le
+   focus à l'ouverture (aucun bouton présélectionné), sans contour : lui seul */
+.dlg-card.ai-consent { width: min(600px, 94vw); }
+.ai-consent .ai-notice-txt { color: var(--ink); }
+.ai-consent h3 { font-size: 13px; font-weight: 650; margin: 14px 0 4px; color: var(--ink); }
+.ai-consent .ai-notice-more { margin-top: 14px; }
+.ai-consent .set-htitle:focus { outline: none; }
+.ai-consent .dlg-foot { flex: none; }
+@media (max-width: 520px) {
+  .ai-consent .dlg-foot { flex-direction: column; align-items: stretch; }
+  .ai-consent .dlg-foot .cta { width: 100%; min-height: 44px; }
+}
 
 /* impression : fonds opaques (les transparences sortaient en noir dans certains PDF) */
 @media print {

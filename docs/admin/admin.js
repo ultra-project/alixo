@@ -109,7 +109,7 @@
 
   /* ---------------- navigation ----------------
      refonte 2026 : barre latérale (tiroir sur tablette / téléphone) + barre d'onglets en bas sur téléphone ; les deux portent data-view */
-  const TITLES = { dash: 'Tableau de bord', users: 'Utilisateurs', msg: 'Messages', ann: 'Annonces et version', codes: 'Clés Alixo+', orgs: 'Entreprises', workspace: 'Workspace', keys: 'Accès IA', db: 'Base de données', admins: 'Administrateurs' };
+  const TITLES = { dash: 'Tableau de bord', users: 'Utilisateurs', msg: 'Messages', ann: 'Annonces et version', codes: 'Clés Alixo+', orgs: 'Entreprises', workspace: 'Workspace', keys: 'IA', db: 'Base de données', admins: 'Administrateurs' };
   function showView(name) {
     $$('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === name));
     /* « Plus » (téléphone) reste allumé pour les vues qui ne sont pas dans la barre d'onglets */
@@ -119,6 +119,9 @@
     drawer(false); window.scrollTo(0, 0);
     if (name === 'db' && typeof dbEnsure === 'function') dbEnsure();
     if (name === 'msg' && typeof msgEnsure === 'function') msgEnsure();
+    if (name === 'keys' && typeof aiEnsure === 'function') aiEnsure();
+    /* retour au tableau de bord : la carte AlixoAI reflète le dernier état lu dans la vue « IA » (arrêt, mode) */
+    if (name === 'dash' && me && typeof renderDash === 'function') renderDash();
   }
   const drawer = open => { document.body.classList.toggle('drawer', !!open); $('#scrim').hidden = !open; };
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) showView(b.dataset.view); });
@@ -158,7 +161,7 @@
     unsubs.push(db.collection('keys').onSnapshot(s => { state.assigned = new Map(s.docs.map(d => [d.id, d.data()])); renderAll(); }, err => toast('Clés attribuées : ' + err.message)));
     unsubs.push(db.collection('plans').onSnapshot(s => { state.plans = new Map(s.docs.map(d => [d.id, d.data()])); renderAll(); }, err => toast('Alixo+ : ' + err.message + ' (règles Firestore à redéployer : collection plans)')));
     unsubs.push(db.collection('config').doc('aikeys').onSnapshot(s => { state.keysDoc = s.exists ? s.data() : { keys: [] }; if (!Array.isArray(state.keysDoc.keys)) state.keysDoc.keys = []; renderKeys(); renderUsers(); renderDash(); }, err => toast('Réservoir de clés : ' + err.message)));
-    unsubs.push(db.collection('config').doc('public').onSnapshot(s => { state.pub = s.exists ? s.data() : {}; renderAnn(); renderDash(); }, err => toast('Config publique : ' + err.message)));
+    unsubs.push(db.collection('config').doc('public').onSnapshot(s => { state.pub = s.exists ? s.data() : {}; renderAnn(); renderDash(); aiPubChanged(); }, err => toast('Config publique : ' + err.message)));
     unsubs.push(db.collection('codes').onSnapshot(s => { state.codes = s.docs.map(d => Object.assign({ code: d.id }, d.data())); renderCodes(); renderDash(); }, err => toast('Clés Alixo+ : ' + err.message + ' (règles Firestore à redéployer ?)')));
     unsubs.push(db.collection('admins').onSnapshot(s => { state.admins = s.docs.map(d => Object.assign({ uid: d.id }, d.data())); renderAdmins(); renderDash(); }, err => toast('Administrateurs : ' + err.message)));
     /* 1.32 : entreprises Alixo Business + tous leurs membres (requête de groupe de collections) */
@@ -228,7 +231,7 @@
     const freeCodes = state.codes.filter(c => !c.usedBy).length;
     const mini = (tone, ic, v, l, go) => `<div class="card mini-t" ${go}><span class="tl-ic t-${tone}"><svg class="ic"><use href="#i-${ic}"/></svg></span><div><b>${v}</b><span>${l}</span></div></div>`;
     $('#dash-tiles').innerHTML = mini('blue', 'clock', nf(actToday), 'actifs aujourd’hui', '') + mini('green', 'users', nf(act7), 'actifs sur 7 jours', '') + mini('red', 'ban', nf(P.filter(p => p.disabled).length), 'suspendus', '') +
-      mini('amber', 'mega', nf(anns), 'annonces actives', '') + mini('violet', 'ticket', nf(freeCodes), 'clés Alixo+ libres', '') + mini('gray', 'shield', nf(state.admins.length), 'admins', '');
+      mini('amber', 'mega', nf(anns), 'annonces actives', '') + mini('violet', 'ticket', nf(freeCodes), 'clés Alixo+ libres', '') + mini('gray', 'shield', nf(state.admins.length), 'admins', '') + aiDashTile(mini);
     /* versions */
     const vers = {}; P.forEach(p => { if (p.version) vers[p.version] = (vers[p.version] || 0) + 1; });
     const top = Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 6), max = top.length ? top[0][1] : 1, latest = state.pub.latestVersion || '';
@@ -463,7 +466,11 @@
   $('#umenu').addEventListener('click', e => { const b = e.target.closest('[data-mact]'); if (!b) return; const p = state.profiles.find(x => x.uid === menuFor); closeMenu(); if (p) userAction(b.dataset.mact, p); });
   document.addEventListener('click', e => { if (!$('#umenu').hidden && !e.target.closest('#umenu, [data-umenu]')) closeMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
-  window.addEventListener('scroll', () => { if (!matchMedia('(max-width: 760px)').matches) closeMenu(); }, true);
+  window.addEventListener('scroll', () => {
+    /* le focus posé sur un bouton « ⋯ » du tableau d'usage peut faire défiler sa carte de quelques pixels : ce défilement-là ne ferme pas le menu qui vient de s'ouvrir */
+    if (performance.now() - (aiOpenMenu.at || 0) < 250) return;
+    if (!matchMedia('(max-width: 760px)').matches) closeMenu();
+  }, true);
   window.addEventListener('resize', closeMenu);
   $('#users-tbl').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-uid]'); if (!tr) return;
@@ -537,6 +544,420 @@
     modal(`<h3>Stockage de ${esc(p.email || p.uid)}</h3><div id="st-body" class="storage">${st
       ? `<p><b>${fmtBytes(st.total)}</b> dans la base (${((st.total || 0) / 1073741824).toFixed(3).replace('.', ',')} Go)</p><p>Cours : <b>${st.nDocs ?? '—'}</b> séances · ${fmtBytes(st.docs)}<br>Images : ${fmtBytes(st.imgs)}<br>Fichiers : <b>${st.nFiles ?? '—'}</b> · ${fmtBytes(st.files)}</p><p class="muted small">Tailles calculées par l’application le ${when(st.at)}. Le contenu des cours n’est pas accessible depuis le panneau.</p>`
       : '<p class="muted">Pas encore de mesure : l’application (1.26 ou plus récente) envoie les tailles à sa prochaine ouverture.</p>'}</div><div class="modal-foot"><button class="btn ghost" data-close>Fermer</button></div>`);
+  }
+
+
+  /* ---------------- IA : AlixoAI en ligne (Worker alixo-ai, dossier ai/) ----------------
+     Vue « IA » : état du service, mode Claude / IA locale, arrêt d'urgence, plafond, budget du mois (GET /admin/summary),
+     usage du jour par compte (GET /admin/usage?day=), comptes bloqués, effacement des données d'usage (POST /admin/erase),
+     journal du serveur (GET /admin/audit).
+     Réglages : POST /admin/config avec UN seul champ ({ mode } | { halt } | { capUsd } | { spendLimitConfirmed } |
+     { unblock }). Les réactivations et l'effacement exigent une connexion de moins de 5 minutes (401 reauth → fenêtre de
+     reconnexion puis nouvel essai).
+     Le Worker est appelé avec le jeton Firebase de l'administrateur. Son adresse est ÉPINGLÉE dans le code livré :
+     AI_HOSTS, liste exacte d'URL, la même que dans app/js/aicloud.js et app/js/cloudconfig.js. config/public.aiApi ne
+     sert qu'à choisir une adresse de cette liste : un compte administrateur compromis peut couper le service ou choisir
+     une autre adresse de la liste, pas envoyer ce jeton ailleurs. À RENSEIGNER AU DÉPLOIEMENT ; liste vide : vue inactive.
+     Développement : un Worker local déclaré dans firebase-config.js (ALIXO_AI.api), seulement quand ce panneau est
+     lui-même servi depuis localhost.
+     Tout ce qui vient du Worker ou de Firestore est inséré par textContent ; les montants (nano-dollars) sont convertis
+     en nombres avant affichage. L'e-mail d'un compte ne s'affiche que sur action (menu « ⋯ »), et la consultation est
+     inscrite au journal. Les anciennes collections keys/{uid} et config/aikeys ne servent pas ici. */
+  const AI_HOSTS = Object.freeze(['https://alixo-ai.fayzekadox19.workers.dev']);
+  const aiS = { summary: null, usage: null, day: '', loading: false, err: '', at: 0, emails: new Set(), month: null, days: new Map(), ready: false, base: '', busy: false, sort: { key: 'spent', dir: -1 }, audit: null, auditErr: '' };
+  let aiMenuUid = null;   // compte dont le menu « ⋯ » du tableau d'usage est ouvert
+  const aiTidy = u => String(u || '').trim().replace(/\/+$/, '');
+  const aiDevApi = () => { const loc = aiTidy(window.ALIXO_AI && window.ALIXO_AI.api); let dev = false; try { dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname); } catch { /* */ } return dev && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(loc) ? loc : ''; };
+  const aiBase = () => {
+    const pub = aiTidy(state.pub.aiApi);
+    if (AI_HOSTS.includes(pub)) return pub;
+    const loc = aiTidy(window.ALIXO_AI && window.ALIXO_AI.api);
+    return aiDevApi() || (AI_HOSTS.includes(loc) ? loc : AI_HOSTS[0] || '');
+  };
+  const AI_NO_API = 'Aucune adresse de serveur IA utilisable : elle doit figurer dans la liste AI_HOSTS de l’application et de ce panneau (à renseigner au déploiement). AlixoAI en ligne reste inactive.';
+  const AI_ERR = {
+    reauth: 'Reconnectez-vous pour confirmer cette action.', admin: 'Réservé aux administrateurs.', origin: 'Ce panneau n’est pas autorisé par le serveur IA (ADMIN_ORIGINS du Worker).',
+    rate: 'Trop de demandes : réessayez dans une minute.', auth: 'Session expirée : reconnectez-vous.', spend_limit_unconfirmed: 'Confirmez d’abord la limite de dépense réglée dans la Console Anthropic (case « Avant d’ouvrir Claude »).',
+    ai_off: 'Le serveur IA n’est pas prêt (clé Anthropic, registre ou configuration).', bad_request: 'Demande refusée par le serveur IA.', not_found: 'Cette fonction n’existe pas sur le serveur IA déployé (version plus ancienne ?).'
+  };
+  async function aiCall(method, path, body) {
+    const base = aiBase();
+    if (!base) { const e = new Error(AI_NO_API); e.code = 'no_api'; throw e; }
+    const headers = { authorization: 'Bearer ' + await me.getIdToken() };
+    if (body) headers['content-type'] = 'application/json';
+    let res;
+    try { res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); }
+    catch { const e = new Error('Serveur IA injoignable (hors ligne, ou origine de ce panneau non autorisée par le Worker).'); e.code = 'network'; throw e; }
+    let j; try { j = await res.json(); } catch { j = {}; }
+    if (!res.ok) { const code = j && typeof j.code === 'string' ? j.code : ''; const e = new Error(AI_ERR[code] || `Le serveur IA a répondu ${res.status}.`); e.code = code; e.status = res.status; throw e; }
+    return j && typeof j === 'object' ? j : {};
+  }
+  /* nombres venus du Worker : toujours convertis (jamais insérés tels quels) */
+  const aiN = v => (Number.isFinite(+v) && +v >= 0 ? +v : 0);
+  const aiUsd = n => (aiN(n) / 1e9).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: aiN(n) > 0 && aiN(n) < 1e8 ? 4 : 2 }) + ' $';
+  const aiPct = (a, b) => (aiN(b) > 0 ? Math.min(999, Math.round(aiN(a) * 1000 / aiN(b)) / 10) : 0);
+  const aiPctTxt = v => String(v).replace('.', ',') + ' %';
+  const AI_HALT = { admin: 'arrêt décidé par un administrateur', cost_overrun: 'coût réel supérieur à la somme réservée', model_mismatch: 'modèle inattendu dans une réponse', input_too_large: 'entrée de plus de 100 000 tokens', spend_limit: 'limite de dépense atteinte chez Anthropic', billing: 'problème de facturation chez Anthropic', auth: 'clé Anthropic refusée', permission: 'accès refusé par Anthropic', usage_unreadable: 'décompte de tokens illisible dans une réponse (comptée au pire cas)' };
+  /* mode « Claude » choisi mais service fermé côté Worker : motif court (l'état en tête de carte ne dit pas « En service »).
+     '' : rien ne l'empêche. Un arrêt (halted) est traité à part. */
+  const aiDownWhy = s => (!s || s.mode !== 'claude' ? '' : s.kill ? 'arrêt forcé sur le Worker (AI_KILL = 1)' : s.keyReady === false ? 'clé Anthropic absente du Worker' : !(aiN(s.capN) > 0) ? 'plafond du mois à 0 $' : '');
+  const aiTone = p => (p >= 95 ? 'danger' : p >= 80 ? 'high' : p >= 50 ? 'warn' : 'ok');
+  const aiToday = () => new Date().toISOString().slice(0, 10);
+  const aiPut = (sel, t, cls) => { const m = $(sel); m.textContent = t || ''; m.className = m.className.split(' ').filter(c => c && c !== 'ok' && c !== 'err').concat(cls ? [cls] : []).join(' '); };
+  const aiSetMsg = (t, cls) => aiPut('#ai-msg', t, cls);
+  /* messages du tableau d'usage : sous son en-tête, pas dans la carte « Moteur » */
+  const aiUseMsg = (t, cls) => aiPut('#ai-usemsg', t, cls);
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+  /* dates : « 4 déc. », « 00:02 », jour UTC en toutes lettres, « 1er » */
+  const aiFirst = t => String(t).replace(/^(\D*)1 /, '$11er ');
+  const aiDayShort = t => aiFirst(new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }));
+  const aiHm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const aiUtc = (day, o) => aiFirst(new Date(day + 'T00:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)));
+  const aiMonthName = m => (/^\d{4}-\d{2}/.test(String(m || '')) ? new Date(String(m).slice(0, 7) + '-01T00:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' }) : '—');
+  const aiStamp = at => { const t = typeof at === 'number' ? at : Date.parse(String(at || '')); return Number.isFinite(t) && t > 0 ? t : 0; };
+
+  /* carte du tableau de bord (renderDash) */
+  function aiDashTile(mini) {
+    const s = aiS.summary;
+    if (!s) return mini('gray', 'spark', '—', aiBase() ? 'AlixoAI en ligne : chargement…' : 'AlixoAI en ligne : non configurée', 'data-goto="keys" role="button" tabindex="0"');
+    const p = aiPct(aiN(s.spentN) + aiN(s.reservedN), s.capN);
+    const down = !s.halted && !!aiDownWhy(s);
+    const lab = s.halted ? 'AlixoAI en ligne : arrêtée' : down ? 'AlixoAI en ligne : indisponible' : s.mode === 'claude' ? 'Budget AlixoAI du mois (Claude)' : 'Budget AlixoAI du mois (IA locale)';
+    return mini(s.halted || down || p >= 95 ? 'red' : p >= 50 ? 'amber' : 'green', 'spark', aiPctTxt(p), lab, 'data-goto="keys" role="button" tabindex="0"');
+  }
+
+  function aiRender() {
+    const s = aiS.summary; const base = aiBase();
+    const warns = []; const warn = (t, cls) => warns.push([t, cls || '']);
+    $('#ai-stamp').textContent = aiS.at ? 'Mis à jour à ' + aiHm(aiS.at) : '';
+    if (!base) warn(AI_NO_API);
+    else if (aiS.err) warn(aiS.err, 'bad');
+    const halted = !!(s && s.halted); const busy = !!aiS.busy;
+    const chip = $('#ai-chip');
+    /* « Claude » choisi mais rien ne peut partir (AI_KILL, clé absente, plafond à 0 $) : l'état réel, pas « En service » */
+    const downWhy = halted ? '' : aiDownWhy(s);
+    chip.textContent = !s ? '—' : halted ? 'Arrêtée' : downWhy ? 'Indisponible' : s.mode === 'claude' ? 'Claude' : 'IA locale';
+    /* ligne d'état, en tête de la carte « Moteur » */
+    const haltAt = s ? aiStamp(s.haltAt) : 0;
+    const stTxt = !s ? (base ? (aiS.loading ? 'Chargement…' : '—') : 'Serveur IA non configuré.')
+      : halted ? `Arrêt d’urgence actif${haltAt ? ` depuis le ${aiDayShort(haltAt)} à ${aiHm(haltAt)}` : ''} : aucune demande ne part en ligne.`
+        : downWhy ? `Indisponible : ${downWhy}. Aucune demande ne part en ligne.`
+          : s.mode === 'claude' ? 'En service : les comptes ayant donné leur accord utilisent Claude.' : 'IA locale : aucune demande ne part en ligne.';
+    if ($('#ai-statustxt').textContent !== stTxt) $('#ai-statustxt').textContent = stTxt;
+    $('#ai-statusdot').className = 'dot' + (!s ? '' : halted || downWhy ? ' bad' : s.mode === 'claude' ? ' ok' : '');
+    $('#ai-status').dataset.state = !s ? '' : halted ? 'halted' : downWhy ? 'down' : s.mode === 'claude' ? 'claude' : 'local';
+    /* avant d'ouvrir Claude : confirmation de la limite de dépense (remplacée par une ligne une fois faite) */
+    const confirmed = !!(s && s.spendLimitConfirmed === true);
+    const box = $('#ai-spendok'); if (confirmed) box.checked = true; box.disabled = !s || busy || confirmed;
+    $('#ai-prehead').hidden = confirmed; $('#ai-spendlab').hidden = confirmed; $('#ai-spenddone').hidden = !confirmed;
+    /* bascule : grisée pendant un arrêt (le mode choisi reste en mémoire, il reprendra à la levée) et pendant un envoi */
+    const seg = $('#ai-mode');
+    if (halted) seg.title = 'Mode au moment de l’arrêt : ' + (s.mode === 'claude' ? 'Claude' : 'IA locale'); else seg.removeAttribute('title');
+    $$('#ai-mode [data-aimode]').forEach(b => {
+      const on = !!s && !halted && s.mode === b.dataset.aimode; const locked = b.dataset.aimode === 'claude' && !!s && !confirmed && !on;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      b.disabled = !s || busy || halted || locked;
+      if (locked) { b.title = $('#ai-claudewhy').textContent; b.setAttribute('aria-describedby', 'ai-claudewhy'); } else { b.removeAttribute('title'); b.removeAttribute('aria-describedby'); }
+    });
+    $('#ai-halt').hidden = halted; $('#ai-halt').disabled = !s || busy;
+    $('#ai-resume').hidden = !halted; $('#ai-resume').disabled = busy;
+    $('#ai-capsave').disabled = !s || busy;
+    $('#ai-enginecard').setAttribute('aria-busy', String(busy));
+    if (s && document.activeElement !== $('#ai-cap')) $('#ai-cap').value = (aiN(s.capN) / 1e9).toFixed(2);
+    if (s) {
+      if (halted) warn(`AlixoAI en ligne est arrêtée : ${AI_HALT[s.haltReason] || 'motif inconnu'}${haltAt ? ' (' + when(haltAt) + ')' : ''}. Tant que l’arrêt n’est pas levé, tous les comptes utilisent l’IA sur leur ordinateur.`, 'bad');
+      if (s.kill) warn('AI_KILL = 1 dans wrangler.toml : le Worker refuse tout, quel que soit le mode choisi ici.', 'bad');
+      if (s.keyReady === false) warn('Clé Anthropic absente du Worker (wrangler secret put ANTHROPIC_API_KEY) : aucune demande ne peut aboutir.', 'bad');
+      if (s.configured === false) warn('Service jamais activé : choisissez « Claude » pour l’ouvrir (fermé par défaut).');
+      if (!confirmed && s.mode !== 'claude') warn('Avant de choisir « Claude », confirmez la limite de dépense réglée dans la Console Anthropic (case « Avant d’ouvrir Claude »).');
+    }
+    /* bandeau : réécrit seulement si son contenu change (zone role="alert" : pas de relecture à chaque rafraîchissement) */
+    const alert = $('#ai-alert'); const sig = JSON.stringify(warns);
+    if (alert.dataset.sig !== sig) {
+      alert.dataset.sig = sig; alert.textContent = ''; alert.className = 'ai-alert' + (warns.some(w => w[1] === 'bad') ? ' bad' : ''); alert.hidden = !warns.length;
+      for (const w of warns) alert.appendChild(el('p', '', w[0]));
+    }
+    /* jauge du mois */
+    const spent = s ? aiN(s.spentN) : 0, res = s ? aiN(s.reservedN) : 0, pess = s ? Math.min(spent, aiN(s.pessimisticN)) : 0, cap = s ? aiN(s.capN) : 0;
+    const p = aiPct(spent + res, cap); const g = $('#ai-gauge');
+    g.dataset.tone = aiTone(p);
+    const w = v => (cap > 0 ? Math.min(100, v * 100 / cap) : 0);
+    g.querySelector('.g-spent').style.width = w(spent - pess) + '%'; g.querySelector('.g-pess').style.width = w(pess) + '%'; g.querySelector('.g-res').style.width = Math.min(100 - w(spent), w(res)) + '%';
+    g.setAttribute('aria-label', s ? `Budget du mois : ${aiPctTxt(p)} du plafond engagés` : 'Budget du mois');
+    $('#ai-pct').textContent = s ? aiPctTxt(p) : '—'; $('#ai-pct').dataset.tone = aiTone(p);
+    $('#ai-spent').textContent = s ? `${aiUsd(spent + res)} engagés sur ${aiUsd(cap)}` : '';
+    $('#ai-month').textContent = s ? aiMonthName(s.month) : '—';
+    $('#ai-l-spent').textContent = s ? aiUsd(spent) : '—'; $('#ai-l-pess').textContent = s ? aiUsd(pess) : '—'; $('#ai-l-res').textContent = s ? aiUsd(res) : '—';
+    const dp = s ? aiPct(s.daySpentN, s.dayCapN) : 0;
+    $('#ai-dayv').textContent = s ? `${aiUsd(s.daySpentN)} sur ${aiUsd(s.dayCapN)} (${aiPctTxt(dp)} du plafond quotidien)` : '—';
+    $('#ai-daybar').style.width = Math.min(100, dp) + '%'; $('#ai-daybar').dataset.tone = aiTone(dp);
+    /* chiffres du mois */
+    const st = $('#ai-stats'); st.textContent = '';
+    const stat = (label, value, sub, tone) => { const d = el('div', 'ai-stat' + (tone ? ' ' + tone : '')); d.appendChild(el('span', '', label)); d.appendChild(el('b', '', value)); if (sub) d.appendChild(el('small', '', sub)); st.appendChild(d); };
+    if (!s) st.appendChild(el('div', 'empty', base ? (aiS.loading ? 'Chargement…' : 'Aucune donnée.') : 'Serveur IA non configuré.'));
+    else {
+      const hk = s.haiku || {}, sn = s.sonnet || {}; const tot = aiN(hk.spentN) + aiN(sn.spentN);
+      const pj = aiPct(s.projectionN, cap);
+      stat('Projection de fin de mois', aiUsd(s.projectionN), `${aiPctTxt(pj)} du plafond, au rythme actuel`, pj >= 95 ? 'bad' : pj >= 80 ? 'warn' : '');
+      stat('Haiku', aiUsd(hk.spentN), `${nf(aiN(hk.calls))} appels · ${aiPctTxt(aiPct(hk.spentN, tot))} du coût`);
+      stat('Sonnet', aiUsd(sn.spentN), `${nf(aiN(sn.calls))} appels · ${aiPctTxt(aiPct(sn.spentN, tot))} du coût`);
+      stat('Utilisateurs actifs', nf(aiN(s.activeUsers)), `${nf(aiN(s.calls))} appels ce mois-ci`);
+      const ua = aiStamp(s.usersAt); const np = aiN(s.plusCount);
+      stat('Comptes pris en compte', nf(aiN(s.users)), `${nf(np)} abonné${np > 1 ? 's' : ''} Alixo+ × 1,3 (marge de prudence) · ${ua ? `décompte du ${aiDayShort(ua)}, ${aiHm(ua)}${s.usersStale ? ' — périmé, valeur prudente appliquée' : ''}` : 'jamais compté : valeur prudente appliquée'}`, s.usersStale || !ua ? 'warn' : '');
+      stat('Quota par compte', aiUsd(s.envelopeN) + ' / mois', `${aiUsd(s.dailyN)} par jour`);
+      const an = typeof s.usageAnomalies === 'number' ? s.usageAnomalies : typeof s.anomalies === 'number' ? s.anomalies : s.anomalies && typeof s.anomalies === 'object' ? aiN(s.anomalies.count !== undefined ? s.anomalies.count : s.anomalies.total) : aiN(s.anomalyCount);
+      const pr = aiN(s.pendingReservations);
+      stat('Anomalies', nf(aiN(an)), s.ledgerUnreadable === true ? 'registre illisible : service refusé par prudence' : pr ? `${nf(pr)} demande${pr > 1 ? 's' : ''} en cours` : 'aucune demande en cours', aiN(an) > 0 || s.ledgerUnreadable === true ? 'bad' : '');
+    }
+    /* comptes bloqués (liste d'uid ou de { uid, reason, at }) */
+    const bl = s && Array.isArray(s.blocked) ? s.blocked : s && Array.isArray(s.blockedUsers) ? s.blockedUsers : [];
+    const be = s ? aiN(s.blockedErased) : 0;
+    const bc = $('#ai-blocked'); bc.textContent = ''; $('#ai-blockedcard').hidden = !bl.length && !be;
+    for (const b of bl.slice(0, 200)) {
+      const uid = String(typeof b === 'string' ? b : (b && b.uid) || '').slice(0, 128); if (!uid) continue;
+      const row = el('div', 'ai-brow'); const who = el('div', 'who'); who.appendChild(el('b', 'u-sub', uid));
+      const why = b && typeof b === 'object' ? [b.reason ? String(b.reason).slice(0, 80) : '', b.at ? when(aiN(b.at)) : ''].filter(Boolean).join(' · ') : '';
+      if (why) who.appendChild(el('span', 'muted small', why));
+      const un = el('button', 'btn ghost', 'Débloquer'); un.type = 'button'; un.dataset.unblock = uid; un.disabled = busy;
+      row.appendChild(who); row.appendChild(un); bc.appendChild(row);
+    }
+    /* comptes bloqués dont les données d'usage ont été effacées depuis : le serveur garde leur blocage sous une empreinte */
+    if (be > 0) bc.appendChild(el('p', 'muted small ai-berased', `${nf(be)} compte${be > 1 ? 's' : ''} bloqué${be > 1 ? 's' : ''} dont les données d’usage ont été effacées : le blocage est conservé.`));
+    aiRenderUsage(); aiRenderAudit();
+    if (!$('#v-dash').hidden) renderDash();
+  }
+  /* cumul du mois d'une ligne : fourni par le Worker, sinon calculé ici pour le jour affiché ; null : pas encore calculé */
+  const aiMonthOf = r => (r.monthSpentN !== undefined ? aiN(r.monthSpentN) : aiS.month && aiS.month.upTo === aiS.day ? aiN(aiS.month.by.get(String(r.uid || '').slice(0, 128))) : null);
+  const AI_SORT = { uid: r => String(r.uid || ''), calls: r => aiN(r.calls), haiku: r => aiN(r.haiku), sonnet: r => aiN(r.sonnet), tok: r => aiN(r.tokIn) + aiN(r.tokOut), spent: r => aiN(r.spentN), pct: r => aiN(r.spentN), month: r => { const m = aiMonthOf(r); return m === null ? -1 : m; }, refused: r => aiN(r.refused) };
+  function aiRenderUsage() {
+    const tb = $('#ai-usage tbody'); tb.textContent = '';
+    const u = aiS.usage; const s = aiS.summary; const day = aiS.day || aiToday();
+    /* jour affiché : titre de la carte, date en toutes lettres à côté du champ, début de la journée UTC à Paris */
+    $('#ai-usetitle').textContent = 'Usage du ' + aiUtc(day, { day: 'numeric', month: 'long', year: 'numeric' });
+    $('#ai-daytxt').textContent = aiUtc(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' (UTC)';
+    $('#ai-utcnote').textContent = `La journée UTC commence à ${new Date(day + 'T00:00:00Z').toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })}, heure de Paris.`;
+    const d = $('#ai-date'); $('#ai-prevday').disabled = !d.min || day <= d.min; $('#ai-nextday').disabled = !d.max || day >= d.max;
+    const f = AI_SORT[aiS.sort.key] || AI_SORT.spent; const dir = aiS.sort.dir;
+    const rows = u && Array.isArray(u.rows) ? u.rows.slice().sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir || aiN(b.spentN) - aiN(a.spentN); }) : [];
+    /* colonne « Cumul » : masquée tant qu'elle n'est pas calculée (ou fournie par le Worker) */
+    const computed = !!(aiS.month && aiS.month.upTo === day);
+    const monthShown = computed || rows.some(r => r.monthSpentN !== undefined);
+    const mth = $('#ai-monthth'); mth.hidden = !monthShown; mth.textContent = computed ? 'Cumul du 1er au ' + aiUtc(day, { day: 'numeric', month: 'short' }) : 'Cumul du mois';
+    $$('#ai-usage th[data-sort]').forEach(th => { const on = th.dataset.sort === aiS.sort.key; th.classList.toggle('sorted', on); th.dataset.dir = dir > 0 ? 'asc' : 'desc'; th.setAttribute('aria-sort', on ? (dir > 0 ? 'ascending' : 'descending') : 'none'); });
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', !aiBase() ? 'Serveur IA non configuré.' : u ? 'Aucun usage ce jour-là.' : aiS.loading ? 'Chargement…' : '—'); td.colSpan = monthShown ? 10 : 9; tr.appendChild(td); tb.appendChild(tr); return; }
+    /* cellule chiffrée ; `label` sert à l'affichage en cartes sur téléphone (admin.css : td::before) */
+    const num = (tr, label, t) => { const td = el('td', 'num', t); td.dataset.label = label; tr.appendChild(td); return td; };
+    for (const r of rows) {
+      const uid = String(r.uid || '').slice(0, 128);
+      const tr = el('tr'); tr.dataset.uid = uid;
+      const who = el('td'); who.dataset.label = 'Compte'; who.appendChild(el('div', 'u-sub', uid));
+      if (aiS.emails.has(uid)) { const p = userOf(uid); who.appendChild(el('div', 'ai-mail', p && p.email ? p.email : 'e-mail inconnu (profil absent)')); }
+      tr.appendChild(who);
+      num(tr, 'Requêtes', nf(aiN(r.calls))); num(tr, 'Requêtes Haiku', nf(aiN(r.haiku))); num(tr, 'Requêtes Sonnet', nf(aiN(r.sonnet)));
+      num(tr, 'Tokens entrée / sortie', `${nf(aiN(r.tokIn))} / ${nf(aiN(r.tokOut))}`);
+      num(tr, 'Coût', aiUsd(r.spentN));
+      num(tr, '% du quota du jour', s && aiN(s.dailyN) > 0 ? aiPctTxt(aiPct(r.spentN, s.dailyN)) : '—');
+      if (monthShown) { const mo = aiMonthOf(r); num(tr, mth.textContent, mo === null ? '—' : aiUsd(mo) + (aiS.month && aiS.month.partial && r.monthSpentN === undefined ? ' (partiel)' : '')); }
+      num(tr, 'Refus', nf(aiN(r.refused)));
+      const act = el('td', 'menu-cell'); act.dataset.label = 'Actions';
+      const k = el('button', 'icon-btn kebab'); k.type = 'button'; k.dataset.umenu = ''; k.dataset.aimenu = uid; k.title = 'Actions'; k.setAttribute('aria-haspopup', 'menu');
+      k.setAttribute('aria-label', `Actions pour le compte ${uid.slice(0, 8)}…`); k.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg>';
+      if (aiMenuUid === uid && !$('#umenu').hidden) k.classList.add('open');
+      act.appendChild(k); tr.appendChild(act);
+      tb.appendChild(tr);
+    }
+  }
+  /* journal du serveur IA (GET /admin/audit) : { op, by, at, detail } — 20 dernières entrées */
+  const AI_OPS = { config: 'Réglage', erase: 'Effacement des données d’usage', unblock: 'Déblocage', forget: 'Effacement demandé par le titulaire' };
+  function aiRenderAudit() {
+    const box = $('#ai-audit'); box.textContent = '';
+    const a = aiS.audit;
+    if (!a) { box.appendChild(el('div', 'empty', !aiBase() ? 'Serveur IA non configuré.' : aiS.auditErr || (aiS.loading ? 'Chargement…' : '—'))); return; }
+    if (!a.length) { box.appendChild(el('div', 'empty', 'Aucune action enregistrée.')); return; }
+    for (const x of a) {
+      const row = el('div', 'ai-arow'); const at = aiStamp(x && x.at);
+      row.appendChild(el('span', 'ai-awhen', at ? when(at) : '—'));
+      const op = String((x && x.op) || '').slice(0, 40);
+      row.appendChild(el('b', '', AI_OPS[op] || op || '—'));
+      const d = x && x.detail; const detail = d === undefined || d === null ? '' : String(typeof d === 'object' ? JSON.stringify(d) : d).slice(0, 200);
+      if (detail) row.appendChild(el('span', 'ai-adetail', detail));
+      row.appendChild(el('span', 'u-sub', 'par ' + String((x && x.by) || '—').slice(0, 128)));
+      box.appendChild(row);
+    }
+  }
+  async function aiLoadAudit() {
+    try {
+      const j = await aiCall('GET', '/admin/audit');
+      const list = Array.isArray(j) ? j : Array.isArray(j.entries) ? j.entries : Array.isArray(j.rows) ? j.rows : Array.isArray(j.items) ? j.items : Array.isArray(j.audit) ? j.audit : [];
+      aiS.audit = list.filter(x => x && typeof x === 'object').sort((a, b) => aiStamp(b.at) - aiStamp(a.at)).slice(0, 20); aiS.auditErr = '';
+    } catch (e) { aiS.audit = null; aiS.auditErr = e.code === 'not_found' ? 'Journal indisponible sur le serveur IA déployé (version plus ancienne ?).' : 'Journal illisible : ' + e.message; }
+  }
+  async function aiLoad(what) {
+    if (!me || !aiBase()) { aiS.summary = null; aiS.usage = null; aiS.audit = null; aiRender(); return; }
+    aiS.loading = true; aiS.err = '';
+    try {
+      if (what !== 'usage') aiS.summary = await aiCall('GET', '/admin/summary');
+      if (what !== 'summary') { const day = aiS.day || aiToday(); const u = await aiCall('GET', '/admin/usage?day=' + encodeURIComponent(day)); aiS.usage = u; if (Array.isArray(u.rows)) aiS.days.set(day, u.rows); }
+      aiS.at = Date.now();
+    } catch (e) { aiS.err = e.message; }
+    if (what !== 'usage' && !aiS.err) await aiLoadAudit();
+    aiS.loading = false; aiRender();
+  }
+  /* cumul du mois : somme des jours du 1er au jour affiché (une demande par jour pas encore lu ; s'arrête au premier refus) */
+  async function aiMonthSum() {
+    const day = aiS.day || aiToday(); const by = new Map(); let partial = false; const last = +day.slice(8);
+    const btn = $('#ai-monthsum'); const label = btn.textContent; btn.disabled = true; aiUseMsg('', '');
+    for (let d = 1; d <= last; d++) {
+      btn.textContent = `Calcul… ${d} / ${last}`;
+      const k = day.slice(0, 8) + String(d).padStart(2, '0');
+      let rows = aiS.days.get(k);
+      if (!rows || k === aiToday()) { try { rows = (await aiCall('GET', '/admin/usage?day=' + k)).rows || []; aiS.days.set(k, rows); } catch (e) { partial = true; aiUseMsg('Cumul du mois incomplet : ' + e.message, 'err'); break; } }
+      for (const r of rows) { const id = String(r.uid || '').slice(0, 128); by.set(id, aiN(by.get(id)) + aiN(r.spentN)); }
+    }
+    btn.textContent = label; btn.disabled = false;
+    if ((aiS.day || aiToday()) === day) { aiS.month = { upTo: day, by, partial }; aiRenderUsage(); }
+  }
+  /* reconnexion (401 reauth) : fenêtre selon le mode de connexion du compte, puis nouveau jeton → Promise<boolean> */
+  const AI_REAUTH_ERR = { 'auth/wrong-password': 'Mot de passe incorrect.', 'auth/invalid-credential': 'Mot de passe incorrect.', 'auth/invalid-login-credentials': 'Mot de passe incorrect.', 'auth/missing-password': 'Mot de passe incorrect.', 'auth/popup-closed-by-user': 'Fenêtre de connexion fermée.', 'auth/cancelled-popup-request': 'Fenêtre de connexion fermée.' };
+  function aiReauth() {
+    const google = (me.providerData || []).some(p => p && p.providerId === 'google.com');
+    return new Promise(res => {
+      let done = false; const finish = v => { if (!done) { done = true; res(v); } };
+      modal(`<h3>Reconnectez-vous pour confirmer</h3><p class="muted">Réactiver AlixoAI en ligne (mode « Claude », levée d’un arrêt, hausse du plafond, déblocage) ou effacer des données d’usage demande une connexion de moins de cinq minutes.</p>${google ? '' : '<label class="field">Mot de passe<input id="ra-pass" type="password" autocomplete="current-password"></label>'}<p class="err" id="ra-err" role="alert" hidden></p><div class="modal-foot"><button class="btn ghost" data-close>Annuler</button><button class="btn" id="ra-ok">${google ? 'Me reconnecter avec Google' : 'Me reconnecter'}</button></div>`, (c, close) => {
+        c.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => finish(false)));
+        c.querySelector('#ra-ok').onclick = async () => {
+          const err = c.querySelector('#ra-err'); err.hidden = true;
+          try {
+            if (google) await me.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+            else await me.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.email, c.querySelector('#ra-pass').value));
+            await me.getIdToken(true);
+            close(); finish(true);
+          } catch (e) { err.hidden = false; err.textContent = AI_REAUTH_ERR[e && e.code] || 'Reconnexion impossible : ' + ((e && e.message) || 'erreur'); }
+        };
+      });
+    });
+  }
+  /* un réglage (un seul champ) ; pendant l'envoi, la carte « Moteur » est figée (aria-busy) ; 401 reauth → reconnexion
+     puis nouvel essai, une fois */
+  async function aiConfig(set, label, again) {
+    aiS.busy = true; aiRender(); aiSetMsg('Envoi…', '');
+    try {
+      const r = await aiCall('POST', '/admin/config', set);
+      aiS.busy = false;
+      aiSetMsg(label + (r.mirrored === false ? ' — attention : la copie publique du mode (config/public.aiMode) n’a pas pu être écrite, les applications ne le verront pas tout de suite.' : ''), r.mirrored === false ? 'err' : 'ok');
+      await aiLoad('summary'); return true;
+    } catch (e) {
+      aiS.busy = false; aiRender();
+      if (e.code === 'reauth' && !again) { aiSetMsg(AI_ERR.reauth, ''); if (await aiReauth()) return aiConfig(set, label, true); aiSetMsg('Action annulée : reconnexion nécessaire.', 'err'); return false; }
+      aiSetMsg(e.message, 'err'); return false;
+    }
+  }
+  $('#ai-mode').addEventListener('click', async e => {
+    const b = e.target.closest('[data-aimode]'); if (!b || b.disabled || !aiS.summary || aiS.busy) return;
+    const mode = b.dataset.aimode === 'claude' ? 'claude' : 'local'; if (aiS.summary.mode === mode) return;
+    if (!(await confirmBox(mode === 'claude' ? 'Passer AlixoAI sur Claude ?' : 'Repasser AlixoAI en IA locale ?', mode === 'claude' ? 'Les comptes qui ont donné leur accord enverront leurs demandes à Claude, dans la limite du plafond du mois. Une reconnexion vous sera demandée.' : 'Tous les comptes repassent immédiatement sur l’IA de leur ordinateur ; plus aucune demande ne part vers Claude.', mode === 'claude' ? 'Passer sur Claude' : 'Passer en IA locale'))) return;
+    if (await aiConfig({ mode }, mode === 'claude' ? 'AlixoAI est en ligne (Claude).' : 'AlixoAI est repassée en IA locale.')) audit('ai.mode', mode);
+  });
+  $('#ai-spendok').addEventListener('change', async e => {
+    const box = e.target; if (!box.checked) return;
+    if (!(await confirmBox('Limite de dépense confirmée ?', 'Vous attestez avoir réglé, dans la Console Anthropic, une limite de dépense mensuelle de 100 $ au plus pour l’espace de travail d’Alixo, et désactivé la recharge automatique.', 'Je confirme'))) { box.checked = false; return; }
+    if (await aiConfig({ spendLimitConfirmed: true }, 'Limite de dépense confirmée : « Claude » peut être choisi.')) audit('ai.spendlimit', 'confirmed'); else { box.checked = false; aiRender(); }
+  });
+  $('#ai-halt').addEventListener('click', async () => {
+    if (!(await confirmBox('Arrêter AlixoAI en ligne ?', 'Plus aucune demande ne part vers Claude ; tous les comptes repassent sur l’IA de leur ordinateur. La levée de l’arrêt demandera une reconnexion.', 'Arrêter maintenant', true))) return;
+    if (await aiConfig({ halt: true }, 'AlixoAI en ligne est arrêtée.')) audit('ai.halt', 'on');
+  });
+  $('#ai-resume').addEventListener('click', async () => {
+    if (!(await confirmBox('Lever l’arrêt ?', 'Vérifiez d’abord la cause de l’arrêt (Console Anthropic, clé, facturation). AlixoAI en ligne reprendra selon le mode choisi.', 'Lever l’arrêt'))) return;
+    if (await aiConfig({ halt: false }, 'Arrêt levé.')) audit('ai.halt', 'off');
+  });
+  $('#ai-capsave').addEventListener('click', async () => {
+    const v = Math.round(parseFloat(String($('#ai-cap').value).replace(',', '.')) * 100) / 100;
+    if (!Number.isFinite(v) || v < 0 || v > 95) { aiSetMsg('Plafond attendu : un montant entre 0 et 95 $.', 'err'); return; }
+    const capTxt = v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+    /* plafond sous le montant déjà engagé (dépensé + réservé) : le service s'arrêterait aussitôt — confirmation explicite */
+    const s = aiS.summary; const engaged = s ? aiN(s.spentN) + aiN(s.reservedN) : 0;
+    if (s && v * 1e9 < engaged && !(await confirmBox('Baisser le plafond sous le montant engagé ?', `Le mois en est à ${aiUsd(engaged)}. Avec un plafond de ${capTxt}, AlixoAI en ligne s’arrête tout de suite pour tous les comptes, jusqu’au mois prochain ou à un relèvement du plafond.`, 'Appliquer ce plafond', true))) return;
+    if (await aiConfig({ capUsd: v }, `Plafond du mois : ${capTxt}.`)) audit('ai.cap', String(v));
+  });
+  $('#ai-blocked').addEventListener('click', async e => {
+    const b = e.target.closest('[data-unblock]'); if (!b || b.disabled) return; const uid = b.dataset.unblock;
+    if (!(await confirmBox('Débloquer ce compte ?', `Le compte ${uid} pourra de nouveau utiliser AlixoAI en ligne.`, 'Débloquer'))) return;
+    if (await aiConfig({ unblock: uid }, 'Compte débloqué.')) audit('ai.unblock', uid);
+  });
+  /* effacement des données d'usage d'un compte ; 401 reauth → reconnexion puis nouvel essai, une fois */
+  async function aiErase(uid, again) {
+    if (!again && !(await confirmBox('Effacer les données d’usage ?', `Tous les compteurs d’usage du compte ${uid} (tous les jours conservés) seront effacés du serveur IA. Le quota du mois en cours n’est pas remis à zéro. Cette action ne peut pas être annulée.`, 'Effacer', true))) return;
+    aiUseMsg('Envoi…', '');
+    try {
+      const r = await aiCall('POST', '/admin/erase', { uid });
+      audit('ai.erase', uid); aiS.days.clear(); aiS.month = null; aiS.emails.delete(uid);
+      /* le cumul du mois calculé avant l'effacement n'est plus juste : la colonne est retirée tout de suite, sans
+         attendre la fin du rechargement (sinon elle resterait affichée à côté de « Données d’usage effacées. ») */
+      aiRenderUsage();
+      aiUseMsg((r && r.deferred === true ? 'Effacement enregistré : il sera terminé dès la fin des demandes en cours de ce compte.' : 'Données d’usage effacées.') + (r && r.stillBlocked === true ? ' Le compte reste bloqué.' : ''), 'ok');
+      await aiLoad();
+    } catch (err) {
+      if (err.code === 'reauth' && !again) { aiUseMsg(AI_ERR.reauth, ''); if (await aiReauth()) return aiErase(uid, true); aiUseMsg('Action annulée : reconnexion nécessaire.', 'err'); return; }
+      aiUseMsg('Effacement impossible : ' + err.message, 'err');
+    }
+  }
+  /* menu « ⋯ » d'une ligne du tableau d'usage : le menu des comptes (#umenu, .dmenu) avec deux actions */
+  function aiOpenMenu(btn, uid) {
+    const was = aiMenuUid === uid && !$('#umenu').hidden;
+    closeMenu(); aiMenuUid = null; if (was) return;
+    aiMenuUid = uid; btn.classList.add('open');
+    aiOpenMenu.at = performance.now();
+    const m = $('#umenu'); m.textContent = '';
+    const head = el('div', 'dmenu-head'); const hd = el('div'); hd.appendChild(el('b', '', 'Compte')); hd.appendChild(el('span', '', uid)); head.appendChild(hd); m.appendChild(head);
+    const item = (act, icon, label, cls, title) => { const b = el('button', cls || ''); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.aiact = act; if (title) b.title = title; b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${icon}"/></svg>`; b.appendChild(document.createTextNode(label)); m.appendChild(b); return b; };
+    const first = aiS.emails.has(uid) ? item('hide', 'user', 'Masquer') : item('mail', 'user', 'Afficher l’e-mail', '', 'Consultation inscrite au journal des actions');
+    m.appendChild(document.createElement('hr'));
+    item('erase', 'ban', 'Effacer les données d’usage…', 'danger');
+    m.hidden = false;
+    if (matchMedia('(max-width: 760px)').matches) { m.style.left = m.style.top = ''; }   /* téléphone : feuille en bas (admin.css) */
+    else {
+      const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+      m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+      m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    }
+    try { first.focus({ preventScroll: true }); } catch { /* */ }
+  }
+  $('#umenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-aiact]'); if (!b) return;
+    const uid = aiMenuUid; closeMenu(); aiMenuUid = null; if (!uid) return;
+    const back = () => { const k = $$('#ai-usage [data-aimenu]').find(x => x.dataset.aimenu === uid); if (k) k.focus(); };
+    if (b.dataset.aiact === 'mail') { aiS.emails.add(uid); audit('ai.email.reveal', uid, { day: aiS.day || aiToday() }); aiRenderUsage(); back(); }
+    else if (b.dataset.aiact === 'hide') { aiS.emails.delete(uid); aiRenderUsage(); back(); }
+    else if (b.dataset.aiact === 'erase') aiErase(uid);
+  });
+  $('#ai-usage').addEventListener('click', e => {
+    const k = e.target.closest('[data-aimenu]'); if (k) { e.stopPropagation(); aiOpenMenu(k, k.dataset.aimenu); return; }
+    const th = e.target.closest('th[data-sort]'); if (!th || th.hidden) return;
+    const key = th.dataset.sort; aiS.sort = { key, dir: aiS.sort.key === key ? -aiS.sort.dir : (key === 'uid' ? 1 : -1) }; aiRenderUsage();
+  });
+  function aiSetDay(v) {
+    const d = $('#ai-date'); if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || (d.min && v < d.min) || (d.max && v > d.max)) return;
+    d.value = v; aiS.day = v; aiS.month = null; aiS.usage = null; aiUseMsg('', ''); aiRenderUsage(); aiLoad('usage');
+  }
+  const aiShiftDay = n => { const t = Date.parse((aiS.day || aiToday()) + 'T00:00:00Z'); if (Number.isFinite(t)) aiSetDay(new Date(t + n * 86400000).toISOString().slice(0, 10)); };
+  $('#ai-date').addEventListener('change', () => aiSetDay($('#ai-date').value));
+  $('#ai-prevday').addEventListener('click', () => aiShiftDay(-1));
+  $('#ai-nextday').addEventListener('click', () => aiShiftDay(1));
+  $('#ai-monthsum').addEventListener('click', aiMonthSum);
+  $('#ai-refresh').addEventListener('click', () => aiLoad());
+  let aiTm = null;
+  function aiEnsure() {
+    const d = $('#ai-date'); const today = aiToday();
+    d.max = today; d.min = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10); if (!d.value) d.value = today;
+    aiS.day = d.value; aiS.ready = true; aiLoad();
+    clearInterval(aiTm); aiTm = setInterval(() => { if (!$('#v-keys').hidden && !document.hidden && $('#modal').hidden && !aiS.busy) aiLoad('summary'); }, 60000);
+  }
+  /* config/public a changé (adresse du serveur, mode recopié par le Worker) : la carte du tableau de bord et la vue suivent */
+  function aiPubChanged() {
+    const base = aiBase(); const moved = base !== aiS.base; aiS.base = base;
+    if (moved) { aiS.summary = null; aiS.usage = null; aiS.audit = null; aiS.days.clear(); aiS.month = null; }
+    if (moved || (aiS.summary && state.pub.aiMode && aiS.summary.mode !== state.pub.aiMode && !aiS.summary.halted)) aiLoad(aiS.ready ? undefined : 'summary'); else aiRender();
   }
 
   /* ---------------- clés API ---------------- */
@@ -942,6 +1363,7 @@
     if (document.activeElement !== $('#plus-note')) $('#plus-note').value = pub.plusNote || '';
     if (document.activeElement !== $('#plus-api')) $('#plus-api').value = pub.billingApi || '';
     if (document.activeElement !== $('#mcp-api')) $('#mcp-api').value = pub.mcpApi || '';   // 1.56.0 : serveur MCP
+    if (document.activeElement !== $('#ai-api')) $('#ai-api').value = pub.aiApi || '';   // serveur IA (Worker alixo-ai)
     if (document.activeElement !== $('#biz-url')) $('#biz-url').value = pub.businessUrl || '';
     const A = (pub.announcements || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const aud = a => ({ all: 'tous', droit: 'Droit', economie: 'Économie', sante: 'Santé', commerce: 'Commerce', staps: 'STAPS' })[a.audience || 'all'] || a.audience;
@@ -968,7 +1390,13 @@
     /* même liste fermée que setMcpApi (app/js/cloudconfig.js) : sinon l'application ignorerait l'adresse sans rien dire */
     if (mcpApi && !/^https:\/\/(alixo-mcp\.[a-z0-9-]+\.workers\.dev|mcp\.alixoapp\.com)$/.test(mcpApi)) { toast('Adresse du serveur MCP refusée : elle doit être https://alixo-mcp.<compte>.workers.dev ou https://mcp.alixoapp.com (sans chemin). Rien n’a été enregistré.', { duration: 9000 }); return; }
     if (mcpApi) { try { const r = await fetch(mcpApi + '/health'); const j = await r.json(); if (!j.ok || j.service !== 'alixo-mcp') throw new Error(); } catch { toast('Serveur MCP injoignable ou inattendu : adresse enregistrée quand même, vérifiez-la'); } }
-    await savePub({ plusPrice: $('#plus-price').value.trim(), plusUrl: url, plusNote: $('#plus-note').value.trim(), billingApi: api, mcpApi, businessUrl: biz ? biz.replace(/\/?$/, '/') : '' }); toast('Offre Alixo+ enregistrée');
+    /* serveur IA (Worker ai/) : seulement une adresse de la liste épinglée AI_HOSTS (la même que app/js/aicloud.js et
+       app/js/cloudconfig.js) — toute autre serait ignorée par l'application ; vérifié par /health */
+    const aiApi = $('#ai-api').value.trim().replace(/\/+$/, '');
+    if (aiApi && !AI_HOSTS.includes(aiApi)) { toast(AI_HOSTS.length ? 'Adresse du serveur IA refusée : elle ne figure pas dans la liste des adresses inscrites dans l’application (AI_HOSTS). Rien n’a été enregistré.' : 'Adresse du serveur IA refusée : aucune adresse n’est encore inscrite dans l’application (liste AI_HOSTS, à renseigner au déploiement). Rien n’a été enregistré.', 9000); return; }
+    if (aiApi) { try { const r = await fetch(aiApi + '/health', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); const j = await r.json(); if (j.service !== 'alixo-ai') throw new Error(); if (!j.ok) toast('Serveur IA joignable, mais pas prêt (clé Anthropic, registre ou arrêt AI_KILL) : adresse enregistrée', 6000); } catch { toast('Serveur IA injoignable ou inattendu : adresse enregistrée quand même, vérifiez-la', 6000); } }
+    if (aiApi !== (state.pub.aiApi || '')) audit('ai.api', aiApi);
+    await savePub({ plusPrice: $('#plus-price').value.trim(), plusUrl: url, plusNote: $('#plus-note').value.trim(), billingApi: api, mcpApi, aiApi, businessUrl: biz ? biz.replace(/\/?$/, '/') : '' }); toast('Offre Alixo+ enregistrée');
   });
   $('#ann-add').addEventListener('click', () => {
     modal(`<h3>Nouvelle annonce</h3><label class="field">Titre<input id="an-title" maxlength="140" placeholder="Ex. Maintenance dimanche matin"></label><label class="field">Texte<textarea id="an-text" maxlength="600" placeholder="Détails (facultatif)"></textarea></label><label class="field">Lien (facultatif)<input id="an-url" placeholder="https://…"></label>

@@ -12,8 +12,8 @@
                             config/public.plusPrice / plusUrl / plusNote : l'offre affichée dans l'application ;
                             config/public.billingApi : adresse du serveur de paiement (billing/)
                             config/public.mcpApi : adresse du serveur MCP (mcp/, 1.56.0 — Paramètres › Intégrations)
-                            (config/public.aiApi, adresse de l'ancien serveur d'AlixoAI en ligne de la 1.43 : ignoré
-                            depuis la 1.44, AlixoAI tourne sur l'ordinateur)
+                            config/public.aiApi : adresse du Worker alixo-ai (ai/) ; config/public.aiMode : « claude »
+                            (AlixoAI en ligne, écrit par le Worker) ou « local » (AlixoAI sur l'ordinateur) → js/aicloud.js
    - billing/{uid}        → état de l'abonnement Stripe (1.30), écrit par le serveur, lu par le titulaire
    Règles Firestore : voir SETUP-COMPTES.md § 6 (panneau admin).
    Chargé APRÈS app.js, notify.js. Sans compte : inactif.
@@ -55,6 +55,7 @@ window.AlixoCloud = (() => {
     pubConf = { businessUrl: typeof d.businessUrl === 'string' && /^https:\/\//.test(d.businessUrl) ? d.businessUrl : '' };   // 1.33 : adresse du tableau de bord Alixo Business
     setBillingApi(d.billingApi || DEFAULT_BILLING_API);   // 1.30 : adresse du serveur de paiement (Stripe), réglable depuis le panneau admin
     if (d.mcpApi) setMcpApi(d.mcpApi); else setMcpApi(DEFAULT_MCP_API, true);   // 1.56.0 : adresse du serveur MCP (Paramètres › Intégrations), réglable depuis le panneau admin
+    setAiApi(d.aiApi, d.aiMode);   // AlixoAI en ligne : adresse du Worker alixo-ai et mode publié (« claude » ou « local »), suivis à chaud
     if (d.latestVersion && window.AlixoApp && cmpVer(d.latestVersion, AlixoApp.version) > 0 && !(window.alixoDesktop && alixoDesktop.onUpdate)) {
       notify({ id: 'latest_' + d.latestVersion, kind: 'update', title: `Alixo ${d.latestVersion} est disponible`, text: d.latestNote || 'Téléchargez la nouvelle version depuis la page d’Alixo.', action: { type: 'url', url: d.downloadUrl || 'https://alixoapp.com/versions/' } });
     }
@@ -230,6 +231,20 @@ window.AlixoCloud = (() => {
   };
   setMcpApi(DEFAULT_MCP_API, true);
 
+  /* ---------------- AlixoAI en ligne ----------------
+     Le Worker alixo-ai (dossier ai/) relaie les demandes d'AlixoAI à Claude, avec le jeton Firebase du compte. Son adresse
+     est ÉPINGLÉE dans le code livré : AI_HOSTS, liste exacte d'URL, la même que dans js/aicloud.js et admin/admin.js.
+     config/public.aiApi (panneau admin) ne sert qu'à choisir une adresse de cette liste : toute autre valeur est ignorée
+     (l'adresse par défaut de js/aicloud.js reste en vigueur) et n'est jamais transmise à js/aicloud.js, qui refait le
+     même contrôle. Le mode vient de config/public.aiMode (simple indice d'affichage : le Worker décide).
+     À RENSEIGNER AU DÉPLOIEMENT, comme dans js/aicloud.js ; liste vide : AlixoAI en ligne reste inactive. */
+  const AI_HOSTS = Object.freeze(['https://alixo-ai.fayzekadox19.workers.dev']);
+  function setAiApi(url, mode) {
+    const C = window.AlixoCloudAI; if (!C || !C.configure) return;
+    const u = String(url || '').trim().replace(/\/+$/, '');
+    C.configure({ api: u && AI_HOSTS.includes(u) ? u : '', mode: mode === 'claude' ? 'claude' : 'local' });
+  }
+
   /* Intégrations réservées aux administrateurs : admins/{uid} (lisible par son titulaire d'après les règles Firestore).
      isAdmin() : true / false, ou null tant que le statut n'est pas connu ; lecture refusée ou absente = pas administrateur.
      Le Worker MCP refait lui-même ce contrôle : ceci ne sert qu'à l'affichage. */
@@ -253,9 +268,14 @@ window.AlixoCloud = (() => {
   const profRef = db.collection('profiles').doc(uid);
   let firstSeenDone = false;
   let noShareMail = false;   // profiles/{uid}.noShareMail : refus des e-mails d'invitation à un partage
+  /* accord pour AlixoAI en ligne, par compte : { v, at (heure du serveur) } à l'acceptation, champ supprimé au retrait ;
+     le Worker alixo-ai relit ce champ avant chaque demande */
+  if (window.AlixoCloudAI && AlixoCloudAI.setWriter) AlixoCloudAI.setWriter(okay => profRef.set({ aiOnline: okay ? { v: AlixoCloudAI.TEXTS.version, at: firebase.firestore.FieldValue.serverTimestamp() } : firebase.firestore.FieldValue.delete() }, { merge: true }));
   profRef.onSnapshot(snap => {
     const d = snap.exists ? snap.data() : null;
     noShareMail = !!(d && d.noShareMail === true);
+    /* AlixoAI en ligne : tranche d'âge et accord du compte (profiles/{uid}.ageGroup, aiOnline) → js/aicloud.js */
+    if (window.AlixoCloudAI && AlixoCloudAI.setProfile) AlixoCloudAI.setProfile(d);
     /* 1.32 : date de première apparition du compte (Alixo Business : seul un compte récent peut rejoindre une entreprise) ;
        la date de création du compte Firebase, sinon la dernière ouverture connue d'un profil ancien */
     if (!firstSeenDone && !(snap.metadata && snap.metadata.fromCache)) { firstSeenDone = true; if (!d || !d.firstSeen) { const u = A.user(); const created = u && u.metadata && Date.parse(u.metadata.creationTime || ''); profRef.set({ firstSeen: created > 0 ? created : (d && d.lastSeen ? +d.lastSeen : Date.now()) }, { merge: true }).catch(() => {}); } }
@@ -327,9 +347,53 @@ window.AlixoCloud = (() => {
 
   /* ---------------- clé d'activation Alixo+ (1.19) ----------------
      codes/{code} → { kind: 'plus', months (0 = sans fin), label, createdAt, by, usedBy, usedAt, usedEmail }
-     généré dans le panneau admin. L'utilisateur marque la clé comme utilisée puis écrit son propre plan ;
-     les règles Firestore vérifient que la clé existe, qu'elle est à lui et que la durée correspond. */
+     généré dans le panneau admin. L'utilisateur prend la clé (usedBy), puis écrit DANS UN MÊME LOT son propre plan et
+     le marquage de la clé (applied: true) ; les règles Firestore vérifient que la clé existe, qu'elle est à lui, que la
+     durée correspond et que la clé est marquée par la même écriture : une clé ne sert qu'une fois, quoi qu'il arrive
+     ensuite au plan (firestore.rules, planByCode). Les règles n'acceptent le lot que pour une clé prise depuis moins
+     de 7 jours (codeFresh) : une clé prise avant ce changement et jamais marquée ne ressert pas. */
+  /* Reprise du marquage « applied: true » pour les clés activées AVANT le lot atomique (plan écrit, marquage perdu) :
+     les règles exigent qu'une clé en place soit marquée avant qu'une autre puisse être appliquée au même compte. Un code
+     mémorisé sur l'appareil par une version précédente est marqué au lancement et avant toute autre activation (trois
+     essais espacés, puis au lancement suivant) ; il n'est oublié que quand le serveur a accusé réception. redeemCode ne
+     mémorise plus rien : le lot marque la clé en même temps qu'il écrit le plan. L'écriture est idempotente. */
+  const CODE_PENDING_LS = 'alixo.plus.codepending' + A.storageSuffix();
+  const APPLIED_TRIES = 3, APPLIED_WAIT_MS = 2000, APPLIED_TIMEOUT_MS = 8000;
+  const CODE_FRESH_MS = 7 * 86400000;   // comme firestore.rules, codeFresh : délai de reprise d'une clé prise mais pas encore appliquée
+  const pendingCode = () => { const c = lsGet(CODE_PENDING_LS); if (c && !/^[^\/\s]{1,128}$/.test(c)) { lsSet(CODE_PENDING_LS, ''); return ''; } return c; };
+  let marking = null;
+  /* un essai : vrai si le serveur a accusé réception ; hors ligne, Firestore ne répond pas → délai dépassé = échec */
+  async function markOnce(code) {
+    let tm;
+    try {
+      await Promise.race([db.collection('codes').doc(code).update({ applied: true }), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('délai dépassé')), APPLIED_TIMEOUT_MS); })]);
+      if (lsGet(CODE_PENDING_LS) === code) lsSet(CODE_PENDING_LS, '');
+      return true;
+    } catch (e) {
+      /* la clé n'existe plus (supprimée par l'administrateur) : plus rien à marquer */
+      if (e && e.code === 'not-found') { if (lsGet(CODE_PENDING_LS) === code) lsSet(CODE_PENDING_LS, ''); return true; }
+      console.warn('Clé Alixo+ : marquage non enregistré (' + (e && (e.code || e.message) || 'erreur') + ').');
+      return false;
+    } finally { clearTimeout(tm); }
+  }
+  /* essais restants, espacés ; une seule série à la fois. → Promise<boolean> */
+  function markApplied(code, done) {
+    if (marking && marking.code === code) return marking.p;
+    const p = (async () => {
+      for (let n = done || 0; n < APPLIED_TRIES; n++) {
+        if (n) await new Promise(r => setTimeout(r, APPLIED_WAIT_MS * n));
+        if (await markOnce(code)) return true;
+      }
+      return false;   // le code reste mémorisé : nouvel essai au prochain lancement
+    })();
+    marking = { code, p }; p.then(() => { if (marking && marking.p === p) marking = null; });
+    return p;
+  }
+  const flushPendingCode = () => { const c = pendingCode(); return c ? markApplied(c) : Promise.resolve(true); };
+  setTimeout(() => { flushPendingCode().catch(() => {}); }, 6000);
   async function redeemCode(code) {
+    /* une clé précédente attend encore son marquage : on le termine d'abord (sinon les règles refusent la nouvelle) */
+    if (pendingCode() && pendingCode() !== code) { try { await flushPendingCode(); } catch { /* les règles trancheront */ } }
     const ref = db.collection('codes').doc(code);
     let snap;
     try { snap = await ref.get(); } catch (e) { return { ok: false, msg: 'Vérification impossible pour l’instant (' + (e && e.message || 'hors ligne') + ').' }; }
@@ -338,6 +402,9 @@ window.AlixoCloud = (() => {
     if (c.kind !== 'plus') return { ok: false, msg: 'Cette clé n’est pas une clé Alixo+.' };
     if (c.usedBy && c.usedBy !== uid) return { ok: false, msg: 'Cette clé a déjà été utilisée sur un autre compte.' };
     if (c.usedBy === uid && c.applied) return { ok: false, msg: 'Vous avez déjà activé cette clé.' };
+    /* clé déjà prise par ce compte depuis plus de 7 jours et jamais marquée : les règles refusent le lot (elle a pu
+       donner son plan avant le marquage atomique) — on le dit clairement plutôt que de laisser échouer l'écriture */
+    if (c.usedBy === uid && !(typeof c.usedAt === 'number' && c.usedAt > Date.now() - CODE_FRESH_MS)) return { ok: false, msg: 'Cette clé a déjà été prise sur ce compte il y a plus de 7 jours : elle ne peut plus être activée ici. Si elle ne vous a rien apporté, contactez l’administrateur.' };
     const months = Math.max(0, +c.months || 0);
     let cur = null;
     try { const ps = await db.collection('plans').doc(uid).get(); cur = ps.exists ? ps.data() : null; } catch { cur = null; }
@@ -346,10 +413,20 @@ window.AlixoCloud = (() => {
     const base = active ? +cur.until : Date.now();
     let until = 0;
     if (months) { const d = new Date(base); d.setMonth(d.getMonth() + months); until = d.getTime(); }
+    /* plan en place venu d'une autre clé, activée avant le lot atomique et jamais marquée (sur un autre appareil, par
+       exemple) : on la marque d'abord, sinon les règles refusent la nouvelle */
+    if (cur && cur.by === 'code' && typeof cur.code === 'string' && cur.code && cur.code !== code && /^[^\/\s]{1,128}$/.test(cur.code)) {
+      try { const os = await db.collection('codes').doc(cur.code).get(); const o = os.exists ? os.data() || {} : null; if (o && o.usedBy === uid && !o.applied) await markOnce(cur.code); } catch { /* les règles trancheront */ }
+    }
     try {
       if (c.usedBy !== uid) await ref.update({ usedBy: uid, usedAt: Date.now(), usedEmail: (acc.email || '').toLowerCase() });
-      await db.collection('plans').doc(uid).set({ plus: true, until, since: active && cur.since ? cur.since : Date.now(), updatedAt: Date.now(), by: 'code', code, note: c.label || '', email: (acc.email || '').toLowerCase() });
-      await ref.update({ applied: true }).catch(() => {});
+      /* le plan et le marquage de la clé partent ensemble : tout ou rien. Les règles refusent un plan dont la clé ne
+         serait pas « appliquée » après l'écriture — une clé ne peut donc jamais resservir. */
+      const batch = db.batch();
+      batch.set(db.collection('plans').doc(uid), { plus: true, until, since: active && cur.since ? cur.since : Date.now(), updatedAt: Date.now(), by: 'code', code, note: c.label || '', email: (acc.email || '').toLowerCase() });
+      batch.update(ref, { applied: true });
+      await batch.commit();
+      if (lsGet(CODE_PENDING_LS) === code) lsSet(CODE_PENDING_LS, '');
     } catch (e) { return { ok: false, msg: 'Activation refusée (' + (e && e.message || 'erreur') + '). Réessayez ou contactez l’administrateur.' }; }
     return { ok: true, msg: until ? `Alixo+ activé jusqu’au ${new Date(until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Alixo+ activé sans limite de durée' };
   }

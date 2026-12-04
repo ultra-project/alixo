@@ -32,6 +32,11 @@ window.ALIXO_BILLING = { api: "" };
    deux sont vides, Paramètres › Intégrations indique « Service pas encore activé par l'administrateur ». */
 window.ALIXO_MCP = { api: "" };
 
+/* AlixoAI en ligne : adresse du Worker alixo-ai (dossier ai/ — voir ai/README.md), sans chemin. Vide : l'application
+   utilise config/public.aiApi (panneau admin › IA › Serveur IA). Le mode (« claude » ou « local ») vient de
+   config/public.aiMode, écrit par le Worker ; aucune clé d'API ici ni ailleurs dans l'application. */
+window.ALIXO_AI = { api: "" };
+
 /* E-mails d'invitation d'Alixo Share (facultatif — voir SETUP-COMPTES.md § 3 ter).
    Sans réglage : Alixo ouvre un brouillon prêt à envoyer (Gmail ou messagerie de l'ordinateur).
    Envoi automatique : { webhook: "https://script.google.com/macros/s/…/exec", key: "…" } (Google Apps Script)

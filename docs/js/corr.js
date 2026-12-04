@@ -443,6 +443,8 @@ window.AlixoCorr = (() => {
   async function call(cfg, { system, user, maxTokens = 256, timeoutMs = 60000, temperature = 0 } = {}) {
     const A = AI(); const C = window.AlixoEngine;
     if (!A || !C) return { ok: false, status: 0, error: 'AlixoAI n’est pas chargée.' };
+    /* AlixoAI en ligne : le Worker n'accepte aucune consigne libre (il construit lui-même les siennes) */
+    if (window.AlixoCloudAI && AlixoCloudAI.active()) return { ok: false, status: 0, error: 'AlixoAI en ligne ne prend pas de consigne libre.' };
     if (!configured() && !(cfg && cfg.force)) return { ok: false, status: 0, error: A.enabled() ? A.available().reason : 'AlixoAI est désactivée (Paramètres › IA › Réactiver).' };
     return C.chat({ task: 'correct', system, user, maxTokens, temperature, timeoutMs: Math.max(timeoutMs, 60000) });
   }

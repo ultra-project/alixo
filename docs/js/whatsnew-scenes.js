@@ -11,9 +11,29 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.60.0 (ou nouveautes.html?v=1.60.0 en page seule).
+   Aperçu : index.html?nouveautes=1.61.0 (ou nouveautes.html?v=1.61.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.61 : AlixoAI en ligne en préparation (Alixo+, facultatif, sur accord, quota), départ d’une entreprise, clé d’activation */
+AlixoWhatsNew.register('1.61.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'AlixoAI <em>en ligne</em>,<br>en préparation', text: 'Un mode facultatif qui ouvrira progressivement aux abonnés Alixo+, et vos licences mieux tenues.', dur: 5000 },
+    { kicker: 'Bientôt pour Alixo+', title: 'AlixoAI <em>en ligne</em>, si vous voulez', text: 'Un mode facultatif pour les abonnés Alixo+ majeurs, qui ouvrira progressivement.',
+      bullets: ['<b>En ligne</b> : vos demandes passent par l’API Claude d’Anthropic', '<b>Partout</b> : aussi dans la version web et sur téléphone', '<b>D’ici là</b>, rien ne change : AlixoAI reste sur votre ordinateur'],
+      art: { svg: '<svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.4 4.4 0 0 0 7 18z"/></svg>' }, accent: '#3d6bb5', accent2: '#33658a', dur: 8500 },
+    { kicker: 'Bientôt pour Alixo+', title: 'Votre <em>accord</em> d’abord', text: 'Rien ne part en ligne sans votre accord : une fenêtre explique tout au premier usage.',
+      bullets: ['<b>Tout est dit</b> : ce qui est envoyé, à qui, combien de temps', '<b>Rester sur cet ordinateur</b> : rien ne change', '<b>Changer d’avis</b> à tout moment dans Paramètres › IA'],
+      art: { svg: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>' }, accent: '#2e8b6a', accent2: '#33658a', dur: 8000 },
+    { kicker: 'Bientôt pour Alixo+', title: 'Un <em>quota</em>, et l’ordinateur en relais', text: 'L’usage en ligne a un quota par compte ; sur l’ordinateur, AlixoAI reste sans limite.',
+      bullets: ['<b>Paramètres › IA</b> : quota restant et heure de recharge', '<b>Quota utilisé</b> : AlixoAI repart sur l’ordinateur, si elle y est installée'],
+      art: { svg: '<svg viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/><path d="M6.5 17h-1M18.5 17h-1M7 10.5l.8.6M12 6.5v1M17 10.5l-.8.6"/></svg>' }, accent: '#b3762a', accent2: '#2e8b6a', dur: 7500 },
+    { kicker: 'Corrections', title: 'Licences et clés <em>fiabilisées</em>', text: 'Votre abonnement suit exactement ce que vous faites.',
+      bullets: ['<b>Quitter une entreprise</b> retire la licence Alixo+ qu’elle vous avait donnée', '<b>Clé d’activation</b> appliquée en une seule opération, valable une fois', '<b>Licence</b> du logiciel en version 1.7, mentions tierces à jour'],
+      art: 'list', accent: '#8a4b9c', accent2: '#c04343', dur: 8500 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
 
 /* 1.60 : barre d’outils personnalisable, dictionnaire complet, Verdana, plan et partages redessinés, spécialités */
 AlixoWhatsNew.register('1.60.0', {
@@ -53,23 +73,6 @@ AlixoWhatsNew.register('1.59.2', {
       art: { svg: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="9" height="8" rx="1.5"/><path d="M15 5h6M15 8.5h6M15 12h6M3 16h18M3 19.5h12"/></svg>' }, accent: '#2e8b6a', accent2: '#3d6bb5', dur: 8500 },
     { kicker: 'Correction', title: 'Un seul <em>jour</em>, des pages justes', text: 'Plan › Jours : n’afficher qu’un jour de cours ne laisse plus de grands vides.',
       bullets: ['<b>Blocs masqués</b> : ils ne comptent plus dans les pages', '<b>Mode Santé</b> : pareil pour le filtre de rang'],
-      art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.59.1 : correctif de la vue par pages (numéro de page, bandes entre les pages) */
-AlixoWhatsNew.register('1.59.1', {
-  scenes: [
-    { kind: 'intro', kicker: 'Correctif installé', title: 'Des <em>pages</em> propres,<br>à nouveau', text: 'La vue par pages de vos séances a été réparée : ce que vous voyez est ce que vous imprimez.', dur: 6000 },
-    { kicker: 'Correction', title: 'Le <em>numéro</em> de page à sa place', text: 'En bas de chaque feuille, « 4 / 5 » est de nouveau centré dans la marge.',
-      bullets: ['<b>Lisible</b> : plus de petit carré écrasé à gauche', '<b>Discret</b> : il ne passe plus jamais sur le texte', '<b>Onglets</b> : leurs numéros gardent leur pastille'],
-      art: 'text', accent: '#33658a', accent2: '#2e8b6a', dur: 9000 },
-    { kicker: 'Correction', title: 'Des <em>bandes</em> au bon endroit', text: 'La séparation grise entre deux pages suit maintenant votre texte, même pendant la frappe.',
-      bullets: ['<b>Aucune ligne coupée</b> par la bande grise', '<b>Plus de grand vide</b> au milieu d’une page', '<b>Recalcul immédiat</b> dès que le contenu bouge'],
-      art: 'text', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 9500 },
-    { kicker: 'Rappel', title: 'Écran et <em>PDF</em> identiques', text: 'Les pages affichées sont celles du PDF exporté : mêmes coupures, même nombre de pages.',
-      bullets: ['<b>Exporter</b> : bouton ⤓ ou Ctrl+P, rien à régler', '<b>Réglage</b> : Paramètres › Écriture › « Feuille découpée en pages A4 »'],
       art: 'list', accent: '#b3762a', accent2: '#33658a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]

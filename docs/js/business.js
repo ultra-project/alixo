@@ -74,6 +74,15 @@ window.AlixoBusiness = (() => {
         else await ref.set({ plus: false, until: 0, since: 0, endedAt: now(), updatedAt: now(), by: 'business', orgId: oid, note: 'Alixo Business — ' + orgName, email: m.email || '' });
       },
       removeMember: (oid, muid) => orgs.doc(oid).collection('members').doc(muid).delete(),
+      /* 1.61 : en quittant l'entreprise, le membre retire lui-même la licence qu'elle lui a attribuée (plans/{uid} :
+         plus: false — les règles ne lui permettent que ce sens, jamais plus: true), AVANT de supprimer sa fiche :
+         sinon son plan resterait « plus » sans plus personne pour le retirer. → vrai si un plan a été retiré */
+      dropOwnPlus: async oid => {
+        const ref = db.collection('plans').doc(uid); const s = await ref.get(); const p = s.exists ? s.data() : null;
+        if (!p || p.by !== 'business' || p.orgId !== oid || p.plus !== true) return false;
+        await ref.update({ plus: false, since: 0, endedAt: now(), updatedAt: now() });
+        return true;
+      },
       updateOrg: (oid, patch) => orgs.doc(oid).update(Object.assign({ updatedAt: now() }, patch)),
       setCode: async (oid, code, name, oldCode) => {
         await db.collection('orgcodes').doc(code).set({ orgId: oid, name, createdAt: now(), by: uid });
@@ -265,8 +274,20 @@ window.AlixoBusiness = (() => {
     const dash = root.querySelector('#biz-dash'); if (dash) dash.addEventListener('click', openDashboard);
     if (!active()) return;
     const ch = root.querySelector('#biz-chat'); if (ch) ch.addEventListener('click', () => { closeSettings(); if (window.AlixoBizChat) AlixoBizChat.open('all'); });
-    const leave = root.querySelector('#biz-leave'); if (leave) leave.addEventListener('click', async () => { if (!confirm(`Quitter ${org.name || 'l’entreprise'} ? Vous perdrez la licence Alixo+ attribuée par l’entreprise et l’accès à ses dossiers.`)) return; try { await store.removeMember(orgId, uid); await store.setProfileOrg(null); stopOrg(); orgId = ''; refreshUI(); toast('Vous avez quitté l’entreprise'); } catch (e) { toast('Impossible : ' + e.message); } });
+    const leave = root.querySelector('#biz-leave'); if (leave) leave.addEventListener('click', async () => { if (!confirm(`Quitter ${org.name || 'l’entreprise'} ? Vous perdrez la licence Alixo+ attribuée par l’entreprise et l’accès à ses dossiers.`)) return; try { await leaveOrg(); toast('Vous avez quitté l’entreprise'); } catch (e) { toast('Impossible : ' + e.message); } });
     root.querySelectorAll('[data-sid]').forEach(b => b.addEventListener('click', e => { const un = e.target.closest('[data-unshare]'); if (un) { e.stopPropagation(); store.shareToOrg(un.dataset.unshare, '').then(() => toast('Retiré de l’entreprise')).catch(x => toast('Impossible : ' + x.message)); return; } closeSettings(); if (window.AlixoShare && AlixoShare.openShared) AlixoShare.openShared(b.dataset.sid); }));
+  }
+  /* départ volontaire : la licence d'abord, la fiche ensuite (une fois la fiche supprimée, le membre n'a plus aucun
+     droit sur l'entreprise). Si les règles en vigueur ne permettent pas encore au membre de retirer son plan
+     (permission refusée), le départ continue : le dirigeant ou un modérateur peut retirer ce plan sans fiche membre.
+     Toute autre erreur (réseau…) interrompt le départ, pour ne pas laisser un plan « plus » derrière soi. */
+  async function leaveOrg() {
+    const oid = orgId;
+    if (store.dropOwnPlus) {
+      try { await store.dropOwnPlus(oid); }
+      catch (e) { if (!/permission|insufficient/i.test(String(e && (e.code || '') + ' ' + (e && e.message || '')))) throw e; }
+    }
+    await store.removeMember(oid, uid); await store.setProfileOrg(null); stopOrg(); orgId = ''; refreshUI();
   }
   async function shareToOrg(sid, on) { if (!isMod()) throw new Error('Réservé au dirigeant et aux modérateurs'); await store.shareToOrg(sid, on ? orgId : ''); }
 
@@ -289,5 +310,5 @@ window.AlixoBusiness = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
 
-  return { enabled: true, ICO, active, isMod, chatOn, brand: () => brand, me, dashUrl, openDashboard, orgId: () => orgId, org: () => org, role, members: () => members.slice(), requests: () => requests.slice(), colleagues, attachSearch, gate, request, joinByCode, shareToOrg, settingsHTML, bindSettings, offerHTML, refreshUI, get store() { return store; } };
+  return { enabled: true, ICO, active, isMod, chatOn, brand: () => brand, me, dashUrl, openDashboard, orgId: () => orgId, org: () => org, role, members: () => members.slice(), requests: () => requests.slice(), colleagues, attachSearch, gate, request, joinByCode, leave: leaveOrg, shareToOrg, settingsHTML, bindSettings, offerHTML, refreshUI, get store() { return store; } };
 })();

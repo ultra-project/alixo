@@ -114,7 +114,7 @@ window.AlixoFiche = (() => {
     const g = f.card && f.card.querySelector('.fiche-gen'); if (!g) return;
     g.hidden = false; g.classList.toggle('partial', !!partial);
     g.innerHTML = `<div class="aq-gen"><div class="aq-orb"><span></span><span></span><span></span><em>${ICON}</em></div>
-      <div class="aq-gtxt"><b class="aq-gstep">${partial ? 'La suite arrive…' : 'Lecture du cours…'}</b><p class="aq-gsub">AlixoAI rédige la fiche sur cet ordinateur : à retenir, grandes idées, définitions, dates, mots-clés, astuces et pièges — les cartes apparaissent une à une.</p></div>
+      <div class="aq-gtxt"><b class="aq-gstep">${partial ? 'La suite arrive…' : 'Lecture du cours…'}</b><p class="aq-gsub">AlixoAI rédige la fiche ${window.AlixoAI && AlixoAI.online && AlixoAI.online() ? 'en ligne (le texte du cours est envoyé à Claude, Anthropic)' : 'sur cet ordinateur'} : à retenir, grandes idées, définitions, dates, mots-clés, astuces et pièges — les cartes apparaissent une à une.</p></div>
       <div class="aq-gbar"><i style="width:${partial ? 60 : 8}%"></i></div>
       <button type="button" class="aq-btn ghost" data-fi="cancel">Annuler</button></div>`;
   }

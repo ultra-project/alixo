@@ -4,9 +4,12 @@
    Version PC (Windows, Mac) : le modèle tourne sur l'ordinateur, dans un processus séparé piloté par le processus
    principal (engine/llm-host.js, pont alixoDesktop.llm de preload.js). Aucun texte ne part en ligne ; seul le modèle
    est téléchargé une fois, avec l'accord de l'utilisateur (fenêtre « Installer AlixoAI », app.js).
-   Version web et téléphone : pas d'IA générative (état « web ») ; la correction pendant la frappe (js/grammaire.js,
+   Version web et téléphone : pas de moteur local (état « web ») ; la correction pendant la frappe (js/grammaire.js,
    js/corr.js) reste disponible partout.
-   Même contrat que l'ancien client en ligne, pour js/alixoai.js et js/corr.js :
+   Quand l'administrateur a ouvert AlixoAI en ligne (config/public.aiMode = « claude ») et que l'utilisateur a donné son
+   accord, les demandes passent par js/aicloud.js (Worker alixo-ai → Claude), même surface que ce module ; ce moteur
+   local reste le repli (quota utilisé, service arrêté) et le choix « Toujours utiliser l'IA sur cet ordinateur ».
+   Même contrat que le client en ligne (js/aicloud.js), pour js/alixoai.js et js/corr.js :
      chat({ system, user, messages, maxTokens, temperature, timeoutMs, token, onToken, task, quiet })
         → { ok, text, raw, tokIn, tokOut, model: 'AlixoAI', finish } | { ok: false, status, code, error }
         onToken(texteCumulé, morceau) pendant la réponse ; status 499 = annulée ; jamais d'exception.
@@ -23,7 +26,8 @@ window.AlixoEngine = (() => {
   /* pont du moteur local : seulement s'il est complet (une version PC plus ancienne ou un faux pont n'en a pas) */
   const bridge = () => { const b = window.alixoDesktop && window.alixoDesktop.llm; return b && typeof b === 'object' && typeof b.chat === 'function' && typeof b.onEvent === 'function' ? b : null; };
   const DOWNLOAD_URL = 'https://alixoapp.com/index.html?site#telecharger';
-  /* seule source des textes d'état et d'erreur d'AlixoAI (alixoai.js et app.js les lisent) */
+  /* seule source des textes d'état et d'erreur d'AlixoAI sur l'ordinateur (alixoai.js et app.js les lisent) ; `web` n'est
+     affiché que sans moteur local ET sans AlixoAI en ligne active (js/aicloud.js a ses propres textes) */
   const MSG = {
     web: 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.',
     nomodel: 'AlixoAI n’est pas encore installée sur cet ordinateur : un seul téléchargement suffit (Paramètres › IA).',
