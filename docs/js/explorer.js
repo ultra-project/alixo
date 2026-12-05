@@ -57,14 +57,14 @@ window.AlixoExplorer = (() => {
       const folders = () => state.folders;
       const fById = id => (id ? folder(id) : null);
       const excluded = new Set((Array.isArray(o.exclude) ? o.exclude : []).filter(Boolean));
-      const isExcluded = id => { for (let f = fById(id); f; f = fById(f.parentId)) if (excluded.has(f.id)) return true; return false; };
+      const isExcluded = id => { const seen = new Set(); for (let f = fById(id); f && !seen.has(f.id); f = fById(f.parentId)) { seen.add(f.id); if (excluded.has(f.id)) return true; } return false; };   // 1.63.0 : garde-fou contre un cycle de parents
       const kids = pid => childFolders(pid || null);
       const docOk = d => {
         if (!d || (d.alxFile && !d.alxFile.online)) return false;
         if (Array.isArray(o.kinds) && o.kinds.length && !o.kinds.includes(docType(d))) return false;
         return typeof o.filter === 'function' ? !!o.filter(d) : true;
       };
-      const docsIn = fid => (mode === 'doc' ? state.docs.filter(d => (d.folderId || null) === (fid || null) && docOk(d))
+      const docsIn = fid => (mode === 'doc' ? state.docs.filter(d => effFolder(d.folderId) === (fid || null) && docOk(d))
         .sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0))) : []);
       /* mode doc : nombre de documents choisissables sous un dossier (un dossier vide est grisé, mais reste ouvrable) */
       const countCache = new Map();
@@ -77,7 +77,7 @@ window.AlixoExplorer = (() => {
          la colonne « Contenu » n'affiche plus « vide » pour un dossier qui ne contient que des séances */
       const contentInfo = fid => {
         const nf = kids(fid).length;
-        const ds = state.docs.filter(d => (d.folderId || null) === (fid || null) && !(d.alxFile && !d.alxFile.online)), nd = ds.length;
+        const ds = state.docs.filter(d => effFolder(d.folderId) === (fid || null) && !(d.alxFile && !d.alxFile.online)), nd = ds.length;
         const nx = window.AlixoFiles && typeof AlixoFiles.inFolder === 'function' ? AlixoFiles.inFolder(fid).length : 0;
         // « séances » seulement si ce ne sont que des séances (sinon présentations, tableurs… comptés comme « documents »)
         const onlyCours = ds.every(d => (docType(d) || 'cours') === 'cours');
@@ -148,7 +148,7 @@ window.AlixoExplorer = (() => {
         if (q) {
           const n = fold(q);
           folders().filter(f => fold(f.nom).includes(n) && !isExcluded(f.id)).forEach(f => fRow(f, true));
-          if (mode === 'doc') state.docs.filter(d => docOk(d) && (!d.folderId || fById(d.folderId)) && fold(d.titre || 'Sans titre').includes(n))
+          if (mode === 'doc') state.docs.filter(d => docOk(d) && fold(d.titre || 'Sans titre').includes(n))
             .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 200).forEach(d => dRow(d, true));
           return out;
         }

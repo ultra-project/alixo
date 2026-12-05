@@ -33,7 +33,8 @@ window.AlixoFiles = (() => {
 
   const files = () => (Array.isArray(state.files) ? state.files : (state.files = []));
   const byId = id => files().find(f => f.id === id) || null;
-  const inFolder = fid => files().filter(f => (f.folderId || null) === (fid || null)).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+  const inFolder = fid => files().filter(f => effFolder(f.folderId) === (fid || null))   /* 1.63.0 : dossier introuvable → racine (app.js › effFolder) */
+   .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
   const extOf = name => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
   function fmtSize(n) {
     if (!(n >= 0)) return '';
@@ -226,7 +227,7 @@ window.AlixoFiles = (() => {
     const rows = []; const walk = (pid, depth) => { for (const c of childFolders(pid)) { rows.push({ f: c, depth }); walk(c.id, depth + 1); } }; walk(null, 0);
     showPopover(`<h4>Déplacer « ${esc(f.name)} » vers…</h4><div class="po-list po-move">
         <button data-mv="" class="${!f.folderId ? 'cur' : ''}"><svg class="ficon" viewBox="0 0 24 24" style="stroke:var(--ink-2)"><path d="M4 11 12 4l8 7M6 10v9h12v-9" fill="none"/></svg>Mes cours</button>
-        ${rows.map(r => `<button data-mv="${r.f.id}" class="${r.f.id === f.folderId ? 'cur' : ''}" style="padding-left:${10 + r.depth * 16}px; --mc:${esc(typeof safeTint === 'function' ? safeTint(r.f.couleur) : r.f.couleur)}">${folderIconHTML(r.f)}${esc(r.f.nom)}</button>`).join('')}</div>`,
+        ${rows.map(r => `<button data-mv="${esc(r.f.id)}" class="${r.f.id === f.folderId ? 'cur' : ''}" style="padding-left:${10 + r.depth * 16}px; --mc:${esc(typeof safeTint === 'function' ? safeTint(r.f.couleur) : r.f.couleur)}">${folderIconHTML(r.f)}${esc(r.f.nom)}</button>`).join('')}</div>`,
       centerRect(), pop => pop.querySelector('.po-list').addEventListener('click', ev => { const b = ev.target.closest('[data-mv]'); if (!b) return; hidePopover(); move(id, b.dataset.mv || null); }));
   }
   /* suppression (annulable quelques secondes ; le contenu n'est effacé de l'appareil qu'ensuite) */

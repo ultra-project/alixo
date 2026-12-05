@@ -24,11 +24,17 @@ const DEFAULT_TINT = '#4f66e0';
    ou reçues d'un partage) — déclarés ici car la bibliothèque (libItems…) s'en sert avant le formulaire de dossier */
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const safeTint = c => (HEX_COLOR.test(String(c || '')) ? c : DEFAULT_TINT);
+/* 1.63.0 : tolérance d'horloge entre appareils — une date reçue (élément, pierre tombale, réglages) au-delà de maintenant
+   + 24 h est ramenée à cette borne ; même valeur partout (js/sync.js, js/split.js) */
+const CLOCK_SLACK = 86400000;
+/* 1.63.0 : date de modification toujours croissante — strictement après la précédente, même si elle venait d'un appareil dont
+   l'horloge avance (sinon une modification faite ici « dans le passé » perdait contre la version qu'elle remplace) */
+const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
 /* 1.46 : accent d'interface réellement en vigueur (--accent de styles.css, repris par les thèmes colorés) — sert de teinte
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.62.0';
+const ALIXO_VERSION = '1.63.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -102,15 +108,39 @@ function save() {
   clearTimeout(saveTm);
   setSaveStatus('saving');
   if (state && state.settings) noteSettingsChange();
-  saveTm = setTimeout(() => {
-    saveTm = null;   // 1.56.0 : plus d'enregistrement en attente (l'indicateur de co-édition peut se mettre à jour)
-    localStorage.setItem(LS_KEY, JSON.stringify(state));
-    if (window.AlixoSync) window.AlixoSync.onLocalSave();
-    if (window.AlixoAlx && window.AlixoAlx.onLocalSave) window.AlixoAlx.onLocalSave();   // 1.38 : documents .alx du disque
-    if (window.AlixoShare && window.AlixoShare.enabled) window.AlixoShare.onLocalSave();
-    if (window.AlixoWidgets && !ALIXO_AUX) window.AlixoWidgets.onSave();
-    setSaveStatus('saved');
-  }, 350);
+  saveTm = setTimeout(flushSave, 350);
+}
+/* 1.63.0 : l'écriture elle-même, sortie de save() — appelée par le délai de 350 ms, et tout de suite à la fermeture de la
+   fenêtre (plus bas). Un stockage plein ou indisponible (QuotaExceededError) ne lève plus d'exception : l'indicateur passe
+   en erreur, un message l'explique une seule fois (pas à chaque frappe), et la synchronisation en ligne part quand même —
+   avec un compte, elle seule garde alors la modification. */
+let saveFailed = false;
+let afterSaveQ = [];   // actions à ne faire qu'une fois la modification écrite (effacement d'une image devenue inutile…)
+function flushSave() {
+  clearTimeout(saveTm);
+  saveTm = null;   // 1.56.0 : plus d'enregistrement en attente (l'indicateur de co-édition peut se mettre à jour)
+  let failed = false;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch (err) { failed = true; console.error('Enregistrement local impossible :', err); }
+  if (failed && !saveFailed) {
+    const online = !!(window.AlixoSync && window.AlixoSync.enabled);
+    toast(`Enregistrement impossible sur cet appareil : l’espace de stockage du navigateur est plein ou indisponible. ${online ? 'Vos modifications sont envoyées à votre compte tant que vous restez en ligne ; libérez de l’espace pour les garder aussi ici.' : 'Libérez de l’espace, ou exportez votre travail avant de fermer.'}`, { duration: 12000 });
+  }
+  saveFailed = failed;
+  for (const mod of [window.AlixoSync, window.AlixoAlx /* 1.38 : documents .alx du disque */, window.AlixoShare && window.AlixoShare.enabled ? window.AlixoShare : null, window.AlixoWidgets && !ALIXO_AUX ? { onLocalSave: () => window.AlixoWidgets.onSave() } : null]) {
+    try { if (mod && mod.onLocalSave) mod.onLocalSave(); } catch (err) { console.error('Après enregistrement :', err); }
+  }
+  if (!failed && afterSaveQ.length) { const q = afterSaveQ; afterSaveQ = []; for (const fn of q) { try { fn(); } catch (err) { console.error(err); } } }
+  setSaveStatus('saved');
+}
+/* fn() dès que l'état courant est écrit sur l'appareil (tout de suite s'il n'y a rien en attente) */
+function afterSaved(fn) { if (!saveTm && !saveFailed) { try { fn(); } catch (err) { console.error(err); } } else afterSaveQ.push(fn); }
+/* 1.63.0 : fermeture ou rechargement de la fenêtre principale — l'enregistrement différé en attente est écrit tout de suite
+   (les fenêtres de document ont leur propre vidage : js/solo.js) */
+if (!ALIXO_AUX) {
+  const flushOnLeave = () => { if (saveTm) flushSave(); };
+  window.addEventListener('pagehide', flushOnLeave);
+  window.addEventListener('beforeunload', flushOnLeave);
 }
 /* indicateur d'enregistrement dans la barre supérieure (éditeur) — 1.40 : une icône au lieu du texte
    (orange qui tourne : enregistrement en cours ; vert : enregistré ; rouge : échec) ; le détail (« Enregistré à 17:10 ·
@@ -149,9 +179,14 @@ function shareSyncLabel() {
 }
 function setSaveStatus(st) {
   if (st === 'saving') { const sh = shareSyncLabel(); paintSaveStatus('saving', 'Enregistrement en cours…', sh ? 'Enregistrement…' : ''); return; }
+  const sync = window.AlixoSync && window.AlixoSync.enabled;
+  /* 1.63.0 : échec de l'écriture locale (stockage plein), ou envoi au compte en échec (js/sync.js : état « erreur… ») */
+  const syncErr = sync && window.AlixoSync.status ? String(window.AlixoSync.status()) : '';
+  if (saveFailed) { paintSaveStatus('error', `Enregistrement impossible sur cet appareil (stockage plein ou indisponible)${sync && !/^erreur/.test(syncErr) ? ' — modifications envoyées à votre compte' : ''}`); return; }
   { const sh = shareSyncLabel(); if (sh) { paintSaveStatus(sh.st, sh.label, sh.text); return; } }
   const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const sync = window.AlixoSync && window.AlixoSync.enabled;
+  if (/^erreur/.test(syncErr)) { paintSaveStatus('error', `Enregistré à ${t} sur cet appareil — envoi à votre compte en échec (${syncErr.replace(/^erreur\s*[:—-]?\s*/, '')})`); return; }
+  if (/^hors ligne —/.test(syncErr)) { paintSaveStatus('offline', `Enregistré à ${t} sur cet appareil — hors ligne : envoi à votre compte au retour de la connexion`); return; }
   /* 1.45 : une fenêtre de document ne synchronise pas elle-même ; avec un compte, c'est la fenêtre d'accueil qui s'en charge */
   const viaHome = ALIXO_SOLO && !sync && window.AlixoAuth && AlixoAuth.isConfigured && AlixoAuth.account();
   if (viaHome) { paintSaveStatus('saved', `Enregistré à ${t} — synchronisé par la fenêtre d’accueil`); return; }
@@ -177,6 +212,32 @@ function migrate(s) {
     if (f.icone && !AlixoIcons.ICONS[f.icone]) f.icone = AlixoIcons.EMOJI_MAP[f.icone] || '';
   });
   if (!s.folders) s.folders = [];
+  /* 1.63.0 (sécurité) : même normalisation qu'à la réception du compte (normMetaList) — un état empoisonné avant ce correctif
+     reste dans le stockage ; il est assaini à chaque chargement. Pierres tombales : tables propres, clés sûres, plafonnées. */
+  try {
+    s.folders = normMetaList('folders', s.folders);
+    if (s.todos !== undefined) s.todos = normMetaList('todos', s.todos);
+    if (s.todoCats !== undefined) s.todoCats = normMetaList('todoCats', s.todoCats);
+    /* événements : même normalisation qu'à la réception du compte (normRemoteEvent — une couleur forgée restait une injection
+       CSS). Un événement déjà conforme garde son objet et son texte, à l'identique (pas de réécriture inutile du compte). */
+    if (Array.isArray(s.events)) s.events = capNewest('events', s.events.map(e => { const o = normRemoteEvent(e); if (!o) return null; const ko = Object.keys(o); return ko.length === Object.keys(e).length && ko.every(k => o[k] === e[k]) ? e : o; }).filter(Boolean));
+    /* séances : un identifiant hors format (reçu du compte avant ce correctif — js/sync.js › cleanRemote) est écarté : il
+       s'exécuterait dans la bibliothèque à chaque démarrage. Les identifiants de l'application sont tous de cette forme. */
+    if (Array.isArray(s.docs)) {
+      const n = s.docs.length;
+      s.docs = s.docs.filter(d => d && typeof d === 'object' && !Array.isArray(d) && metaIdOk(d.id));
+      if (s.docs.length !== n) console.warn(`Alixo : ${n - s.docs.length} séance(s) à l’identifiant invalide écartée(s) au chargement`);
+    }
+    if (s.deleted !== undefined) {
+      const src = s.deleted && typeof s.deleted === 'object' && !Array.isArray(s.deleted) ? s.deleted : {}, out = {};
+      for (const kind of Object.keys(src)) {
+        if (BAD_KEYS.has(kind) || !src[kind] || typeof src[kind] !== 'object' || Array.isArray(src[kind])) continue;
+        out[kind] = {};
+        for (const id of Object.keys(src[kind])) { const t = +src[kind][id]; if (typeof id === 'string' && id && id.length <= 80 && !BAD_KEYS.has(id) && t > 0 && isFinite(t)) out[kind][id] = t; }
+      }
+      s.deleted = out;
+    }
+  } catch (err) { console.error('Normalisation de l’état local :', err); }
   return s;
 }
 
@@ -235,8 +296,58 @@ const isSharedDoc = id => !!id && !state.docs.some(d => d.id === id) && !!(windo
 let readOnly = false;   // séance partagée en lecture seule
 const doc = () => findDoc(currentDocId);
 const folder = id => state.folders.find(f => f.id === id);
-const childFolders = pid => state.folders.filter(f => (f.parentId || null) === (pid || null));
-const folderDocs = fid => state.docs.filter(d => (d.folderId || null) === (fid || null));
+/* 1.63.0 : rattachement EFFECTIF d'un élément — une séance, un fichier ou un sous-dossier dont le dossier n'existe pas (ou plus)
+   s'affiche à la racine « Mes cours ». Avant, il n'apparaissait nulle part : il suffisait qu'un dossier manque sur un appareil
+   (méta écrasée par un autre appareil, suppression pendant qu'une séance y était ajoutée ailleurs…) pour que tout son contenu
+   « disparaisse », alors qu'il était toujours enregistré. Rien n'est réécrit (folderId / parentId restent tels quels) : si le
+   dossier arrive ou revient, le contenu y retourne. Deux exceptions : le faux dossier des documents .alx du disque
+   (LOCAL_FOLDER_ID : hors bibliothèque, à dessein) ; et un dossier pris dans un cycle de parents (X dans Y, Y dans X — deux
+   déplacements croisés sur deux appareils), affiché à la racine lui aussi. */
+function effFolder(id, known) {
+  if (!id) return null;
+  if (id === LOCAL_FOLDER_ID) return id;
+  return (known ? known.has(id) : !!folder(id)) ? id : null;
+}
+/* 1.63.0 : index des dossiers (par identifiant, parent effectif, enfants), construit une fois tant que la liste ne change pas
+   (mêmes objets, mêmes parents) — avant, chaque appel de childFolders / effParent / folderPath reparcourait toute la liste :
+   quelques milliers de dossiers (méta forgée ou altérée) figeaient la bibliothèque. */
+let folderIdx = null;
+const FOLDER_MAX_DEPTH = 40;
+function folderIndex() {
+  const fs = state.folders, ix = folderIdx;
+  if (ix && ix.list.length === fs.length) {
+    let same = true;
+    for (let i = 0; i < fs.length; i++) { const f = fs[i]; if (ix.list[i] !== f || ix.ids[i] !== f.id || ix.pids[i] !== (f.parentId || null)) { same = false; break; } }
+    if (same) return ix;
+  }
+  const byId = new Map(fs.map(f => [f.id, f])), eff = new Map(), kids = new Map();
+  for (const f of fs) { const p = effParent(f, byId); eff.set(f, p); if (!kids.has(p)) kids.set(p, []); kids.get(p).push(f); }
+  return (folderIdx = { list: fs.slice(), ids: fs.map(f => f.id), pids: fs.map(f => f.parentId || null), byId, eff, kids });
+}
+function effParent(f, byId) {
+  if (!byId) {
+    if (!f) return null;
+    const ix = folderIndex();
+    if (ix.eff.has(f)) return ix.eff.get(f);
+    byId = ix.byId;   // dossier hors de la liste (supprimé à l'instant) : calculé à part
+  }
+  const get = id => byId.get(id);
+  if (!f || !f.parentId || !get(f.parentId)) return null;
+  const seen = new Set([f.id]);
+  for (let p = get(f.parentId); p; p = p.parentId ? get(p.parentId) : null) {
+    if (p.id === f.id) return null;      // f est sur un cycle
+    if (seen.has(p.id)) break;           // cycle plus haut, dont f ne fait pas partie
+    seen.add(p.id);
+    /* 1.63.0 : au-delà de 40 niveaux d'imbrication (jamais atteint à la main : méta forgée ou altérée), le dossier est
+       affiché à la racine — l'arbre de la bibliothèque se dessine par récursion et ne supporte pas des milliers de niveaux */
+    if (seen.size > FOLDER_MAX_DEPTH) return null;
+  }
+  return f.parentId;
+}
+const childFolders = pid => (folderIndex().kids.get(pid || null) || []).slice();
+const folderDocs = fid => { const known = new Set(state.folders.map(f => f.id)); return state.docs.filter(d => effFolder(d.folderId, known) === (fid || null)); };
+/* séances de la bibliothèque dont le dossier est introuvable (affichées à la racine) */
+const orphanDocs = () => { const known = new Set(state.folders.map(f => f.id)); return state.docs.filter(d => d.folderId && d.folderId !== LOCAL_FOLDER_ID && !known.has(d.folderId)); };
 /* 1.38 : document .alx ouvert depuis un fichier du disque (version PC) — d.alxFile = { path, name, dir, online }.
    Tant que « Sauvegarde en ligne » n'est pas activée (online: false), il vit dans son fichier : hors bibliothèque
    (folderId '__fichier__', un dossier qui n'existe pas) et jamais envoyé dans le nuage (js/sync.js). */
@@ -256,24 +367,36 @@ function syncCloudSaveBtn() {
 function folderNamed(nom, { create = false } = {}) {
   const want = String(nom || '').trim().toLowerCase();
   let f = state.folders.find(x => !x.parentId && String(x.nom || '').trim().toLowerCase() === want) || null;
-  if (!f && create) { f = { id: uid(), nom: String(nom || '').trim() || 'Fichiers', couleur: FOLDER_COLORS[11], icone: 'folder', parentId: null, prof: '' }; state.folders.push(f); }
+  if (!f && create) { f = { id: uid(), nom: String(nom || '').trim() || 'Fichiers', couleur: FOLDER_COLORS[11], icone: 'folder', parentId: null, prof: '', updatedAt: Date.now() }; state.folders.push(f); }
   return f;
 }
 
 function folderPath(fid) {
   const path = [];
-  let f = folder(fid);
-  while (f) { path.unshift(f); f = folder(f.parentId); }
-  return path;
+  const ix = folderIndex();
+  let f = fid ? ix.byId.get(fid) : null;
+  const seen = new Set();   // 1.63.0 : garde-fou — un cycle de parents ne fait plus tourner cette boucle sans fin
+  while (f && !seen.has(f.id)) { seen.add(f.id); path.push(f); const p = ix.eff.get(f); f = p ? ix.byId.get(p) : null; }
+  return path.reverse();
 }
 function folderTint(fid) {
   const p = folderPath(fid);
-  for (let i = p.length - 1; i >= 0; i--) if (p[i].couleur) return p[i].couleur;
+  for (let i = p.length - 1; i >= 0; i--) if (p[i].couleur) return safeTint(p[i].couleur);   // 1.63.0 (sécurité) : jamais une valeur brute — elle est insérée dans des attributs style
   return DEFAULT_TINT;
 }
-function descendantIds(fid) {
-  const out = [fid];
-  for (const c of childFolders(fid)) out.push(...descendantIds(c.id));
+function descendantIds(fid, seen) {
+  seen = seen || new Set();   // 1.63.0 : garde-fou contre un cycle de parents
+  if (seen.has(fid)) return [];
+  /* parcours en profondeur SANS récursion ni recopie de tableaux (même ordre qu'avant) : une longue chaîne de sous-dossiers
+     coûtait un temps quadratique à chaque appel, et la pile d'appels suivait la profondeur */
+  const kids = folderIndex().kids, out = [], stack = [fid];
+  while (stack.length) {
+    const id = stack.pop();
+    if (seen.has(id)) continue;
+    seen.add(id); out.push(id);
+    const ch = kids.get(id);
+    if (ch) for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i].id);
+  }
   return out;
 }
 function subtreeDocCount(fid) {
@@ -684,8 +807,8 @@ function renderTabs() {
       const d = findDoc(id);
       const name = d.titre || 'Sans titre';
       const sh = isSharedDoc(id) ? '<svg class="tab-sh" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>' : '';
-      return `<button class="tab ${id === currentDocId ? 'active' : ''}" data-tab="${id}" draggable="true" style="--mc:${esc(folderTint(d.folderId))}" title="${esc(name)}${sh ? ' (partagé)' : ' — double-clic : renommer'} — glisser pour réordonner">
-        ${sh}<span class="tab-name">${esc(name)}</span><span class="tab-x" data-close="${id}" title="Fermer l’onglet (Ctrl+W)">✕</span></button>`;
+      return `<button class="tab ${id === currentDocId ? 'active' : ''}" data-tab="${esc(id)}" draggable="true" style="--mc:${esc(folderTint(d.folderId))}" title="${esc(name)}${sh ? ' (partagé)' : ' — double-clic : renommer'} — glisser pour réordonner">
+        ${sh}<span class="tab-name">${esc(name)}</span><span class="tab-x" data-close="${esc(id)}" title="Fermer l’onglet (Ctrl+W)">✕</span></button>`;
     }).join('');
   /* 1.19 : plus de défilement horizontal (il laissait une barre claire sous les onglets) : les onglets se
      serrent pour tenir sur la ligne, et un bouton « ▾ » liste tous les onglets ouverts */
@@ -766,7 +889,7 @@ $('#tabbar').addEventListener('dblclick', e => {
   toast('Nouvelle séance créée', { action: 'Annuler', onAction: () => {
     const x = state.docs.find(y => y.id === nd.id); if (!x) return;
     if (String(x.titre || '').trim() || (x.blocks || []).some(b => blockPlain(b).trim())) { toast('La séance n’est plus vide : elle est gardée'); return; }
-    state.docs = state.docs.filter(y => y.id !== x.id); tombstone('docs', x.id);
+    state.docs = state.docs.filter(y => y.id !== x.id); tombstone('docs', x.id, x.updatedAt);
     const ti = openTabs.indexOf(x.id); if (ti >= 0) openTabs.splice(ti, 1);
     save(); refreshLibrary();
     if (currentDocId === x.id) { if (prevId && findDoc(prevId)) openDoc(prevId); else { currentDocId = null; showLibrary(); } } else renderTabs();
@@ -969,7 +1092,7 @@ const vtabCrumbHTML = id => {
   const vt = vtabs.get(id) || {};
   const path = vt.data && vt.data.folderId ? folderPath(vt.data.folderId) : [];
   return `<button class="crumb-root" data-nav="" title="Retour à Mes cours">Mes cours</button>` +
-    path.map(f => `<span class="sep">›</span><button class="chip" data-nav="${f.id}" title="Ouvrir le dossier">${f.icone ? AlixoIcons.svg(f.icone, 'chip-ico') : ''}${esc(f.nom)}</button>`).join('') +
+    path.map(f => `<span class="sep">›</span><button class="chip" data-nav="${esc(f.id)}" title="Ouvrir le dossier">${f.icone ? AlixoIcons.svg(f.icone, 'chip-ico') : ''}${esc(f.nom)}</button>`).join('') +
     `<span class="sep">›</span><span class="chip vt-crumb" title="${esc(vt.title || '')}">${vt.icon || ''}${esc(vt.title || 'Document')}</span>`;
 };
 
@@ -1104,7 +1227,7 @@ function treeDocsHTML(pid) {
   const docs = folderDocs(pid).slice().sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt - a.updatedAt));
   return docs.map(d => `<div class="tree-row doc">
       <button class="tree-caret leaf">▶</button>
-      <button class="tree-label" data-doc="${d.id}" title="${isSlidesDoc(d) ? 'Ouvrir la présentation' : isSheetDoc(d) ? 'Ouvrir le tableur' : isBoardDoc(d) ? 'Ouvrir la planche' : isQuizDoc(d) ? 'Ouvrir le quiz' : 'Ouvrir la séance'}">
+      <button class="tree-label" data-doc="${esc(d.id)}" title="${isSlidesDoc(d) ? 'Ouvrir la présentation' : isSheetDoc(d) ? 'Ouvrir le tableur' : isBoardDoc(d) ? 'Ouvrir la planche' : isQuizDoc(d) ? 'Ouvrir le quiz' : 'Ouvrir la séance'}">
         ${docIcon(d)}<span class="tree-name" title="${esc(d.titre || 'Sans titre')}">${esc(d.titre || 'Sans titre')}</span>
       </button>
     </div>`).join('');
@@ -1116,10 +1239,10 @@ function treeHTML(pid, depth) {
     const hasContent = childFolders(f.id).length > 0 || folderDocs(f.id).length > 0 || (window.AlixoFiles && AlixoFiles.count(f.id) > 0);
     const open = expandedFolders.has(f.id);
     const n = subtreeDocCount(f.id);
-    return `<div class="tree-node" data-fid="${f.id}">
+    return `<div class="tree-node" data-fid="${esc(f.id)}">
       <div class="tree-row ${currentFolderId === f.id ? 'active' : ''}" style="--mc:${esc(safeTint(f.couleur))}">
-        <button class="tree-caret ${hasContent ? (open ? 'open' : '') : 'leaf'}" data-caret="${f.id}">▶</button>
-        <button class="tree-label" data-open="${f.id}" draggable="true">
+        <button class="tree-caret ${hasContent ? (open ? 'open' : '') : 'leaf'}" data-caret="${esc(f.id)}">▶</button>
+        <button class="tree-label" data-open="${esc(f.id)}" draggable="true">
           ${folderIconHTML(f)}<span class="tree-name" title="${esc(f.nom)}">${esc(f.nom)}</span>
           <span class="tree-count">${n || ''}</span>
         </button>
@@ -1156,7 +1279,7 @@ function renderLibrary() {
   // fil d'Ariane + titre
   const path = folderPath(currentFolderId);
   $('#lib-path').innerHTML = `<button data-nav="">Mes cours</button>` +
-    path.map(f => `<span class="psep">›</span><button data-nav="${f.id}" title="${esc(f.nom)}">${esc(f.nom)}</button>`).join('');
+    path.map(f => `<span class="psep">›</span><button data-nav="${esc(f.id)}" title="${esc(f.nom)}">${esc(f.nom)}</button>`).join('');
   const cur = folder(currentFolderId);
   $('#lib-title').innerHTML = (cur && cur.icone ? AlixoIcons.svg(cur.icone, 'title-ico') : '') + esc(cur ? cur.nom : 'Mes cours');
   $('#lib-title').title = cur ? cur.nom : '';   // nom long coupé par « … » : complet au survol
@@ -1951,12 +2074,12 @@ function treeNodeHTML(f) {
   const kidsFiles = window.AlixoFiles ? AlixoFiles.libTreeHTML(pid) : '';
   const has = kidsF.length + kidsD.length > 0 || !!kidsFiles;
   const card = f
-    ? `<button class="tn-card tn-folder ${currentFolderId === f.id ? 'active' : ''} ${has ? 'has-kids' : ''}" data-tfid="${f.id}" draggable="true" style="--mc:${esc(safeTint(f.couleur))}">
+    ? `<button class="tn-card tn-folder ${currentFolderId === f.id ? 'active' : ''} ${has ? 'has-kids' : ''}" data-tfid="${esc(f.id)}" draggable="true" style="--mc:${esc(safeTint(f.couleur))}">
         ${folderIconHTML(f)}<span class="tn-name" title="${esc(f.nom)}">${esc(f.nom)}</span><span class="tn-count">${subtreeDocCount(f.id) || ''}</span></button>`
     : `<button class="tn-card tn-root ${currentFolderId === null ? 'active' : ''} ${has ? 'has-kids' : ''}" data-tfid="">
         <svg class="ficon home-ico" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v9h12v-9"/></svg><span class="tn-name">Mes cours</span><span class="tn-count">${state.docs.length || ''}</span></button>`;
   const kids = has ? `<div class="tn-kids">${kidsF.map(c => treeNodeHTML(c)).join('')}${kidsD.map(d =>
-    `<div class="tn"><button class="tn-card tn-doc" data-tdoc="${d.id}" draggable="true">${docIcon(d)}<span class="tn-name" title="${esc(d.titre || 'Sans titre')}">${esc(d.titre || 'Sans titre')}</span></button></div>`).join('')}${kidsFiles}</div>` : '';
+    `<div class="tn"><button class="tn-card tn-doc" data-tdoc="${esc(d.id)}" draggable="true">${docIcon(d)}<span class="tn-name" title="${esc(d.titre || 'Sans titre')}">${esc(d.titre || 'Sans titre')}</span></button></div>`).join('')}${kidsFiles}</div>` : '';
   return `<div class="tn">${card}${kids}</div>`;
 }
 function renderLibTree() {
@@ -2100,7 +2223,8 @@ $('#doc-grid').addEventListener('contextmenu', e => {
 
 function togglePin(id) {
   const d = state.docs.find(x => x.id === id); if (!d) return;
-  d.pinned = !d.pinned; save(); renderLibrary();
+  d.pinned = !d.pinned; d.updatedAt = Date.now();   // 1.63.0 : daté, sinon l'épinglage n'atteignait pas les autres appareils
+  save(); renderLibrary();
 }
 
 /* ---------------- suppression avec confirmation et annulation ---------------- */
@@ -2111,7 +2235,7 @@ function deleteDoc(id) {
   const go = () => {
     const idx = state.docs.indexOf(d);
     state.docs = state.docs.filter(x => x.id !== d.id);
-    tombstone('docs', d.id);
+    tombstone('docs', d.id, d.updatedAt);
     const ti = openTabs.indexOf(d.id); if (ti >= 0) openTabs.splice(ti, 1);
     if (currentDocId === d.id) { currentDocId = null; showLibrary(); } else renderTabs();
     save(); refreshLibrary();
@@ -2140,8 +2264,8 @@ function deleteFolder(f) {
     const folders = state.folders.filter(x => ids.includes(x.id));
     state.folders = state.folders.filter(x => !ids.includes(x.id));
     state.docs = state.docs.filter(d => !ids.includes(d.folderId));
-    folders.forEach(x => tombstone('folders', x.id));
-    docs.forEach(d => tombstone('docs', d.id));
+    folders.forEach(x => tombstone('folders', x.id, x.updatedAt));
+    docs.forEach(d => tombstone('docs', d.id, d.updatedAt));
     const goneFiles = window.AlixoFiles ? AlixoFiles.detachFolders(ids) : { count: 0, restore() {}, finalize() {} };
     /* 1.55 : images de bannière des dossiers supprimés — effacées (appareil et compte) une fois l'annulation passée */
     const banIids = folders.map(x => x.banner && x.banner.t === 'image' ? x.banner.iid : '').filter(i => typeof i === 'string' && /^ban_[A-Za-z0-9_-]{1,60}$/.test(i));
@@ -2150,7 +2274,7 @@ function deleteFolder(f) {
       for (const iid of banIids) if (!state.folders.some(y => y.banner && y.banner.iid === iid)) AlixoImages.remove(iid);
     }, 9000);
     openTabs = openTabs.filter(id => !docs.some(d => d.id === id));
-    if (ids.includes(currentFolderId)) currentFolderId = f.parentId || null;
+    if (ids.includes(currentFolderId)) currentFolderId = effParent(f);   // 1.63.0 : parent effectif (un parent introuvable ou en cycle → racine)
     save(); renderTabs(); renderLibrary();
     toast(`Dossier « ${f.nom} » supprimé`, {
       action: 'Annuler', onAction: () => {
@@ -2175,23 +2299,241 @@ function deleteFolder(f) {
 
 /* pierres tombales : mémoire des suppressions pour que la synchronisation ne ressuscite pas
    un dossier ou une séance supprimés (voir js/sync.js) */
-function tombstone(kind, id) {
+function tombstone(kind, id, at) {
   if (!state.deleted) state.deleted = { docs: {}, folders: {} };
   if (!state.deleted[kind]) state.deleted[kind] = {};
-  state.deleted[kind][id] = Date.now();
+  /* 1.63.0 : `at` = date de l'élément supprimé — la pierre tombale est toujours plus récente que lui, même s'il a été daté par
+     un appareil dont l'horloge avance (sinon la suppression était ignorée par les autres appareils) */
+  state.deleted[kind][id] = laterThan(at);
 }
 function untomb(kind, id) {
   const ts = state.deleted && state.deleted[kind] ? +state.deleted[kind][id] || 0 : 0;
   if (ts) delete state.deleted[kind][id];
   /* 1.45 : l'élément restauré redevient strictement plus récent que la pierre tombale lue par les autres fenêtres (js/split.js,
-     js/solo.js), même si celle-ci est datée du futur */
-  const list = kind === 'docs' ? state.docs : kind === 'folders' ? state.folders : null;
+     js/solo.js), même si celle-ci est datée du futur. 1.63.0 : idem pour les tâches, catégories et événements, dont les
+     pierres tombales voyagent désormais avec le compte */
+  const list = SYNCED_TOMBS.includes(kind) ? state[kind] : null;
   const it = Array.isArray(list) ? list.find(x => x && x.id === id) : null;
-  if (it) it.updatedAt = Math.max(Date.now(), ts + 1);
+  if (it) it.updatedAt = laterThan(Math.max(ts, +it.updatedAt || 0));
 }
 function isTombstoned(kind, id, since = 0) {
   const t = state.deleted && state.deleted[kind] && state.deleted[kind][id];
   return !!t && t >= since;
+}
+/* ---------------- 1.63.0 : suppressions et fusion par élément entre appareils (js/sync.js) ----------------
+   Avant, la méta du compte (dossiers, agenda, tâches) était recopiée en bloc et les suppressions restaient sur l'appareil :
+   un appareil à copie ancienne effaçait la bannière d'un dossier posée ailleurs, ou faisait réapparaître un dossier, une
+   tâche ou un événement supprimés. Désormais chaque élément est daté (updatedAt), les pierres tombales voyagent dans la
+   méta (clé « deleted », ignorée par les versions précédentes) et la fusion se fait élément par élément. */
+const SYNCED_TOMBS = ['docs', 'folders', 'todos', 'todoCats', 'events'];
+const TOMB_MAX_AGE = 90 * 86400000;
+/* 1.63.0 (sécurité) : clés jamais admises comme identifiant ou comme clé d'une table lue du compte */
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const TOMB_ID = /^[\w-]{1,80}$/;
+const tombIdOk = id => typeof id === 'string' && TOMB_ID.test(id) && !BAD_KEYS.has(id);
+/* plafonds des listes tenues par la méta du compte (un document du compte est limité à 1 Mio) : au-delà, les éléments les
+   plus récents sont gardés et le fait est journalisé une fois. Un usage réel reste très en dessous. */
+const META_CAPS = { folders: 2000, todos: 5000, todoCats: 500, events: 5000, tombs: 3000 };
+const capWarned = new Set();
+function capNewest(kind, list) {
+  const max = META_CAPS[kind];
+  if (!Array.isArray(list) || !max || list.length <= max) return list;
+  const mine = new Set((state && Array.isArray(state[kind]) ? state[kind] : []).map(x => x && x.id));   // ce que l'appareil tient déjà passe d'abord
+  if (!capWarned.has(kind)) { capWarned.add(kind); console.warn(`Alixo : liste « ${kind} » plafonnée à ${max} éléments (${list.length} reçus) — les plus récents sont gardés`); }
+  const keep = new Set(list.map((x, i) => [+(x && x.updatedAt) || 0, i, x && mine.has(x.id) ? 1 : 0]).sort((a, b) => b[2] - a[2] || b[0] - a[0] || a[1] - b[1]).slice(0, max).map(x => x[1]));
+  return list.filter((x, i) => keep.has(i));
+}
+function capTombs(kind) {
+  const t = state.deleted && state.deleted[kind]; if (!t) return;
+  const ids = Object.keys(t); if (ids.length <= META_CAPS.tombs) return;
+  if (!capWarned.has('tombs:' + kind)) { capWarned.add('tombs:' + kind); console.warn(`Alixo : pierres tombales « ${kind} » plafonnées à ${META_CAPS.tombs} (${ids.length}) — les plus récentes sont gardées`); }
+  ids.sort((a, b) => (+t[b] || 0) - (+t[a] || 0) || (a < b ? -1 : 1));
+  for (const id of ids.slice(META_CAPS.tombs)) delete t[id];
+}
+/* pierres tombales à envoyer au compte : forme canonique (identifiants triés) pour que deux appareils au même état
+   produisent le même texte, et rien de plus de 90 jours pour borner la taille */
+function syncTombstones() {
+  const out = {}, now = Date.now();
+  for (const kind of SYNCED_TOMBS) {
+    out[kind] = {};
+    const src = (state.deleted && state.deleted[kind]) || {};
+    for (const id of Object.keys(src).sort()) { const t = +src[id]; if (tombIdOk(id) && t > 0 && now - t <= TOMB_MAX_AGE) out[kind][id] = t; }
+  }
+  return out;
+}
+/* pierres tombales reçues du compte : union, la date la plus récente gagne (comme entre deux fenêtres, js/split.js) ; rien de
+   plus de 90 jours. Une date dans le FUTUR (horloge de l'autre appareil en avance, ou donnée forgée) est ramenée à maintenant :
+   avant, elle était admise jusqu'à + 24 h et l'emportait pendant tout ce temps sur toute modification faite ici. Elle n'est
+   posée qu'une fois (pas redatée à chaque réception : les deux appareils se renverraient la méta sans fin). */
+function mergeTombstones(remote) {
+  if (!remote || typeof remote !== 'object' || Array.isArray(remote)) return;
+  const now = Date.now(), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!state.deleted || typeof state.deleted !== 'object') state.deleted = {};
+  for (const kind of SYNCED_TOMBS) {
+    const src = remote[kind]; if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    if (!own(state.deleted, kind) || !state.deleted[kind] || typeof state.deleted[kind] !== 'object') state.deleted[kind] = {};
+    const mine = state.deleted[kind];
+    let elems = null;
+    for (const id of Object.keys(src)) {
+      const t = +src[id];
+      if (!tombIdOk(id) || !(t > 0) || now - t > TOMB_MAX_AGE) continue;
+      const has = own(mine, id) ? +mine[id] || 0 : 0;
+      if (t > now) {
+        /* … ou à la date de l'élément visé, s'il est lui-même daté du futur (créé sur l'appareil dont l'horloge avance) : la
+           suppression, postérieure, doit l'emporter ici aussi — sinon les deux appareils ne s'accorderaient qu'une fois le
+           décalage écoulé */
+        if (!elems) elems = new Map((Array.isArray(state[kind]) ? state[kind] : []).filter(x => x && x.id).map(x => [x.id, +x.updatedAt || 0]));
+        const capped = Math.min(t, Math.max(now, elems.get(id) || 0));
+        if (!has || has < now - CLOCK_SLACK || capped > has && capped > now) mine[id] = capped;
+        continue;
+      }
+      if (t > has) mine[id] = t;
+    }
+    capTombs(kind);
+  }
+}
+/* pierres tombales d'une méta reçue, telles que CET appareil les émettrait (forme canonique de syncTombstones) : sans celles
+   qu'il n'émet plus (plus de 90 jours, clé invalide), et une date future remplacée par celle qu'il a retenue. Sert à
+   reconnaître une méta « identique à la nôtre » malgré un décalage d'horloge (js/sync.js) — sinon les deux appareils se la
+   renverraient pendant toute la durée du décalage. */
+function tombsAsMine(remote) {
+  const out = {}, now = Date.now(), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  for (const kind of SYNCED_TOMBS) {
+    out[kind] = {};
+    const src = remote && typeof remote === 'object' && remote[kind] && typeof remote[kind] === 'object' && !Array.isArray(remote[kind]) ? remote[kind] : {};
+    const mine = (state.deleted && state.deleted[kind]) || {};
+    for (const id of Object.keys(src).sort()) {
+      let t = +src[id];
+      if (!tombIdOk(id) || !(t > 0) || now - t > TOMB_MAX_AGE) continue;
+      if (t > now) t = own(mine, id) ? +mine[id] || now : now;
+      out[kind][id] = t;
+    }
+  }
+  return out;
+}
+/* ---------------- 1.63.0 (sécurité) : normalisation de ce qui vient de la méta du compte ----------------
+   Dossiers, tâches et catégories entraient tels quels dans l'état : un identifiant, une couleur ou une priorité forgés
+   (compte compromis, autre appareil infecté, client bogué) arrivaient jusque dans le HTML de la bibliothèque. Comme pour les
+   événements (normRemoteEvent, 1.52), chaque élément est désormais ramené à des types et des formats sûrs AVANT la fusion —
+   et aussi au chargement de l'état local (un état déjà empoisonné reste dans le stockage) et entre fenêtres (js/split.js).
+   Règle : un champ douteux est remis à une valeur sûre ; l'élément n'est écarté que si son identifiant est inutilisable.
+   Un champ absent reste absent (rien n'est ajouté : pas de réécriture inutile du compte). */
+const META_ID = /^[\w-]{1,64}$/;          // identifiants de l'application (uid()), du serveur MCP (11 caractères) et des séances
+const metaIdOk = id => typeof id === 'string' && META_ID.test(id) && !BAD_KEYS.has(id);
+const metaStamp = v => { const t = +v; return t > 0 && isFinite(t) ? Math.min(t, Date.now() + CLOCK_SLACK) : 0; };   // date bornée à maintenant + 24 h : au-delà, l'élément gagnerait toute fusion et échapperait à toute suppression
+const metaText = (v, n, def) => (typeof v === 'string' ? (v.length > n || /[\u0000-\u0008\u000B-\u001F\u007F]/.test(v) ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, ' ').slice(0, n) : v) : (typeof v === 'number' && isFinite(v) ? String(v) : def));
+/* copie superficielle sans clé dangereuse ni valeur structurée inconnue (seules les clés de `objs` peuvent porter un objet) */
+function metaCopy(x, objs) {
+  const o = {};
+  for (const k of Object.keys(x)) {
+    if (BAD_KEYS.has(k) || k.length > 40) continue;
+    const v = x[k];
+    if (v !== null && typeof v === 'object') { if (objs && objs.includes(k)) o[k] = v; continue; }
+    if (typeof v === 'string' && v.length > 2000) continue;
+    if (typeof v === 'function' || typeof v === 'symbol') continue;
+    o[k] = v;
+  }
+  return o;
+}
+const metaHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function normMetaFolder(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f) || !metaIdOk(f.id)) return null;
+  const o = metaCopy(f, ['banner']);
+  o.nom = metaText(f.nom, 120, 'Dossier');
+  if (metaHas(f, 'prof')) o.prof = metaText(f.prof, 120, '');
+  if (metaHas(f, 'couleur') && f.couleur !== '' && !(typeof f.couleur === 'string' && HEX_COLOR.test(f.couleur))) o.couleur = '';   // '' : teinte du dossier parent, sinon teinte par défaut
+  if (metaHas(f, 'icone') && f.icone !== '' && !(typeof f.icone === 'string' && metaHas(AlixoIcons.ICONS, f.icone))) o.icone = (typeof f.icone === 'string' && metaHas(AlixoIcons.EMOJI_MAP, f.icone) && AlixoIcons.EMOJI_MAP[f.icone]) || '';
+  if (metaHas(f, 'parentId')) o.parentId = metaIdOk(f.parentId) && f.parentId !== f.id ? f.parentId : null;
+  if (metaHas(f, 'banner')) {
+    const b = f.banner && typeof f.banner === 'object' && !Array.isArray(f.banner) ? (window.AlixoFolderEdit && AlixoFolderEdit.cleanBanner ? AlixoFolderEdit.cleanBanner(f.banner) : f.banner) : null;   // (au chargement, avant js/folderedit.js : validée à l'affichage par bannerHTML)
+    if (b) o.banner = JSON.stringify(b) === JSON.stringify(f.banner) ? f.banner : b; else delete o.banner;
+  }
+  if (metaHas(f, 'updatedAt')) o.updatedAt = metaStamp(f.updatedAt);
+  if (metaHas(f, 'pinned')) o.pinned = !!f.pinned;
+  return o;
+}
+function normMetaTodo(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || !metaIdOk(t.id)) return null;
+  const o = metaCopy(t);
+  o.text = metaText(t.text, 300, '');
+  if (metaHas(t, 'prio')) o.prio = [0, 1, 2].includes(+t.prio) && typeof t.prio !== 'object' ? +t.prio : 0;
+  if (metaHas(t, 'due')) o.due = typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '';
+  if (metaHas(t, 'cat')) o.cat = metaIdOk(t.cat) ? t.cat : null;
+  if (metaHas(t, 'done')) o.done = !!t.done;
+  for (const k of ['doneAt', 'createdAt']) if (metaHas(t, k)) o[k] = +t[k] > 0 && isFinite(+t[k]) ? +t[k] : 0;
+  if (metaHas(t, 'updatedAt')) o.updatedAt = metaStamp(t.updatedAt);
+  return o;
+}
+function normMetaCat(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c) || !metaIdOk(c.id)) return null;
+  const o = metaCopy(c);
+  o.name = metaText(c.name, 40, 'Catégorie');
+  if (!(typeof c.color === 'string' && HEX_COLOR.test(c.color))) o.color = '#33658a';   // première couleur de catégorie (js/todo.js)
+  if (metaHas(c, 'createdAt')) o.createdAt = +c.createdAt > 0 && isFinite(+c.createdAt) ? +c.createdAt : 0;
+  if (metaHas(c, 'updatedAt')) o.updatedAt = metaStamp(c.updatedAt);
+  return o;
+}
+const META_NORM = { folders: normMetaFolder, todos: normMetaTodo, todoCats: normMetaCat };
+/* liste entière : éléments normalisés, doublons d'identifiant écartés (le premier gagne), plafond. Un élément déjà conforme
+   garde son objet d'origine (aucune réécriture) */
+function normMetaList(kind, list) {
+  if (!Array.isArray(list)) return [];
+  const fn = META_NORM[kind], out = [], ids = new Set();
+  for (const x of list) {
+    const o = fn(x);
+    if (!o || ids.has(o.id)) continue;
+    ids.add(o.id);
+    out.push(JSON.stringify(o) === JSON.stringify(x) ? x : o);
+  }
+  return capNewest(kind, out);
+}
+/* fusion d'une liste du compte (dossiers, événements, tâches, catégories) avec celle de l'appareil, élément par élément :
+   - présent des deux côtés : le plus récent (updatedAt) gagne ; à égalité, le compte — sauf, avec opt.tie === 'local' (au
+     démarrage), pour deux éléments SANS date (données d'avant la 1.63 : l'appareil gardait les siennes). À date égale non
+     nulle, un appareil en 1.63 n'a par construction rien modifié : la différence vient d'une version précédente, qui ne
+     date pas ses modifications — elle n'est plus annulée ;
+   - présent ici seulement : gardé — sauf s'il a déjà été vu dans le compte, n'a pas été modifié ici depuis, et que la méta
+     reçue permet de conclure à une suppression (opt.seen[kind] : id → updatedAt de la version vue ; js/sync.js ne le transmet
+     que pour une méta écrite par une version ≥ 1.63, qui porte « deleted », et de la même lignée — « lin » — que la dernière
+     méta vue par l'appareil : la méta périmée d'une version précédente ne fait plus rien retirer, même réécrite ensuite par
+     une 1.63) ;
+   - une pierre tombale au moins aussi récente que l'élément l'écarte ; une pierre tombale dépassée par un élément qui
+     survit (restauré, recréé) est levée.
+   L'ordre du compte est repris (éléments propres à l'appareil à la suite) : deux appareils au même contenu ont la même liste. */
+function mergeRemoteList(kind, local, remote, opt) {
+  const at = x => metaStamp(x.updatedAt);   // (sécurité) une date au-delà de maintenant + 24 h ne gagne pas indéfiniment
+  const seen = opt && opt.seen && opt.seen[kind] && typeof opt.seen[kind] === 'object' ? opt.seen[kind] : null;
+  const loc = new Map((Array.isArray(local) ? local : []).filter(x => x && x.id).map(x => [x.id, x]));
+  const out = [], ids = new Set();
+  for (const r of remote) {
+    if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || !r.id || ids.has(r.id)) continue;
+    ids.add(r.id);
+    const l = loc.get(r.id);
+    const w = l && (at(l) > at(r) || (at(l) === 0 && at(r) === 0 && opt && opt.tie === 'local')) ? l : r;
+    if (!isTombstoned(kind, r.id, at(w))) out.push(w);
+  }
+  const gone = [];   // présents ici, vus dans le compte, pas modifiés depuis, absents de la liste reçue, sans pierre tombale
+  for (const l of loc.values()) {
+    if (ids.has(l.id) || isTombstoned(kind, l.id, at(l))) continue;
+    if (seen && Object.prototype.hasOwnProperty.call(seen, l.id) && at(l) <= (+seen[l.id] || 0)) { gone.push(l); continue; }
+    out.push(l);
+  }
+  if (kind === 'folders' && gone.length) {
+    /* un dossier NON VIDE n'est jamais retiré sans pierre tombale : son absence vient plus sûrement d'une méta écrasée par un
+       autre appareil (copie ancienne) que d'une suppression — le retirer cacherait toutes ses séances. Il est gardé, donc
+       renvoyé au compte. */
+    const used = new Set();
+    for (const d of state.docs) if (d.folderId) used.add(d.folderId);
+    for (const f of Array.isArray(state.files) ? state.files : []) if (f && f.folderId) used.add(f.folderId);
+    for (const x of out) if (x.parentId) used.add(x.parentId);
+    for (let again = true; again;) {
+      again = false;
+      for (let i = gone.length - 1; i >= 0; i--) if (used.has(gone[i].id)) { const [k] = gone.splice(i, 1); out.push(k); if (k.parentId) used.add(k.parentId); again = true; }
+    }
+  }
+  const tombs = state.deleted && state.deleted[kind];
+  if (tombs) for (const x of out) if (tombs[x.id] && tombs[x.id] < at(x)) delete tombs[x.id];
+  return capNewest(kind, out);
 }
 
 /* boîte de confirmation dans le style de l'application (remplace confirm()) */
@@ -2380,7 +2722,7 @@ function openMovePopover(kind, id) {
   const name = kind === 'folder' ? item.nom : (item.titre || 'Sans titre');
   showPopover(`<h4>Déplacer « ${esc(name)} » vers…</h4><div class="po-list po-move">
       <button data-mv="" class="${curParent === null ? 'cur' : ''}"><svg class="ficon home-ico" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v9h12v-9"/></svg>Mes cours</button>
-      ${rows.map(r => `<button data-mv="${r.f.id}" class="${r.f.id === curParent ? 'cur' : ''}" style="padding-left:${10 + r.depth * 16}px; --mc:${esc(safeTint(r.f.couleur))}">${folderIconHTML(r.f)}${esc(r.f.nom)}</button>`).join('')}
+      ${rows.map(r => `<button data-mv="${esc(r.f.id)}" class="${r.f.id === curParent ? 'cur' : ''}" style="padding-left:${10 + r.depth * 16}px; --mc:${esc(safeTint(r.f.couleur))}">${folderIconHTML(r.f)}${esc(r.f.nom)}</button>`).join('')}
     </div>${rows.length ? '' : '<div class="po-hint">Aucun autre dossier disponible.</div>'}`,
     centerRect(), pop => pop.querySelector('.po-list').addEventListener('click', e => {
       const b = e.target.closest('[data-mv]'); if (!b) return;
@@ -2458,6 +2800,7 @@ function moveFolderTo(fid, targetId) {
   if (targetId === fid || (targetId && descendantIds(fid).includes(targetId))) { toast('Impossible de déplacer un dossier dans lui-même'); return; }
   if ((f.parentId || null) === targetId) return;
   f.parentId = targetId;
+  f.updatedAt = laterThan(f.updatedAt);   // 1.63.0 : dossiers datés (fusion par dossier entre appareils, js/sync.js)
   if (targetId) for (const p of folderPath(targetId)) expandedFolders.add(p.id);
   save(); renderLibrary();
   const t = folder(targetId);
@@ -3289,6 +3632,7 @@ function setPlan(info) {
   if (!changed) return;
   applyTheme();
   refreshPlusUi();
+  if (isPlus() !== was) refreshLibrary();   // 1.63.0 : bannières en image des dossiers (Alixo+) redessinées dès que le plan est connu
   const ov = $('#setov'); if (ov && !ov.hidden) renderSettingsBody();
   if (planActive(planInfo)) setTimeout(aiLocalNotice144, 1500);   // 1.44 : information des abonnés Alixo+
   if (isPlus() !== was) {
@@ -4830,13 +5174,17 @@ const AlixoImages = (() => {
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   }));
+  /* 1.63.0 : l'échec de l'écriture (IndexedDB indisponible, quota) est PROPAGÉ — avant, il était seulement journalisé : l'appelant
+     croyait l'image enregistrée, et elle disparaissait au rechargement. L'image reste en mémoire pour la session. */
   async function putLocal(id, data) {
     cache.set(id, data);
     try {
       const db = await open();
-      await new Promise((res, rej) => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(data, id); t.oncomplete = res; t.onerror = () => rej(t.error); });
-    } catch (e) { console.error('Image non enregistrée sur l’appareil :', e); }
+      await new Promise((res, rej) => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(data, id); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('écriture abandonnée')); });
+    } catch (e) { console.error('Image non enregistrée sur l’appareil :', e); throw e; }
   }
+  /* copie de confort d'une image relue du compte : un échec ne doit pas empêcher de l'afficher */
+  const keepLocal = (id, data) => putLocal(id, data).catch(() => { /* déjà journalisé */ });
   async function put(id, data) {
     await putLocal(id, data);
     if (window.AlixoSync && window.AlixoSync.pushImage) window.AlixoSync.pushImage(id, data);
@@ -4851,26 +5199,46 @@ const AlixoImages = (() => {
     } catch { /* IndexedDB indisponible */ }
     if (window.AlixoSync && window.AlixoSync.fetchImage) {
       const v = await window.AlixoSync.fetchImage(id);
-      if (v) { await putLocal(id, v); return v; }
+      if (v) { await keepLocal(id, v); return v; }
     }
     // image d'une séance partagée avec moi (Alixo Share)
     if (window.AlixoShare && window.AlixoShare.fetchImage) {
       const v = await window.AlixoShare.fetchImage(id);
-      if (v) { await putLocal(id, v); return v; }
+      if (v) { await keepLocal(id, v); return v; }
     }
     return null;
   }
-  /* 1.55 : suppression d'une image devenue inutile (ancienne bannière de dossier) — appareil ET copie du compte */
-  async function remove(id) {
+  async function removeLocal(id) {
     if (!id) return;
     cache.delete(id);
     try {
       const db = await open();
       await new Promise((res, rej) => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); });
     } catch (e) { console.error('Image non supprimée de l’appareil :', e); }
-    if (window.AlixoSync && window.AlixoSync.deleteImage) window.AlixoSync.deleteImage(id);
   }
-  return { put, putLocal, get, remove, cache, has: id => cache.has(id) };
+  /* une bannière de dossier ou un fond d'écran utilise-t-il encore cette image ? (seules images tenues par la méta) */
+  const metaUses = id => state.folders.some(f => f && f.banner && f.banner.iid === id) || !!(state.settings && state.settings.wall && state.settings.wall.iid === id);
+  /* 1.55 : suppression d'une image devenue inutile (ancienne bannière de dossier, 1.63.0 : ancien fond d'écran) — appareil ET
+     copie du compte. 1.63.0 : plus tout de suite. Avec un compte, js/sync.js l'efface (ici et dans le compte) une fois envoyée
+     la méta qui ne la référence plus : si cet envoi échoue ou si la modification est perdue, l'image est toujours là. Sans
+     compte, elle est effacée dès que la modification est écrite sur l'appareil. */
+  async function remove(id) {
+    if (!id) return;
+    if (window.AlixoSync && window.AlixoSync.enabled && window.AlixoSync.deleteImage) { window.AlixoSync.deleteImage(id); return; }
+    afterSaved(() => { if (!metaUses(id)) removeLocal(id); });
+  }
+  /* 1.63.0 : images tenues par la méta (bannières, fond d'écran) référencées en ce moment, et lecture sur l'appareil SEUL
+     (sans repli sur le compte) — pour renvoyer au compte une image qui y manque (js/sync.js › repairImages) */
+  const metaRefs = () => { const out = new Set(); for (const f of state.folders) if (f && f.banner && typeof f.banner.iid === 'string' && f.banner.iid) out.add(f.banner.iid); const w = state.settings && state.settings.wall; if (w && typeof w.iid === 'string' && w.iid) out.add(w.iid); return [...out]; };
+  async function getLocal(id) {
+    if (!id) return null;
+    if (cache.has(id)) return cache.get(id);
+    try {
+      const db = await open();
+      return await new Promise((res, rej) => { const r = db.transaction('img').objectStore('img').get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); });
+    } catch { return null; }
+  }
+  return { put, putLocal, get, getLocal, remove, removeLocal, metaUses, metaRefs, cache, has: id => cache.has(id) };
 })();
 /* charge en mémoire les images d'une séance (avant rendu ou export) */
 function preloadImages(d) {
@@ -8523,7 +8891,7 @@ async function addImageFiles(files, afterId) {
     let im;
     try { im = await fileToImage(file); } catch { toast(`Image illisible : ${file.name}`); continue; }
     const iid = uid();
-    await AlixoImages.put(iid, im.data);
+    try { await AlixoImages.put(iid, im.data); } catch { toast(`Image non enregistrée sur cet appareil (stockage plein ou indisponible) : ${file.name}`, { duration: 6000 }); continue; }   // 1.63.0
     const b = { type: 'img', iid, nw: im.w, nh: im.h, w: im.w >= 900 ? 80 : (im.w < 400 ? 40 : 60), align: 'center' };
     let nb;
     if (afterId && getBlock(afterId)) nb = insertAfter(afterId, Object.assign({ id: uid() }, b));
@@ -10182,10 +10550,10 @@ function renderDict() {
   if (!list.length) { body.innerHTML = abbrHTML + `<div class="dict-empty">Aucune notion ne correspond à « ${esc($('#dict-input').value)} ».</div>`; return; }
   const hl = s => { const t = esc(s); if (!q) return t; const re = new RegExp('(' + $('#dict-input').value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); return t.replace(re, '<mark>$1</mark>'); };
   body.innerHTML = abbrHTML + `<div class="dict-count">${list.length} notion${list.length > 1 ? 's' : ''}${q ? ' trouvée' + (list.length > 1 ? 's' : '') : ''}</div>` +
-    list.map((e, i) => `<button class="dict-item" data-doc="${e.d.id}" data-block="${e.b.id}" type="button">
+    list.map((e, i) => `<button class="dict-item" data-doc="${esc(e.d.id)}" data-block="${esc(e.b.id)}" type="button">
       <div class="dict-term">${hl(e.term)}</div>
       <div class="dict-def">${hl(e.def) || '<i>(définition vide)</i>'}</div>
-      <div class="dict-src"><span class="mat-chip" style="--mc:${folderTint(e.d.folderId)}">${esc(folder(e.d.folderId)?.nom || 'Mes cours')}</span><span>${esc(e.d.titre || 'Sans titre')}</span></div>
+      <div class="dict-src"><span class="mat-chip" style="--mc:${esc(folderTint(e.d.folderId))}">${esc(folder(e.d.folderId)?.nom || 'Mes cours')}</span><span>${esc(e.d.titre || 'Sans titre')}</span></div>
     </button>`).join('');
 }
 $('#dict-input').addEventListener('input', renderDict);
@@ -10343,8 +10711,8 @@ $('#cal-body').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) {
     const ev = events().find(x => x.id === del.dataset.del); if (!ev) return;
-    state.events = events().filter(x => x !== ev); saveEvents();
-    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { events().push(ev); saveEvents(); } });
+    removeEvent(ev); saveEvents();
+    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { if (!events().includes(ev)) events().push(ev); untomb('events', ev.id); saveEvents(); } });
   }
 });
 $('#cal-add').addEventListener('click', () => openEventPopover(null));
@@ -10354,6 +10722,9 @@ $('#calpanel').addEventListener('keydown', e => {
   e.preventDefault(); calWeekStart.setDate(calWeekStart.getDate() + (e.key === 'ArrowRight' ? 7 : -7)); renderCal(); $('#cal-body').scrollTop = 0;
 });
 function saveEvents() { save(); renderCal(); renderCalNow(); if (!currentDocId && libMode === 'agenda') renderAgendaHome(); }
+/* 1.63.0 : suppression d'un événement, avec sa pierre tombale (sinon un autre appareil le faisait réapparaître) ; la copie
+   d'un événement partagé avec moi n'en reçoit pas : js/share.js la pose et la retire lui-même, sous le même identifiant */
+function removeEvent(ev) { state.events = events().filter(x => x !== ev); if (ev && ev.id && !ev.shared) tombstone('events', ev.id, ev.updatedAt); }
 /* dossier (cours) lié à un événement — les anciens événements liés à une séance retrouvent son dossier */
 function eventFolderId(ev) {
   if (!ev) return '';
@@ -10405,8 +10776,10 @@ function normRemoteEvent(e) {
   const txt = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const ID = /^[\w-]{1,40}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, HM = /^\d{1,2}:\d{2}$/;
   if (typeof e.date !== 'string' || !YMD.test(e.date)) return null;
-  const o = Object.assign({}, e);
-  o.id = typeof e.id === 'string' && ID.test(e.id) ? e.id : uid();
+  /* 1.63.0 (sécurité) : seules les clés connues sont reprises (avant : copie entière — une clé forgée survivait) */
+  const o = {};
+  o.id = typeof e.id === 'string' && ID.test(e.id) && !BAD_KEYS.has(e.id) ? e.id : uid();
+  o.date = e.date;
   o.title = txt(e.title, 200); o.lieu = txt(e.lieu, 200);
   o.start = typeof e.start === 'string' && HM.test(e.start) ? e.start : '08:00';
   o.end = typeof e.end === 'string' && HM.test(e.end) ? e.end : o.start;
@@ -10415,7 +10788,12 @@ function normRemoteEvent(e) {
   o.folderId = typeof e.folderId === 'string' && ID.test(e.folderId) ? e.folderId : '';
   if (e.docId !== undefined) { if (typeof e.docId === 'string' && ID.test(e.docId)) o.docId = e.docId; else delete o.docId; }
   const c = window.AlixoSanitize && typeof e.color === 'string' ? AlixoSanitize.color(e.color) : '';
-  if (c) o.color = c; else delete o.color;
+  if (c) o.color = c;
+  if (e.updatedAt !== undefined) o.updatedAt = metaStamp(e.updatedAt);
+  /* copie d'un événement partagé (js/share.js › adoptEvent : id « sh_<partage> », shared = identifiant du partage). Elle ne se
+     supprime pas par pierre tombale (removeEvent) : la marque n'est gardée que sous cette forme exacte — un événement forgé
+     « shared: true » redevient un événement ordinaire, supprimable */
+  if (typeof e.shared === 'string' && ID.test(e.shared) && o.id === 'sh_' + e.shared) { o.shared = e.shared; o.ownerName = txt(e.ownerName, 80); }
   return o;
 }
 function calEvHTML(o, now) {
@@ -10513,8 +10891,8 @@ $('#lib-agenda').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) {
     const ev = events().find(x => x.id === del.dataset.del); if (!ev) return;
-    state.events = events().filter(x => x !== ev); saveEvents();
-    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { events().push(ev); saveEvents(); } });
+    removeEvent(ev); saveEvents();
+    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { if (!events().includes(ev)) events().push(ev); untomb('events', ev.id); saveEvents(); } });
     return;
   }
   const gd = e.target.closest('[data-goday]');
@@ -10557,7 +10935,7 @@ function openEventPopover(ev, preset) {
   const v = Object.assign({ title: isNew && defF ? defF.nom : '', date: ymd(now), start: pad2(Math.min(22, now.getHours() + 1)) + ':00', end: pad2(Math.min(23, now.getHours() + 2)) + ':00', folderId: defFolder || '', repeat: '', until: '', color: (defF && defF.couleur) || EV_COLORS[0], lieu: '' }, ev || {}, preset || {});
   const vFolder = eventFolderId(v);
   const shared = !!(ev && ev.shared);
-  const swatches = (color, fc) => (fc && !EV_COLORS.includes(fc) ? `<button data-c="${fc}" class="fcol ${fc === color ? 'sel' : ''}" style="background:${fc}" type="button" title="Couleur du cours"></button>` : '') +
+  const swatches = (color, fc) => (fc && !EV_COLORS.includes(fc) ? `<button data-c="${esc(safeTint(fc))}" class="fcol ${fc === color ? 'sel' : ''}" style="background:${esc(safeTint(fc))}" type="button" title="Couleur du cours"></button>` : '') +
     EV_COLORS.map(c => `<button data-c="${c}" class="${c === color ? 'sel' : ''}" style="background:${c}" type="button"></button>`).join('');
   const timeOpts = (() => { let s = ''; for (let m = 6 * 60; m < 24 * 60; m += 15) s += `<option value="${pad2(Math.floor(m / 60))}:${pad2(m % 60)}">`; return s; })();
   const dayLabel = d => { const x = parseYmd(d); return x && !isNaN(x) ? x.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '—'; };
@@ -10654,6 +11032,7 @@ function openEventPopover(ev, preset) {
         if (em === null) { toast('Heure de fin illisible — par exemple 10:00'); iEnd.focus(); iEnd.select(); return; }
         const start = fmtTime(sm), end = fmtTime(em > sm ? em : Math.min(23 * 60 + 59, sm + 60));
         const data = { title, date, start, end, folderId: q('#ev-folder').value || '', lieu: q('#ev-lieu').value.trim(), repeat: q('#ev-weekly').checked ? 'weekly' : '', until: q('#ev-weekly').checked ? q('#ev-until').value : '', color };
+        data.updatedAt = laterThan(isNew ? 0 : ev.updatedAt);   // 1.63.0 : événements datés (fusion par événement entre appareils)
         if (isNew) events().push(Object.assign({ id: uid() }, data)); else { delete ev.docId; Object.assign(ev, data); }
         close();
         const dd = parseYmd(date);
@@ -10664,7 +11043,7 @@ function openEventPopover(ev, preset) {
       q('#ev-ok').addEventListener('click', ok);
       card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input:not([type="date"])') && !e.target.closest('.fpick')) { e.preventDefault(); ok(); } });
       const del = q('#ev-del');
-      if (del) del.addEventListener('click', () => { state.events = events().filter(x => x !== ev); close(); saveEvents(); if (window.AlixoShare && AlixoShare.enabled) AlixoShare.eventDeleted(ev.id); toast('Événement supprimé'); });
+      if (del) del.addEventListener('click', () => { removeEvent(ev); close(); saveEvents(); if (window.AlixoShare && AlixoShare.enabled) AlixoShare.eventDeleted(ev.id); toast('Événement supprimé'); });
       setTimeout(() => { const t = q('#ev-title'); if (t) { t.focus(); t.select(); } }, 60);
     }
   });
@@ -12219,15 +12598,15 @@ function doSearch(q) {
     return;
   }
   const mark = t => esc(t).replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>');
-  const filesHTML = fileHits.map((f, i) => `<button class="sr-item ${!results.length && i === 0 ? 'sel' : ''}" data-file="${f.id}">
-      <div class="sr-top"><span class="mat-chip" style="--mc:${folderTint(f.folderId)}" title="${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}">${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}</span>
+  const filesHTML = fileHits.map((f, i) => `<button class="sr-item ${!results.length && i === 0 ? 'sel' : ''}" data-file="${esc(f.id)}">
+      <div class="sr-top"><span class="mat-chip" style="--mc:${esc(folderTint(f.folderId))}" title="${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}">${esc(folder(f.folderId) ? folder(f.folderId).nom : 'Mes cours')}</span>
       <span class="sr-doc">Fichier · ${esc(AlixoFiles.fmtSize(f.size))}</span></div>
       <div class="sr-snippet">${mark(f.name)}</div></button>`).join('');
   $('#search-results').innerHTML = results.map((r, i) => {
     const snip = esc(r.snippet).replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>');
     const tint = folderTint(r.d.folderId);
-    return `<button class="sr-item ${i === 0 ? 'sel' : ''}" data-doc="${r.d.id}" data-block="${r.blockId || ''}" data-page="${r.page || ''}"${r.cell ? ` data-sheet="${esc(r.cell.sheetId)}" data-cell="${esc(r.cell.ref)}"` : ''}${r.item ? ` data-item="${esc(r.item)}"` : ''}>
-      <div class="sr-top"><span class="mat-chip" style="--mc:${tint}" title="${esc(r.f ? r.f.nom : 'Mes cours')}">${esc(r.f ? r.f.nom : 'Mes cours')}</span>
+    return `<button class="sr-item ${i === 0 ? 'sel' : ''}" data-doc="${esc(r.d.id)}" data-block="${esc(r.blockId || '')}" data-page="${esc(r.page || '')}"${r.cell ? ` data-sheet="${esc(r.cell.sheetId)}" data-cell="${esc(r.cell.ref)}"` : ''}${r.item ? ` data-item="${esc(r.item)}"` : ''}>
+      <div class="sr-top"><span class="mat-chip" style="--mc:${esc(tint)}" title="${esc(r.f ? r.f.nom : 'Mes cours')}">${esc(r.f ? r.f.nom : 'Mes cours')}</span>
       <span class="sr-doc" title="${esc(r.d.titre || 'Sans titre')}">${esc(r.d.titre || 'Sans titre')}</span></div>
       <div class="sr-snippet">${snip}</div></button>`;
   }).join('') + filesHTML;
@@ -14139,7 +14518,41 @@ lastSettingsJson = settingsJson(state.settings);   // point de départ : seuls l
 renderProfsList();
 expandedFolders = new Set(state.folders.map(f => f.id)); // tout déplié au premier lancement
 // pierres tombales de plus de 90 jours : inutiles
-if (state.deleted) for (const kind of ['docs', 'folders']) for (const [id, ts] of Object.entries(state.deleted[kind] || {})) if (Date.now() - ts > 90 * 86400000) delete state.deleted[kind][id];
+/* 1.63.0 : séances dont le dossier est introuvable — elles s'affichent désormais à la racine (effFolder) ; on le dit une fois
+   par séance concernée (mémoire de l'appareil), quelques secondes après le démarrage pour laisser arriver la méta du compte */
+/* message affiché seulement quand aucune fenêtre de démarrage ne le masque (connexion, bilan de la semaine, nouveautés,
+   questionnaire, mise à jour, compte suspendu, boîte de dialogue) : il attend leur fermeture — dix minutes au plus */
+function toastAfterModals(msg, opts, tries) {
+  const a = $('#authov');
+  if (((a && !a.hidden) || $('#wkov, #wnov, #obov, #updov, #suspov, .dlgov')) && (tries || 0) < 600) { setTimeout(() => toastAfterModals(msg, opts, (tries || 0) + 1), 1000); return; }
+  toast(msg, opts);
+}
+function announceOrphans() {
+  const KEY = 'alixo.orphans' + (window.AlixoAuth ? window.AlixoAuth.storageSuffix() : '');
+  try {
+    const now = orphanDocs().filter(d => !isLocalOnly(d)).map(d => d.id);
+    let told = []; try { told = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { told = []; }
+    if (!Array.isArray(told)) told = [];
+    const fresh = now.filter(id => !told.includes(id));
+    if (fresh.length) {
+      const n = fresh.length;
+      const title = `${n} séance${n > 1 ? 's' : ''} retrouvée${n > 1 ? 's' : ''} à la racine de « Mes cours »`;
+      const text = `${n > 1 ? 'Leur dossier est' : 'Son dossier est'} introuvable sur cet appareil. Rien n’a été perdu ; vous pouvez ${n > 1 ? 'les' : 'la'} ranger de nouveau.`;
+      /* trace durable dans la cloche (identifiant stable : pas de doublon pour les mêmes séances) — le message à l'écran, lui,
+         attend qu'aucune fenêtre de démarrage ne le masque (bilan de la semaine, nouveautés, questionnaire, connexion…) :
+         avant, il s'affichait derrière elles et disparaissait sans avoir été vu */
+      /* cloche : titre court, et un corps qui ne le répète pas (avant, la même phrase figurait dans les deux) */
+      const nTitle = `${n} séance${n > 1 ? 's' : ''} retrouvée${n > 1 ? 's' : ''}`;
+      const nText = `${n > 1 ? 'Leur dossier est' : 'Son dossier est'} introuvable sur cet appareil : ${n > 1 ? 'elles sont' : 'elle est'} à la racine de « Mes cours ». Rien n’a été perdu ; vous pouvez ${n > 1 ? 'les' : 'la'} ranger de nouveau.`;
+      try { if (window.AlixoNotify) AlixoNotify.push({ id: 'orph_' + fresh.slice().sort()[0] + '_' + n, kind: 'info', title: nTitle, text: nText, silent: true }); } catch (err) { console.error(err); }
+      toastAfterModals(`${title} : ${text.charAt(0).toLowerCase()}${text.slice(1)}`, { duration: 12000 });
+      if (!currentDocId) renderLibrary();
+    }
+    if (fresh.length || told.some(id => !now.includes(id))) localStorage.setItem(KEY, JSON.stringify(now));
+  } catch { /* stockage indisponible */ }
+}
+if (!ALIXO_AUX) setTimeout(announceOrphans, 6000);
+if (state.deleted) for (const kind of SYNCED_TOMBS) for (const [id, ts] of Object.entries(state.deleted[kind] || {})) if (Date.now() - ts > 90 * 86400000) delete state.deleted[kind][id];
 applyTheme();
 syncHealthUI();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!state.settings.theme) applyTheme(); });
@@ -14438,61 +14851,129 @@ function closeOnboarding() {
 function openOnboarding(edit, opts) {
   closeOnboarding();
   opts = opts || {};
-  const prev = state.settings.profil || null;
+  const prev = state.settings.profil && typeof state.settings.profil === 'object' ? state.settings.profil : null;
+  /* 1.63 : le profil relu peut venir de la synchronisation — chaque champ est ramené à son type (une valeur inattendue
+     ne doit ni faire échouer l'ouverture, ni empêcher la question de l'âge de s'afficher) */
+  const str = v => (typeof v === 'string' ? v : '');
   const sel = {
-    niveau: prev ? prev.niveau : null,
-    niveauAutre: prev ? (prev.niveauAutre || '') : '',
-    specialites: new Set(prev ? prev.specialites : []),
-    specialiteAutre: prev ? (prev.specialiteAutre || '') : '',
-    birth: prev ? (prev.birth || '') : '',
-    parentEmail: prev && prev.parent ? (prev.parent.email || '') : '',
-    parentOk: !!(prev && prev.parent && prev.parent.consentAt)
+    niveau: prev && typeof prev.niveau === 'string' && prev.niveau ? prev.niveau : null,
+    niveauAutre: prev ? str(prev.niveauAutre) : '',
+    specialites: new Set(prev && Array.isArray(prev.specialites) ? prev.specialites.filter(k => typeof k === 'string') : []),
+    specialiteAutre: prev ? str(prev.specialiteAutre) : '',
+    birth: prev ? str(prev.birth) : '',
+    parentEmail: prev && prev.parent && typeof prev.parent === 'object' ? str(prev.parent.email) : '',
+    parentOk: !!(prev && prev.parent && typeof prev.parent === 'object' && prev.parent.consentAt),
+    classe: prev && typeof prev.classe === 'string' ? prev.classe.slice(0, PF_CLASSE_MAX) : ''
   };
 
   const acc = window.AlixoAuth && window.AlixoAuth.account();
   const prenom = acc && acc.name ? acc.name.split(' ')[0] : '';
   const withAccount = !!acc;   // sans compte, rien ne quitte l'appareil : pas de vérification d'âge
-  const nSteps = withAccount ? 3 : 2;
-  const stepLabel = n => `Étape ${withAccount ? n : n - 1} sur ${nSteps}`;
   const ov = document.createElement('div');
   ov.id = 'obov';
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'ob-title');
+  /* 1.63 : premier passage → fond plein et logo, comme l'écran de création de compte (flow.css) ; la question de l'âge
+     posée à un compte existant garde le voile des fenêtres centrales */
+  const full = !edit;
+  if (full) ov.classList.add('flow-full');
+  if (opts.ageOnly) ov.dataset.ageOnly = '1';   // lu par applyRemoteMeta : cette question ne se referme pas sans réponse
   document.body.appendChild(ov);
+
+  /* 1.63 : les étapes sont calculées, jamais codées en dur — âge (avec un compte), niveau, classe ou année (collège,
+     lycée, supérieur), spécialités, « C'est prêt ». Le total annoncé (« Étape i sur n ») suit le niveau choisi. */
+  const hasClasse = () => !!sel.niveau && Object.prototype.hasOwnProperty.call(PF_CLASSES, sel.niveau);
+  const school = () => sel.niveau === 'college' || sel.niveau === 'lycee';
+  /* tant qu'aucun niveau n'est choisi, l'étape « Classe » est comptée : le total annoncé ne peut ensuite que baisser */
+  const stepsFor = () => [withAccount ? 'age' : '', 'niveau', hasClasse() || !sel.niveau ? 'classe' : '', 'spec', edit ? '' : 'pret'].filter(Boolean);
+  const specWord = () => (sel.niveau === 'pro' ? 'Domaine' : school() ? 'Matières' : 'Spécialités');
+  const stepName = k => ({ age: 'Âge', niveau: 'Niveau', classe: sel.niveau === 'superieur' ? 'Année' : 'Classe', spec: specWord(), pret: 'Prêt' })[k];
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  /* fil d'étapes (même gabarit que js/auth.js, chargé avant et sans dépendance) */
+  const stepsHTML = key => { const steps = stepsFor(), cur = steps.indexOf(key); return steps.map((k, i) => (i ? `<li class="flow-step-line${i <= cur ? ' is-done' : ''}" role="presentation" aria-hidden="true"></li>` : '') + `<li class="flow-step ${i < cur ? 'is-done' : i === cur ? 'is-current' : 'is-todo'}"${i === cur ? ' aria-current="step"' : ''}><span class="flow-step-dot" aria-hidden="true">${CHECK}</span><span class="flow-step-lbl">${stepName(k)}</span>${i < cur ? '<span class="flow-sr"> (terminée)</span>' : ''}</li>`).join(''); };
+  const stepLabel = key => { const steps = stepsFor(); return `Étape ${steps.indexOf(key) + 1} sur ${steps.length}`; };
+  /* en-tête d'une étape : fil, « Étape i sur n », titre (déjà échappé par l'appelant) */
+  const headHTML = (key, title) => `<ol class="flow-steps" aria-label="Étapes">${stepsHTML(key)}</ol>
+      <div class="flow-head"><div class="ob-step flow-eyebrow">${stepLabel(key)}</div><h2 class="ob-title flow-title" id="ob-title" tabindex="-1">${title}</h2></div>`;
+  const setPath = () => { if (['college', 'lycee', 'superieur', 'pro'].includes(sel.niveau) && !opts.ageOnly) ov.dataset.path = sel.niveau; else delete ov.dataset.path; };
+  function mount(inner) {
+    setPath();
+    ov.innerHTML = `${full ? '<div class="flow-brand"><img src="logo.png" alt=""><span>Alixo</span></div>' : ''}<div class="ob-card flow-card">${inner}</div>`;
+  }
+  const focusTitle = () => { const t = ov.querySelector('#ob-title'); if (t) t.focus(); };
+  /* message d'erreur dans la carte (le toast passerait sous le questionnaire) */
+  const fail = (msg, el) => { const e = ov.querySelector('#ob-err'); if (e) { e.textContent = msg; e.hidden = false; } if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'ob-err'); el.focus(); } };
+  /* dès que l'utilisateur corrige, le message disparaît (il contredirait l'état réel) */
+  const clearFail = () => { const e = ov.querySelector('#ob-err'); if (e) e.hidden = true; ov.querySelectorAll('[aria-invalid]').forEach(x => { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); }); };
+  const RENDER = { age: renderStep0, niveau: renderStep1, classe: renderStepClasse, spec: renderStep2, pret: renderStepPret };
+  const move = (key, d) => { const steps = stepsFor(), k = steps[steps.indexOf(key) + d]; if (k) RENDER[k](); };
+  /* groupe de boutons radio : flèches (comme « Modifier mon profil ») */
+  const radioKeys = (group, sel0) => group.addEventListener('keydown', e => {
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) return;
+    const list = [...group.querySelectorAll(sel0)], i = list.indexOf(document.activeElement); if (i < 0) return;
+    e.preventDefault();
+    const n = list[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
+    n.focus(); if (n.getAttribute('aria-checked') !== 'true') n.click();
+  });
+  /* fenêtre modale : la tabulation reste dans la carte */
+  ov.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const list = [...ov.querySelectorAll('button, input, a[href]')].filter(el => !el.disabled && el.offsetParent !== null && el.tabIndex >= 0); if (!list.length) return;
+    const first = list[0], last = list[list.length - 1], a = document.activeElement;
+    if (!ov.contains(a) || a === ov.querySelector('#ob-title')) { if (e.shiftKey) { e.preventDefault(); last.focus(); } else { e.preventDefault(); first.focus(); } }
+    else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  });
 
   /* ---- étape âge (1.26) : date de naissance ; sous 15 ans, e-mail et accord d'un parent ou tuteur ---- */
   function renderStep0() {
     const today = new Date().toISOString().slice(0, 10);
-    ov.innerHTML = `<div class="ob-card">
-      <div class="ob-step">${opts.ageOnly ? 'Ton compte Alixo' : stepLabel(1)}</div>
-      <h2 class="ob-title">${opts.ageOnly ? 'Une question avant de continuer' : `Bienvenue${prenom ? ' ' + esc(prenom) : ''} !`}</h2>
-      <p class="ob-sub">Quelle est ta date de naissance ? Alixo peut être utilisé seul à partir de ${AGE_MIN_ALONE} ans ; avant, l’accord d’un parent ou d’un tuteur est nécessaire.</p>
-      <input type="date" id="ob-birth" class="ob-other-input on" min="1900-01-01" max="${today}" value="${esc(sel.birth)}" required>
-      <div id="ob-parent" class="ob-parent" ${ageFromBirth(sel.birth) !== null && ageFromBirth(sel.birth) < AGE_MIN_ALONE ? '' : 'hidden'}>
+    /* 1.63 : nouveau gabarit — les textes de l'âge et de l'accord parental sont inchangés, au mot près */
+    mount(`${opts.ageOnly
+      ? '<div class="flow-head"><div class="ob-step flow-eyebrow">Ton compte Alixo</div><h2 class="ob-title flow-title" id="ob-title" tabindex="-1">Une question avant de continuer</h2></div>'
+      : headHTML('age', `Bienvenue${prenom ? ', ' + esc(prenom) : ''} !`)}
+      <p class="ob-sub flow-sub">Quelle est ta date de naissance ? Alixo peut être utilisé seul à partir de ${AGE_MIN_ALONE} ans ; avant, l’accord d’un parent ou d’un tuteur est nécessaire.</p>
+      <div class="flow-field">
+        <label for="ob-birth">Ta date de naissance</label>
+        <input type="date" id="ob-birth" class="ob-other-input on flow-input" min="1900-01-01" max="${today}" value="${esc(sel.birth)}" required>
+      </div>
+      <div id="ob-parent" class="ob-parent flow-parent" ${ageFromBirth(sel.birth) !== null && ageFromBirth(sel.birth) < AGE_MIN_ALONE ? '' : 'hidden'}>
         <p class="ob-sub">Tu as moins de ${AGE_MIN_ALONE} ans : indique l’adresse e-mail d’un parent ou d’un tuteur. Il doit avoir lu la <a href="${LEGAL_URLS.privacy}" target="_blank" rel="noopener">politique de confidentialité</a> et donner son accord à la création de ce compte.</p>
-        <input type="email" id="ob-parent-email" class="ob-other-input on" placeholder="E-mail du parent ou tuteur" autocomplete="off" value="${esc(sel.parentEmail)}">
-        <label class="ob-check"><input type="checkbox" id="ob-parent-ok" ${sel.parentOk ? 'checked' : ''}> Mon parent ou tuteur a lu la politique de confidentialité et donne son accord.</label>
+        <div class="flow-field">
+          <label for="ob-parent-email">E-mail du parent ou tuteur</label>
+          <input type="email" id="ob-parent-email" class="ob-other-input on flow-input" placeholder="E-mail du parent ou tuteur" autocomplete="off" value="${esc(sel.parentEmail)}">
+        </div>
+        <label class="ob-check flow-check"><input type="checkbox" id="ob-parent-ok" ${sel.parentOk ? 'checked' : ''}> <span>Mon parent ou tuteur a lu la politique de confidentialité et donne son accord.</span></label>
       </div>
-      <div class="ob-hint">Ta date de naissance sert uniquement à vérifier ton âge. Elle reste dans les réglages de ton compte ; seule ta tranche d’âge est visible de l’administrateur d’Alixo.</div>
-      <div class="ob-foot">
+      <div class="flow-note is-err is-small" id="ob-err" role="alert" hidden></div>
+      <div class="ob-hint flow-hint">Ta date de naissance sert uniquement à vérifier ton âge. Elle reste dans les réglages de ton compte ; seule ta tranche d’âge est visible de l’administrateur d’Alixo.</div>
+      <div class="ob-foot flow-foot">
         <span></span>
-        <button class="cta ob-next" id="ob-next0" type="button">Continuer</button>
-      </div>
-    </div>`;
+        <button class="cta ob-next flow-cta" id="ob-next0" type="button">Continuer</button>
+      </div>`);
     const birthEl = ov.querySelector('#ob-birth'), parentBox = ov.querySelector('#ob-parent');
     const syncParent = () => { const a = ageFromBirth(birthEl.value); parentBox.hidden = !(a !== null && a < AGE_MIN_ALONE); };
-    birthEl.addEventListener('input', () => { sel.birth = birthEl.value; syncParent(); });
-    birthEl.addEventListener('change', () => { sel.birth = birthEl.value; syncParent(); });
-    ov.querySelector('#ob-parent-email').addEventListener('input', e => { sel.parentEmail = e.target.value.trim(); });
-    ov.querySelector('#ob-parent-ok').addEventListener('change', e => { sel.parentOk = e.target.checked; });
+    birthEl.addEventListener('input', () => { sel.birth = birthEl.value; syncParent(); clearFail(); });
+    birthEl.addEventListener('change', () => { sel.birth = birthEl.value; syncParent(); clearFail(); });
+    /* l'accord vaut pour une adresse : si elle change, la case est décochée (il faut un nouveau geste) */
+    ov.querySelector('#ob-parent-email').addEventListener('input', e => {
+      const v = e.target.value.trim();
+      if (v !== sel.parentEmail && sel.parentOk) { sel.parentOk = false; ov.querySelector('#ob-parent-ok').checked = false; }
+      sel.parentEmail = v; clearFail();
+    });
+    ov.querySelector('#ob-parent-ok').addEventListener('change', e => { sel.parentOk = e.target.checked; clearFail(); });
     ov.querySelector('#ob-next0').addEventListener('click', () => {
       const a = ageFromBirth(sel.birth);
-      if (a === null || a < 0 || a > 120) { toast('Indique ta date de naissance'); birthEl.focus(); return; }
+      if (a === null || a < 0 || a > 120) { fail('Indique ta date de naissance', birthEl); return; }
       if (a < AGE_MIN_ALONE) {
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sel.parentEmail)) { toast('Indique l’e-mail d’un parent ou d’un tuteur'); ov.querySelector('#ob-parent-email').focus(); return; }
-        if (!sel.parentOk) { toast('L’accord d’un parent ou d’un tuteur est nécessaire avant ' + AGE_MIN_ALONE + ' ans'); return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sel.parentEmail)) { fail('Indique l’e-mail d’un parent ou d’un tuteur', ov.querySelector('#ob-parent-email')); return; }
+        /* 1.63 : l'adresse du parent ne peut pas être celle du compte */
+        if (acc && acc.email && sel.parentEmail.toLowerCase() === String(acc.email).trim().toLowerCase()) { fail('L’e-mail du parent ou du tuteur doit être différent de celui de ton compte', ov.querySelector('#ob-parent-email')); return; }
+        if (!sel.parentOk) { fail('L’accord d’un parent ou d’un tuteur est nécessaire avant ' + AGE_MIN_ALONE + ' ans', ov.querySelector('#ob-parent-ok')); return; }
       }
       if (opts.ageOnly) { finishAgeOnly(); return; }
-      renderStep1();
+      move('age', 1);
     });
+    for (const id of ['#ob-birth', '#ob-parent-email']) ov.querySelector(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('#ob-next0').click(); } });
     birthEl.focus();
   }
   function ageFields() {
@@ -14509,58 +14990,153 @@ function openOnboarding(edit, opts) {
     const sov = $('#setov'); if (sov && !sov.hidden) renderSettingsBody();
   }
 
+  /* ---- étape niveau : cartes à icône (groupe de boutons radio) ---- */
+  const NIV_UI = {
+    college: ['6e à 3e', '<path d="M4 19V7l8-4 8 4v12M9 19v-6h6v6M2 19h20"/>'],
+    lycee: ['Seconde à Terminale', '<path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 2 9 2 12 0v-5"/>'],
+    superieur: ['Licence, BTS, prépa, master…', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>'],
+    pro: ['Formation, réunions','<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'],
+    autre: ['Précise ton niveau', '<path d="M6 12h.01M12 12h.01M18 12h.01"/>']
+  };
   function renderStep1() {
-    ov.innerHTML = `<div class="ob-card">
-      <div class="ob-step">${stepLabel(2)}</div>
-      <h2 class="ob-title">${edit || withAccount ? 'Ton profil' : `Bienvenue${prenom ? ' ' + esc(prenom) : ''} !`}</h2>
-      <p class="ob-sub">Où en es-tu dans ton parcours ? Alixo s'adapte à ton niveau.</p>
-      <div class="ob-levels">
-        ${OB_NIVEAUX.map(n => `<button class="ob-level ${sel.niveau === n.k ? 'sel' : ''}" data-k="${n.k}">${n.label}</button>`).join('')}
+    mount(`${headHTML('niveau', withAccount || edit ? 'Où en es-tu dans ton parcours ?' : `Bienvenue${prenom ? ', ' + esc(prenom) : ''} !`)}
+      <p class="ob-sub flow-sub">${withAccount || edit ? 'Choisis ton niveau : les étapes suivantes s’adaptent à ta réponse.' : 'Où en es-tu dans ton parcours ? Choisis ton niveau : les étapes suivantes s’adaptent à ta réponse.'}</p>
+      <div class="ob-levels flow-choices" role="radiogroup" ${withAccount || edit ? 'aria-labelledby="ob-title"' : 'aria-label="Ton niveau"'}>
+        ${OB_NIVEAUX.map((n, i) => { const on = sel.niveau === n.k, ui = NIV_UI[n.k] || ['', '']; return `<button type="button" class="ob-level flow-choice ${on ? 'sel is-sel' : ''}" role="radio" aria-checked="${on}" tabindex="${on || (!sel.niveau && !i) ? 0 : -1}" data-k="${n.k}"><span class="flow-choice-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ui[1]}</svg></span><span class="flow-choice-txt"><b>${n.label}</b><small>${ui[0]}</small></span><svg class="flow-choice-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`; }).join('')}
       </div>
-      <input class="ob-other-input ${sel.niveau === 'autre' ? 'on' : ''}" id="ob-niveau-autre" placeholder="Précise ton niveau (ex. BTS, prépa, autodidacte…)" maxlength="60" value="${esc(sel.niveauAutre)}">
-      <div class="ob-foot">
-        ${withAccount ? '<button class="ob-back" id="ob-back0">‹ Retour</button>' : '<span></span>'}
-        <button class="cta ob-next" id="ob-next1" ${sel.niveau ? '' : 'disabled'}>Continuer</button>
-      </div>
-    </div>`;
-    ov.querySelectorAll('.ob-level').forEach(b => b.addEventListener('click', () => {
-      sel.niveau = b.dataset.k;
-      ov.querySelectorAll('.ob-level').forEach(x => x.classList.toggle('sel', x === b));
+      <input class="ob-other-input flow-input ${sel.niveau === 'autre' ? 'on' : ''}" id="ob-niveau-autre" aria-label="Précise ton niveau" placeholder="Précise ton niveau (ex. BTS, prépa, autodidacte…)" maxlength="60" autocomplete="off" value="${esc(sel.niveauAutre)}">
+      <div class="ob-foot flow-foot">
+        ${withAccount ? '<button type="button" class="ob-back flow-back" id="ob-back0">‹ Retour</button>' : '<span></span>'}
+        <button type="button" class="cta ob-next flow-cta" id="ob-next1" ${sel.niveau ? '' : 'disabled'}>Continuer</button>
+      </div>`);
+    ov.querySelectorAll('.ob-level').forEach(b => b.addEventListener('click', e => {
+      if (sel.niveau !== b.dataset.k) {
+        // la classe proposée pour l'ancien niveau n'a plus de sens (« Terminale » au collège) : on la retire
+        if ((PF_CLASSES[sel.niveau] || []).includes(sel.classe.trim())) sel.classe = '';
+        sel.niveau = b.dataset.k;
+      }
+      ov.querySelectorAll('.ob-level').forEach(x => { const on = x === b; x.classList.toggle('sel', on); x.classList.toggle('is-sel', on); x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
       ov.querySelector('#ob-niveau-autre').classList.toggle('on', sel.niveau === 'autre');
-      if (sel.niveau === 'autre') ov.querySelector('#ob-niveau-autre').focus();
+      // le champ ne prend le focus que sur un vrai clic (e.detail vaut 0 pour les flèches du clavier, qui cliquent aussi)
+      if (sel.niveau === 'autre' && e.detail) ov.querySelector('#ob-niveau-autre').focus();
       ov.querySelector('#ob-next1').disabled = false;
+      // le parcours dépend du niveau : fil d'étapes, total annoncé et accent mis à jour sur place
+      setPath();
+      ov.querySelector('.flow-steps').innerHTML = stepsHTML('niveau');
+      ov.querySelector('.ob-step').textContent = stepLabel('niveau');
     }));
+    radioKeys(ov.querySelector('.ob-levels'), '.ob-level');
     ov.querySelector('#ob-niveau-autre').addEventListener('input', e => { sel.niveauAutre = e.target.value; });
-    const back0 = ov.querySelector('#ob-back0'); if (back0) back0.addEventListener('click', renderStep0);
-    ov.querySelector('#ob-next1').addEventListener('click', renderStep2);
+    ov.querySelector('#ob-niveau-autre').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('#ob-next1').click(); } });
+    const back0 = ov.querySelector('#ob-back0'); if (back0) back0.addEventListener('click', () => move('niveau', -1));
+    ov.querySelector('#ob-next1').addEventListener('click', () => move('niveau', 1));
+    focusTitle();
   }
 
+  /* ---- 1.63, étape classe ou année : facultative, une seule réponse, qu'un second clic retire (profil.classe) ---- */
+  function renderStepClasse() {
+    const list = PF_CLASSES[sel.niveau] || [];
+    mount(`${headHTML('classe', sel.niveau === 'superieur' ? 'Tu es en quelle année ?' : 'Tu es en quelle classe ?')}
+      <p class="ob-sub flow-sub">Facultatif : choisis ${sel.niveau === 'superieur' ? 'ton année' : 'ta classe'}, ou clique sur « Continuer » pour passer cette étape. Elle est seulement affichée dans ton profil.</p>
+      <div class="flow-choices ${list.length === 4 ? 'cols-4' : 'cols-3'}" id="ob-classes" role="radiogroup" aria-labelledby="ob-title">
+        ${list.map((c, i) => { const on = sel.classe.trim() === c; return `<button type="button" class="ob-classe flow-choice ${on ? 'is-sel' : ''}" role="radio" aria-checked="${on}" tabindex="${on || (!list.includes(sel.classe.trim()) && !i) ? 0 : -1}" data-c="${esc(c)}"><span class="flow-choice-txt"><b>${esc(c)}</b></span><svg class="flow-choice-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`; }).join('')}
+      </div>
+      <div class="ob-foot flow-foot">
+        <button type="button" class="ob-back flow-back" id="ob-backc">‹ Retour</button>
+        <button type="button" class="cta ob-next flow-cta" id="ob-nextc">Continuer</button>
+      </div>`);
+    ov.querySelectorAll('.ob-classe').forEach(b => b.addEventListener('click', () => {
+      sel.classe = sel.classe.trim() === b.dataset.c ? '' : b.dataset.c;
+      ov.querySelectorAll('.ob-classe').forEach(x => { const on = x.dataset.c === sel.classe; x.classList.toggle('is-sel', on); x.setAttribute('aria-checked', String(on)); x.tabIndex = on || (!sel.classe && x === b) ? 0 : -1; });
+    }));
+    radioKeys(ov.querySelector('#ob-classes'), '.ob-classe');
+    ov.querySelector('#ob-backc').addEventListener('click', () => move('classe', -1));
+    ov.querySelector('#ob-nextc').addEventListener('click', () => move('classe', 1));
+    focusTitle();
+  }
+
+  /* ---- étape spécialités. Collège et lycée : un sous-ensemble des mêmes clés (« matières préférées ») — le modèle de
+     données, specAllowed et « Modifier mon profil » ne changent pas ---- */
+  const SCHOOL_KEYS = ['maths', 'sciences', 'histgeo', 'lettres', 'langues', 'info', 'economie', 'autre'];
+  /* libellés affichés au collège et au lycée (les clés enregistrées ne changent pas) */
+  const SCHOOL_NAMES = { maths: 'Maths', lettres: 'Français & Lettres' };
+  const specName = s => (school() && SCHOOL_NAMES[s.k]) || s.nom;
   function renderStep2() {
-    ov.innerHTML = `<div class="ob-card">
-      <div class="ob-step">${stepLabel(3)}</div>
-      <h2 class="ob-title">Tes spécialités</h2>
-      <p class="ob-sub">Choisis-en une ou plusieurs — elles deviendront tes premiers dossiers.</p>
-      <div class="ob-chips">
-        ${OB_SPECIALITES.map(s => `<button class="ob-chip ${sel.specialites.has(s.k) ? 'sel' : ''}" data-k="${s.k}" style="--chip-c:${s.c}"><span class="dot"></span>${s.nom}</button>`).join('')}
+    const narrowed = school() && !edit;
+    const list = narrowed ? SCHOOL_KEYS.map(k => OB_SPECIALITES.find(s => s.k === k)).filter(Boolean) : OB_SPECIALITES;
+    // choix faits pour un autre niveau et qui ne sont plus proposés : retirés (ils seraient enregistrés sans être visibles)
+    if (narrowed) for (const k of [...sel.specialites]) if (!SCHOOL_KEYS.includes(k)) sel.specialites.delete(k);
+    const last = edit;   // « Modifier » (sans écran « C'est prêt ») : cette étape enregistre
+    mount(`${headHTML('spec', sel.niveau === 'pro' ? 'Tu travailles dans quel domaine ?' : narrowed ? 'Tes matières préférées' : 'Tes spécialités')}
+      <p class="ob-sub flow-sub">${sel.niveau === 'pro' ? 'Choisis-en un ou plusieurs' : 'Choisis-en une ou plusieurs'} : Alixo adapte ses outils à tes choix quand il en existe, et s’en sert pour trier les séances du Workspace.</p>
+      <div class="ob-chips flow-chips" role="group" aria-labelledby="ob-title">
+        ${list.map(s => `<button type="button" class="ob-chip flow-chip ${sel.specialites.has(s.k) ? 'sel is-sel' : ''}" aria-pressed="${sel.specialites.has(s.k)}" data-k="${s.k}" style="--chip-c:${s.c}"><span class="flow-chip-dot" aria-hidden="true">${CHECK}</span>${esc(narrowed ? specName(s) : s.nom)}</button>`).join('')}
       </div>
-      <input class="ob-other-input ${sel.specialites.has('autre') ? 'on' : ''}" id="ob-spec-autre" placeholder="Ta spécialité (ex. Architecture, Psychologie…)" maxlength="60" value="${esc(sel.specialiteAutre)}">
-      <div class="ob-hint">Tu pourras modifier tout ça plus tard dans les Paramètres.</div>
-      <div class="ob-foot">
-        <button class="ob-back" id="ob-back">‹ Retour</button>
-        <button class="cta ob-next" id="ob-done" ${sel.specialites.size ? '' : 'disabled'}>${edit ? 'Enregistrer' : 'C’est parti !'}</button>
-      </div>
-    </div>`;
-    ov.querySelectorAll('.ob-chip').forEach(b => b.addEventListener('click', () => {
+      <input class="ob-other-input flow-input ${sel.specialites.has('autre') ? 'on' : ''}" id="ob-spec-autre" aria-label="Précise ta spécialité" placeholder="Ta spécialité (ex. Architecture, Psychologie…)" maxlength="60" autocomplete="off" value="${esc(sel.specialiteAutre)}">
+      <div class="ob-hint flow-hint">Tu pourras modifier tout ça plus tard dans les Paramètres.</div>
+      <div class="ob-foot flow-foot">
+        <button type="button" class="ob-back flow-back" id="ob-back">‹ Retour</button>
+        <button type="button" class="cta ob-next flow-cta" id="${last ? 'ob-done' : 'ob-next2'}" ${sel.specialites.size ? '' : 'disabled'}>${last ? 'Enregistrer' : 'Continuer'}</button>
+      </div>`);
+    const nextBtn = ov.querySelector(last ? '#ob-done' : '#ob-next2');
+    ov.querySelectorAll('.ob-chip').forEach(b => b.addEventListener('click', e => {
       const k = b.dataset.k;
       sel.specialites.has(k) ? sel.specialites.delete(k) : sel.specialites.add(k);
-      b.classList.toggle('sel', sel.specialites.has(k));
+      const on = sel.specialites.has(k);
+      b.classList.toggle('sel', on); b.classList.toggle('is-sel', on); b.setAttribute('aria-pressed', String(on));
       ov.querySelector('#ob-spec-autre').classList.toggle('on', sel.specialites.has('autre'));
-      if (k === 'autre' && sel.specialites.has('autre')) ov.querySelector('#ob-spec-autre').focus();
-      ov.querySelector('#ob-done').disabled = !sel.specialites.size;
+      if (k === 'autre' && sel.specialites.has('autre') && e.detail) ov.querySelector('#ob-spec-autre').focus();   // vrai clic seulement (pas Entrée ni Espace)
+      nextBtn.disabled = !sel.specialites.size;
     }));
     ov.querySelector('#ob-spec-autre').addEventListener('input', e => { sel.specialiteAutre = e.target.value; });
-    ov.querySelector('#ob-back').addEventListener('click', renderStep1);
+    ov.querySelector('#ob-spec-autre').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!nextBtn.disabled) nextBtn.click(); } });
+    ov.querySelector('#ob-back').addEventListener('click', () => move('spec', -1));
+    nextBtn.addEventListener('click', () => { if (last) finish(); else move('spec', 1); });
+    focusTitle();
+  }
+
+  /* ce qui sera enregistré (aussi lu par l'écran « C'est prêt ») */
+  const draft = () => ({
+    niveau: sel.niveau,
+    niveauAutre: sel.niveau === 'autre' ? sel.niveauAutre.trim().slice(0, 60) : '',
+    classe: sel.classe.trim().slice(0, PF_CLASSE_MAX),
+    specialites: [...sel.specialites],
+    specialiteAutre: sel.specialites.has('autre') ? sel.specialiteAutre.trim().slice(0, 60) : ''
+  });
+  /* ---- 1.63, « C'est prêt » : récapitulatif de ce qui est réellement enregistré, rien de plus ---- */
+  function renderStepPret() {
+    const d = draft();
+    /* outils ajoutés par les spécialités choisies — calculés sur ces choix seulement (ni le réglage « mode santé », ni les
+       maths pour les graphiques économiques), jamais annoncés au collège ni au lycée, et sans raccourci clavier */
+    const has = (...keys) => keys.some(k => d.specialites.includes(k));
+    const tools = school() ? [] : [
+      has('droit', 'sciencepo') && 'fiche d’arrêt et références d’articles',
+      has('economie', 'gestion', 'finance', 'commerce', 'sciencepo') && 'graphiques économiques',
+      has(...((window.AlixoMed && AlixoMed.HEALTH_KEYS) || [])) && 'notation et abréviations médicales'
+    ].filter(Boolean);
+    const age = ageFromBirth(sel.birth), minor = age !== null && age < AGE_MIN_ALONE;
+    const birthTxt = withAccount && /^\d{4}-\d{2}-\d{2}$/.test(sel.birth) ? new Date(sel.birth + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const parentTxt = withAccount && minor ? sel.parentEmail : '';
+    /* au collège et au lycée, les matières portent leur libellé scolaire (« Maths », « Français & Lettres ») */
+    const specsTxt = d.specialites.map(k => { if (k === 'autre') return d.specialiteAutre || 'Autre'; const s = OB_SPECIALITES.find(x => x.k === k); return s ? specName(s) : k; }).join(', ');
+    const row = (k, v) => (v ? `<div class="flow-recap-row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
+    mount(`${headHTML('pret', 'C’est prêt, à toi de jouer !')}
+      <p class="ob-sub flow-sub">Voici ton profil. Tu pourras changer ${school() ? 'ton niveau, ta classe et tes matières' : sel.niveau === 'superieur' ? 'ton niveau, ton année et tes spécialités' : sel.niveau === 'pro' ? 'ton niveau et ton domaine' : 'ton niveau et tes spécialités'} dans Paramètres › Modifier mon profil.${birthTxt || parentTxt ? ` Pour corriger ta date de naissance${parentTxt ? ' ou l’e-mail de ton parent' : ''}, écris à <a href="mailto:contact@alixoapp.com">contact@alixoapp.com</a>.` : ''}</p>
+      <dl class="flow-recap">
+        ${row('Niveau', profilEtudesLabel(d))}
+        ${row(specWord(), specsTxt)}
+        ${row('Date de naissance', birthTxt)}
+        ${row('E-mail du parent ou tuteur', parentTxt)}
+      </dl>
+      ${tools.length ? `<p class="flow-hint" id="ob-tools">Outils ajoutés par ton profil : ${esc(tools.join(', '))}.</p>` : ''}
+      <p class="flow-hint" id="ob-privacy">Ces informations sont enregistrées dans ton compte. En savoir plus : <a href="${LEGAL_URLS.privacy}" target="_blank" rel="noopener">politique de confidentialité</a>.</p>
+      <div class="ob-foot flow-foot">
+        <button type="button" class="ob-back flow-back" id="ob-backp">‹ Retour</button>
+        <button type="button" class="cta ob-next flow-cta" id="ob-done">C’est parti !</button>
+      </div>`);
+    ov.querySelector('#ob-backp').addEventListener('click', () => move('pret', -1));
     ov.querySelector('#ob-done').addEventListener('click', finish);
+    focusTitle();
   }
 
   function finish() {
@@ -14568,6 +15144,7 @@ function openOnboarding(edit, opts) {
     state.settings.profil = Object.assign({
       niveau: sel.niveau,
       niveauAutre: sel.niveau === 'autre' ? sel.niveauAutre.trim() : '',
+      classe: sel.classe.trim().slice(0, PF_CLASSE_MAX),   // 1.63 : classe ou année choisie dans le questionnaire
       specialites: [...sel.specialites],
       specialiteAutre: sel.specialites.has('autre') ? sel.specialiteAutre.trim() : '',
       ts: Math.max(Date.now(), (+(prev && prev.ts) || 0) + 1)
@@ -15038,18 +15615,39 @@ window.AlixoApp = {
 
   /* dossiers + paramètres reçus d'un autre appareil */
   isTombstoned,
+  mergeTombstones, syncTombstones, tombsAsMine, untomb, effFolder, orphanDocs, laterThan, isLocalOnly, CLOCK_SLACK, toastAfterModals,
+  metaIdOk,   // 1.63.0 (sécurité) : format des identifiants de séance — même contrôle qu'au chargement (migrate), pour la fusion entre fenêtres (js/split.js)
+  refreshSaveStatus() { if (!saveTm) setSaveStatus('saved'); },   // 1.63.0 : l'état de l'envoi au compte a changé (js/sync.js)
+  /* 1.63.0 : deux modes.
+     - extra.replace === true : remplacement en bloc (listes normalisées) — plus utilisé par l'application : même entre fenêtres
+       du même appareil (js/split.js), la fusion se fait désormais élément par élément ;
+     - sinon (autre appareil, js/sync.js) : fusion élément par élément (mergeRemoteList) — une modification locale pas encore
+       envoyée n'est plus écrasée, un élément supprimé ailleurs ne réapparaît plus. extra.deleted : pierres tombales du
+       compte (fusionnées d'abord) ; extra.seen : éléments déjà vus dans le compte ; extra.tie : 'local' au démarrage.
+     Une liste vide est acceptée (avant, la suppression du dernier dossier était ignorée par l'autre appareil, qui renvoyait
+     alors sa liste : écritures en boucle). */
   applyRemoteMeta(folders, settings, events, extra) {
-    if (Array.isArray(events)) { state.events = events.map(normRemoteEvent).filter(Boolean); renderCalNow(); if (!$('#calpanel').hidden) renderCal(); }
-    if (extra && typeof extra === 'object') {
-      if (Array.isArray(extra.todos)) state.todos = extra.todos;
-      if (Array.isArray(extra.todoCats)) state.todoCats = extra.todoCats;
-      if (window.AlixoTodo && (Array.isArray(extra.todos) || Array.isArray(extra.todoCats))) AlixoTodo.refresh();
+    const ex = extra && typeof extra === 'object' ? extra : {};
+    const whole = ex.replace === true;
+    if (!whole) mergeTombstones(ex.deleted);
+    if (Array.isArray(events)) {
+      const EVID = /^[\w-]{1,40}$/;   // fusion par identifiant : un événement sans identifiant valable (donnée altérée) est écarté
+      state.events = whole ? capNewest('events', events.map(normRemoteEvent).filter(Boolean))
+        : mergeRemoteList('events', state.events, capNewest('events', events.filter(e => e && typeof e.id === 'string' && EVID.test(e.id)).map(normRemoteEvent).filter(Boolean)), ex);
+      renderCalNow(); if (!$('#calpanel').hidden) renderCal();
     }
-    if (Array.isArray(folders) && folders.length) {
+    /* 1.63.0 (sécurité) : tâches, catégories et dossiers normalisés avant d'entrer dans l'état (normMetaList) */
+    if (Array.isArray(ex.todos)) { const l = normMetaList('todos', ex.todos); state.todos = whole ? l : mergeRemoteList('todos', state.todos, l, ex); }
+    if (Array.isArray(ex.todoCats)) { const l = normMetaList('todoCats', ex.todoCats); state.todoCats = whole ? l : mergeRemoteList('todoCats', state.todoCats, l, ex); }
+    if (window.AlixoTodo && (Array.isArray(ex.todos) || Array.isArray(ex.todoCats))) AlixoTodo.refresh();
+    if (Array.isArray(folders)) {
       // un dossier supprimé ici après sa dernière modification là-bas reste supprimé
-      state.folders = folders.filter(f => !isTombstoned('folders', f.id, f.updatedAt || 0));
-      folders.forEach(f => expandedFolders.add(f.id));
-      if (currentFolderId && !folders.some(f => f.id === currentFolderId)) currentFolderId = null;
+      /* extra.keepFolders (js/split.js) : même en bloc, les dossiers sont fusionnés un par un — une fenêtre chargée avant la
+         création d'un dossier ne le retire plus de l'autre en réécrivant son état (ses séances devenaient introuvables) */
+      folders = normMetaList('folders', folders);
+      state.folders = whole && !ex.keepFolders ? folders.filter(f => f && !isTombstoned('folders', f.id, f.updatedAt || 0)) : mergeRemoteList('folders', state.folders, folders, ex);
+      state.folders.forEach(f => expandedFolders.add(f.id));
+      if (currentFolderId && !state.folders.some(f => f.id === currentFolderId)) currentFolderId = null;
     }
     if (settings && typeof settings === 'object') {
       const remoteAt = Math.min(extra && +extra.settingsAt || 0, Date.now() + 86400000), localAt = +state.settingsAt || 0;
@@ -15076,7 +15674,9 @@ window.AlixoApp = {
         if (window.AlixoWidgets) { AlixoWidgets.sync(); const sov = $('#setov'); if (sov && !sov.hidden && settingsCat === 'widgets') renderSettingsBody(); }
       } else if (!remoteAt && !localAt) {
         // anciennes versions (réglages non datés) des deux côtés : fusion comme avant 1.16 (le profil le plus récent gagne)
+        const lastVersion = state.settings.lastVersion;
         state.settings = Object.assign({}, state.settings, settings);
+        if (lastVersion) state.settings.lastVersion = lastVersion; else delete state.settings.lastVersion;   // 1.63.0 : propre à l'appareil, ici aussi (reliquat d'avant la 1.60)
         if (localProfil && profTs(localProfil) > profTs(remoteProfil)) state.settings.profil = localProfil;
         lastSettingsJson = settingsJson(state.settings);
         applyTheme();
@@ -15092,7 +15692,7 @@ window.AlixoApp = {
     save();
     if (window.AlixoToolbarPrefs) { AlixoToolbarPrefs.apply(); const sov = $('#setov'); if (sov && !sov.hidden && settingsCat === 'toolbar') renderSettingsBody(); }   // 1.60 : barre d'outils personnalisée reçue d'un autre appareil
     // le profil vient d'arriver d'un autre appareil → inutile de le redemander
-    if (state.settings.profil) closeOnboarding();
+    if (state.settings.profil && (state.settings.profil.birth || !$('#obov[data-age-only]'))) closeOnboarding();   // 1.63 : la question de l'âge seule ne se referme que si la date est arrivée
     if (!currentDocId) { renderCrumbs(); renderLibrary(); }
   }
 };
@@ -15165,7 +15765,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Coco travaille sous vos yeux : quand il crée ou modifie une séance, une présentation, un tableur, une planche ou un quiz, des curseurs colorés montrent en direct ce qui s’écrit. À couper dans Paramètres › IA.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Synchronisation fiabilisée : les bannières et les dossiers ne sont plus écrasés d’un appareil à l’autre, et les séances dont le dossier avait disparu reviennent à la racine de « Mes cours ». Le questionnaire de bienvenue est redessiné, et la connexion avec Apple n’est plus proposée.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

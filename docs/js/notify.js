@@ -65,6 +65,12 @@ window.AlixoNotify = (() => {
       else if (a.type === 'whatsnew' && window.AlixoWhatsNew && AlixoWhatsNew.has(a.version)) AlixoWhatsNew.open(a.version);
       else if (a.type === 'chat' && window.AlixoBizChat) AlixoBizChat.open(a.cid || 'all');
       else if (a.type === 'verify-email' && window.AlixoAuth && AlixoAuth.sendVerification) AlixoAuth.sendVerification().then(em => toast('E-mail de confirmation envoyé à ' + em + ' — cliquez sur le lien qu’il contient.')).catch(e => toast('Envoi impossible : ' + (e && e.message || e)));
+      /* 1.63 : compte créé avec Apple — lien « choisir un mot de passe » envoyé à l'adresse du compte, rappelée à l'écran (elle devient l'identifiant) */
+      else if (a.type === 'apple-password') {
+        /* le lien ne part que si le compte n'a toujours que le fournisseur Apple (une notification restée après le choix
+           du mot de passe ne renvoie rien : elle est seulement marquée lue, ce que fait déjà l'appelant) */
+        if (window.AlixoAuth && AlixoAuth.appleOnly && AlixoAuth.appleOnly() && AlixoAuth.sendPasswordSetup) AlixoAuth.sendPasswordSetup().then(em => toast('Lien envoyé à ' + em + ' : ouvrez l’e-mail pour choisir votre mot de passe. Cette adresse sera votre identifiant de connexion.', { duration: 12000 })).catch(e => toast(e && e.code === 'alixo/too-soon' ? e.message : 'Envoi impossible : ' + (e && e.message || e) + ' Vous pouvez écrire à contact@alixoapp.com.', { duration: 9000 }));
+      }
       else if (a.type === 'update-install') { if (window.alixoDesktop && alixoDesktop.installUpdate) alixoDesktop.installUpdate(); else toast('Redémarrez Alixo pour appliquer la mise à jour'); }
     } catch (e) { console.error(e); }
   }

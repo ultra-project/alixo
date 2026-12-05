@@ -232,7 +232,7 @@ window.AlixoImgTools = (() => {
     const b = getBlock(id);
     if (!b || b.type !== 'img' || b.iid !== fromIid) { toast('L’image a changé entre-temps : retouche abandonnée'); return false; }
     const iid = uid();
-    await AlixoImages.put(iid, enc.data);
+    try { await AlixoImages.put(iid, enc.data); } catch { toast('Retouche non enregistrée sur cet appareil (stockage plein ou indisponible)'); return false; }   // 1.63.0
     if (!origOf(b)) b.o = { iid: b.iid, nw: +b.nw || enc.w, nh: +b.nh || enc.h };
     b.iid = iid; b.nw = enc.w; b.nh = enc.h;
     if (after) after(b);

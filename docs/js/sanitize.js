@@ -708,5 +708,61 @@ window.AlixoSanitize = (() => {
     return out;
   }
 
-  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition)
+  /* ---------------- 1.63.0 (sécurité) : identifiants internes d'un tableur, d'une planche, d'un quiz ----------------
+     Ces trois types sont repris « tels quels » du compte (js/sync.js › cleanRemote) et d'un partage (js/share.js › cleanDoc) ;
+     leurs identifiants internes finissent dans des attributs (data-sheet, data-id, data-opt, data-pair, data-res…) et dans des
+     sélecteurs. Tout identifiant interne hors format (ID_RE), non chaîne ou hérité d'Object.prototype est RÉGÉNÉRÉ, et les
+     références suivent : flèches d'une planche (from / to — remappées, ou la flèche est retirée si son extrémité n'existe pas),
+     bonnes réponses d'un QCM (ans), réponses enregistrées dans les résultats d'un quiz (answers, par question).
+     Modifie le document reçu sur place et le renvoie ; un document conforme n'est pas touché (aucune réécriture du compte). */
+  const innerOk = v => okId(v) && !BAD_KEYS.has(v);
+  function innerIds(d) {
+    if (!isObj(d)) return d;
+    /* identifiant d'un objet : gardé s'il est conforme, sinon régénéré (map : ancien → nouveau, pour les références) */
+    const fix = (o, map) => {
+      if (!isObj(o) || innerOk(o.id)) return;
+      const n = uid();
+      if (map && typeof o.id === 'string' && !map.has(o.id)) map.set(o.id, n);
+      o.id = n;
+    };
+    const each = (arr, fn) => { if (Array.isArray(arr)) for (const x of arr) if (isObj(x)) fn(x); };
+    if (d.kind === 'sheet') each(d.sheets, s => fix(s));
+    else if (d.kind === 'board') {
+      const map = new Map();
+      each(d.items, it => { fix(it, map); if (it.t !== 'arrow') each(it.items, x => fix(x)); });
+      if (Array.isArray(d.items) && d.items.some(it => isObj(it) && it.t === 'arrow' && !(innerOk(it.from) && innerOk(it.to)))) {
+        d.items = d.items.filter(it => {
+          if (!isObj(it) || it.t !== 'arrow') return true;
+          for (const k of ['from', 'to']) { if (innerOk(it[k])) continue; if (typeof it[k] === 'string' && map.has(it[k])) it[k] = map.get(it[k]); else return false; }
+          return true;
+        });
+      }
+    } else if (d.kind === 'quiz') {
+      const qmap = new Map(), inner = new Map();   // inner : question (son identifiant final) → Map des propositions et paires régénérées
+      each(d.questions, q => {
+        fix(q, qmap);
+        const m = new Map();
+        each(q.opts, o => fix(o, m)); each(q.pairs, p => fix(p, m)); each(q.holes, h => fix(h));
+        if (!m.size) return;
+        inner.set(q.id, m);
+        if (Array.isArray(q.ans)) q.ans = q.ans.map(a => (typeof a === 'string' && m.has(a) ? m.get(a) : a));
+      });
+      each(d.results, r => {
+        fix(r);
+        if (!isObj(r.answers) || (!qmap.size && !inner.size)) return;
+        for (const k of Object.keys(r.answers)) {   // réponses d'un test, par identifiant de question
+          const nk = qmap.has(k) ? qmap.get(k) : k, a = r.answers[k], m = inner.get(nk);
+          if (nk !== k) { delete r.answers[k]; r.answers[nk] = a; }
+          if (!m || !isObj(a)) continue;
+          const re = v => (typeof v === 'string' && m.has(v) ? m.get(v) : v);
+          if (Array.isArray(a.v)) a.v = a.v.map(re);                                   // QCM, sondage, vote, ordre : identifiants de propositions
+          else if (isObj(a.v)) { const o = {}; for (const x of Object.keys(a.v)) o[re(x)] = re(a.v[x]); a.v = o; }   // association : { paire : paire }
+        }
+      });
+      each(d.results, r => each(r.qstats, s => { if (innerOk(s.id)) return; if (typeof s.id === 'string' && qmap.has(s.id)) s.id = qmap.get(s.id); else delete s.id; }));   // statistiques d'une partie en direct, par question
+    }
+    return d;
+  }
+
+  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep, innerIds };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition) ; 1.63.0 : innerIds (tableur, planche, quiz)
 })();

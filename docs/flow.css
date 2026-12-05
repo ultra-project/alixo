@@ -1,0 +1,234 @@
+/* ============================================================
+   1.63 — questionnaire de bienvenue (js/app.js › openOnboarding, #obov), d'après la maquette « Personnalisation du compte »
+   Carte unique, fil d'étapes, champs à libellé, cartes de choix, puces, bandeaux d'état, récapitulatif.
+   L'écran de connexion (#authov) garde son style d'origine (styles.css). Toutes les règles sont portées par #obov : « Modifier mon profil » (#pfov), la mise à jour (#updov) et les
+   messages de l'administrateur (#msgov, #suspov) réutilisent les classes .ob-* et ne doivent pas bouger.
+   Couleurs : uniquement les variables du thème (styles.css) ; seul l'accent du parcours (--flow-acc) est défini ici,
+   avec une valeur par thème (4,5:1 au moins sur la carte pour le sur-titre de 11 px).
+   ============================================================ */
+#obov { --flow-acc: #4f66e0; --flow-line: color-mix(in srgb, var(--ink-3) 30%, var(--border)); }
+#obov[data-path="college"] { --flow-acc: #a8501a; }
+#obov[data-path="lycee"] { --flow-acc: #3563ad; }
+#obov[data-path="superieur"] { --flow-acc: #a04a66; }
+#obov[data-path="pro"] { --flow-acc: #536385; }
+html[data-theme="dark"] #obov { --flow-acc: #7f8ff0; }
+html[data-theme="dark"] #obov[data-path="college"] { --flow-acc: #e08a5c; }
+html[data-theme="dark"] #obov[data-path="lycee"] { --flow-acc: #6d95d8; }
+html[data-theme="dark"] #obov[data-path="superieur"] { --flow-acc: #c98795; }
+html[data-theme="dark"] #obov[data-path="pro"] { --flow-acc: #9aa8c7; }
+
+/* ---------- fond et mise en page de l'écran ---------- */
+#obov { flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; padding: 24px; }
+/* premier passage du questionnaire : fond plein (le voile flouté de modals.css reste pour la
+   question de l'âge posée à un compte existant) */
+#obov.flow-full { background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#obov .flow-brand {
+  position: absolute; top: 28px; left: 34px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 18px; font-weight: 700; color: var(--ink);
+}
+#obov .flow-brand img { width: 30px; height: 30px; border-radius: 8px; }
+#obov .flow-card {
+  position: relative; flex: none; margin: auto;
+  display: flex; flex-direction: column; gap: 16px;
+  width: 600px; max-width: 100%; max-height: none; overflow: visible;
+  padding: 26px 32px 20px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  text-align: left; outline: none;
+}
+#obov .flow-card > * { margin-top: 0; margin-bottom: 0; }
+/* premier passage : carte ancrée en haut — le fil d'étapes ne bouge pas d'une étape à l'autre, quelle que soit la hauteur
+   de la carte (la question d'âge seule, sans fil, reste centrée) */
+#obov.flow-full .flow-card { margin: clamp(16px, 7vh, 56px) auto auto; }   /* 56 px : l'étape la plus haute (19 spécialités + « Autre… ») tient dans 800 px */
+.flow-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* ---------- fil d'étapes ---------- */
+#obov .flow-steps { display: flex; align-items: center; gap: 6px; list-style: none; min-height: 24px; }
+#obov .flow-step {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  font-size: 12px; font-weight: 500; line-height: 1; color: var(--ink-3); white-space: nowrap;
+}
+#obov .flow-step-dot {
+  box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border: 1.5px dashed var(--ink-3); border-radius: 999px;
+}
+#obov .flow-step-dot svg { display: none; width: 10px; height: 10px; stroke-width: 3.4; }
+#obov .flow-step.is-done { color: var(--ink-2); }
+#obov .flow-step.is-done .flow-step-dot { border: none; background: var(--flow-acc); color: var(--surface); }
+#obov .flow-step.is-done .flow-step-dot svg { display: block; }
+#obov .flow-step.is-current {
+  height: 24px; padding: 0 10px;
+  border: 1.5px solid var(--flow-acc); border-radius: 999px;
+  background: color-mix(in srgb, var(--flow-acc) 15%, transparent);
+  font-weight: 700; color: var(--ink);
+}
+#obov .flow-step.is-current .flow-step-dot { display: none; }
+#obov .flow-step-line { flex: 1 1 0; min-width: 6px; height: 2px; border-radius: 1px; background: var(--flow-line); }
+#obov .flow-step-line.is-done { background: var(--flow-acc); }
+
+/* ---------- titres ---------- */
+#obov .flow-head { display: flex; flex-direction: column; gap: 6px; }
+#obov .flow-eyebrow {
+  margin: 0; font-size: 11px; font-weight: 700; line-height: 1.3; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--flow-acc);
+}
+#obov .flow-title {
+  margin: 0; font-family: var(--font-ui); font-size: 23px; font-weight: 700; line-height: 1.2; color: var(--ink);
+  outline: none; overflow-wrap: anywhere;
+}
+#obov .flow-sub { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+#obov .flow-sub a, #obov .flow-hint a, #obov .flow-check a, #obov .flow-note a {
+  color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px;
+}
+
+/* ---------- champs ---------- */
+#obov .flow-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#obov .flow-field > label { font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--ink); }
+#obov .flow-input {
+  display: block; width: 100%; height: 44px; margin: 0; padding: 0 12px;
+  font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; outline: none;
+}
+#obov .flow-input::placeholder { color: var(--ink-3); opacity: 1; }
+#obov .flow-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#obov .flow-input[aria-invalid="true"] { border-color: var(--danger); }
+#obov .flow-input.ob-other-input { display: none; }
+#obov .flow-input.ob-other-input.on { display: block; }
+html[data-theme="dark"] #obov .flow-input[type="date"] { color-scheme: dark; }
+/* champ de date : contour plus marqué (le champ doit se distinguer du fond sans compter sur son seul remplissage) */
+#obov .flow-input[type="date"]:not(:focus):not([aria-invalid="true"]) { border-color: color-mix(in srgb, var(--ink-3) 45%, var(--border)); }
+
+/* case à cocher (conditions d'utilisation, accord parental) */
+#obov .flow-check {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 4px 0;
+  font-size: 13.5px; line-height: 1.45; color: var(--ink); cursor: pointer;
+}
+#obov .flow-check input {
+  flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer;
+}
+#obov .flow-check input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+/* ---------- cartes de choix (niveau, classe) ---------- */
+#obov .flow-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#obov .flow-choices.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#obov .flow-choices.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#obov .flow-choice {
+  display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px;
+  font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px;
+}
+#obov .flow-choice:hover { border-color: var(--ink-3); }
+#obov .flow-choice-ico {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 9px;
+  background: color-mix(in srgb, var(--ico-c, var(--ink-3)) 20%, transparent); color: var(--ico-c, var(--ink-2));
+}
+#obov .flow-choice-ico svg { width: 18px; height: 18px; stroke-width: 1.8; }
+#obov .flow-choice-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#obov .flow-choice-txt b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+#obov .flow-choice-txt small { font-size: 12px; line-height: 1.3; color: var(--ink-3); }
+/* « Autre… », seule sur sa rangée, l'occupe en entier */
+#obov .ob-levels .flow-choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#obov .flow-choice-check { flex: none; width: 16px; height: 16px; color: var(--flow-acc); visibility: hidden; stroke-width: 2.6; }
+#obov .flow-choice.is-sel { border-color: var(--flow-acc); background: color-mix(in srgb, var(--flow-acc) 15%, var(--bg)); }
+#obov .flow-choice.is-sel .flow-choice-check { visibility: visible; }
+/* teinte de l'icône de chaque niveau : même jeu que l'accent du parcours */
+#obov .flow-choice[data-k="college"] { --ico-c: #a8501a; }
+#obov .flow-choice[data-k="lycee"] { --ico-c: #3563ad; }
+#obov .flow-choice[data-k="superieur"] { --ico-c: #a04a66; }
+#obov .flow-choice[data-k="pro"] { --ico-c: #536385; }
+html[data-theme="dark"] #obov .flow-choice[data-k="college"] { --ico-c: #e08a5c; }
+html[data-theme="dark"] #obov .flow-choice[data-k="lycee"] { --ico-c: #6d95d8; }
+html[data-theme="dark"] #obov .flow-choice[data-k="superieur"] { --ico-c: #c98795; }
+html[data-theme="dark"] #obov .flow-choice[data-k="pro"] { --ico-c: #9aa8c7; }
+
+/* ---------- puces (spécialités) ---------- */
+#obov .flow-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#obov .flow-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer;
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 999px;
+}
+#obov .flow-chip:hover { border-color: var(--ink-3); }
+#obov .flow-chip-dot {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 999px; background: var(--chip-c, var(--flow-acc)); color: #fff;
+}
+#obov .flow-chip-dot svg { display: none; width: 9px; height: 9px; stroke-width: 3.6; }
+#obov .flow-chip.is-sel {
+  border-color: var(--chip-c, var(--flow-acc)); font-weight: 600;
+  background: color-mix(in srgb, var(--chip-c, var(--flow-acc)) 16%, var(--bg));
+}
+#obov .flow-chip.is-sel .flow-chip-dot svg { display: block; }
+/* en sombre, la bordure de la puce choisie est éclaircie pour rester lisible sur le fond */
+html[data-theme="dark"] #obov .flow-chip.is-sel { border-color: color-mix(in srgb, var(--chip-c, var(--flow-acc)) 60%, #fff); }
+
+/* ---------- bandeaux d'état ---------- */
+#obov .flow-note {
+  --note-c: var(--flow-acc);
+  display: flex; align-items: center; gap: 14px; margin: 0; padding: 14px 16px;
+  font-size: 14px; line-height: 1.5; color: var(--ink); text-align: left;
+  background: color-mix(in srgb, var(--note-c) 13%, transparent); border: none; border-radius: 12px;
+}
+#obov .flow-note b { font-weight: 700; overflow-wrap: anywhere; }
+#obov .flow-note.is-err { --note-c: var(--danger); }
+#obov .flow-note.is-small { padding: 10px 14px; font-size: 13px; border-radius: 10px; }
+
+/* bloc de l'accord parental */
+#obov .flow-parent {
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px 16px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+}
+#obov .flow-parent .ob-sub { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+#obov .flow-parent .ob-check { margin: 0; }
+
+/* ---------- récapitulatif ---------- */
+#obov .flow-recap { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+#obov .flow-recap-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 16px; }
+#obov .flow-recap-row + .flow-recap-row { border-top: 1px solid var(--border); }
+#obov .flow-recap-row dt { flex: none; font-size: 13.5px; color: var(--ink-2); }
+#obov .flow-recap-row dd { margin: 0; min-width: 0; font-size: 13.5px; font-weight: 700; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+
+/* ---------- pied, liens, aides ---------- */
+#obov .flow-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 0; padding: 0; border: none; }
+#obov .flow-back {
+  min-height: 40px; padding: 0 6px; margin-left: -6px; border-radius: 8px;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2); background: none; border: none; cursor: pointer;
+}
+#obov .flow-back:hover { color: var(--ink); }
+#obov .flow-cta {
+  flex: none; min-height: 44px; width: auto; margin: 0 0 0 auto; padding: 0 24px;
+  font: inherit; font-size: 14.5px; font-weight: 600; color: #fff;
+  background: var(--accent); border: none; border-radius: 10px; cursor: pointer; transition: filter .12s;
+}
+/* thèmes à accent clair : texte sombre, comme les autres boutons principaux (styles.css) — le blanc y serait illisible */
+html:is([data-skin="amber"], [data-skin="candy"], [data-skin="violet"], [data-skin="ocean"], [data-skin="ember"]) #obov .flow-cta { color: #1a1408; }
+#obov .flow-cta:hover { filter: brightness(1.08); }
+#obov .flow-cta:disabled { opacity: .45; cursor: default; filter: none; }
+#obov .flow-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+#obov :is(.flow-choice, .flow-chip, .flow-cta, .flow-back, .flow-check input):focus-visible,
+#obov :is(.flow-sub, .flow-hint, .flow-check, .flow-note, .flow-parent) a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+html.frameless #obov .flow-brand { top: 52px; }
+
+/* ---------- petites largeurs (fenêtre étroite, téléphone) ---------- */
+@media (max-width: 880px) {
+  #obov .flow-brand { position: static; align-self: flex-start; margin: 0 0 16px; flex: none; }
+  html.frameless #obov .flow-brand { margin-top: 28px; }
+  #obov .flow-card, #obov.flow-full .flow-card { margin: 0 auto auto; }
+}
+@media (max-width: 640px) {
+  #obov { padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
+  #obov .flow-card { padding: 22px 18px 18px; }
+  #obov .flow-input { font-size: 16px; }   /* pas de zoom automatique sur iOS, même hors de l'application mobile */
+  #obov .flow-title { font-size: 21px; }
+  /* six libellés ne tiennent pas : seul celui de l'étape en cours reste affiché (les autres restent lus par les lecteurs d'écran) */
+  #obov .flow-step:not(.is-current) .flow-step-lbl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  #obov .flow-choices { grid-template-columns: minmax(0, 1fr); }
+  #obov .flow-choices.cols-3, #obov .flow-choices.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #obov .flow-note { align-items: flex-start; gap: 12px; padding: 12px; }
+  #obov .flow-recap-row { flex-direction: column; gap: 2px; }
+  #obov .flow-recap-row dd { text-align: left; }
+  #obov .flow-cta { padding: 0 18px; }
+}
+@media (prefers-reduced-motion: reduce) { #obov .flow-cta { transition: none; } }

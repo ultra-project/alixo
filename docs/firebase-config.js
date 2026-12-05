@@ -18,10 +18,6 @@ window.ALIXO_FIREBASE_CONFIG = {
    Pour une app de bureau, ce « secret » n'est pas confidentiel (flux PKCE). */
 window.ALIXO_GOOGLE_DESKTOP_CLIENT = null;
 
-/* Connexion Apple : tout se règle dans la console Firebase (Authentication › Sign-in method › Apple : Service ID,
-   Team ID, Key ID, clé privée — voir SETUP-COMPTES.md § 2). Rien à renseigner ici depuis la 1.27.1. */
-window.ALIXO_APPLE_CONFIG = null;
-
 /* Paiement d'Alixo+ par Stripe (1.30) : adresse du serveur de paiement (dossier billing/, Worker Cloudflare —
    voir billing/README.md). Vide : l'application utilise config/public.billingApi (panneau admin › Annonces ›
    Offre Alixo+ › Serveur de paiement), sinon l'ancien lien de paiement manuel. */

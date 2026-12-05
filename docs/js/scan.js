@@ -111,7 +111,7 @@ window.AlixoScan = (() => {
     try { im = await fileToScanImage(file); } catch (e) { toast(e && e.message === 'Image trop lourde' ? 'Page trop lourde : reprenez la photo avec « Noir et blanc » coché, ou choisissez une image plus légère' : 'Image illisible'); return null; }
     const d = doc(); if (!d) return null;
     const iid = uid();
-    await AlixoImages.put(iid, im.data);
+    try { await AlixoImages.put(iid, im.data); } catch { toast('Page non enregistrée sur cet appareil (stockage plein ou indisponible)'); return null; }   // 1.63.0
     const blk = { type: 'scan', iid, nw: im.w, nh: im.h, orient: im.w >= im.h ? 'landscape' : 'portrait', shapes: [] };
     const target = (afterId && getBlock(afterId)) || getBlock(currentBlockId()) || d.blocks[d.blocks.length - 1] || null;
     let nb;

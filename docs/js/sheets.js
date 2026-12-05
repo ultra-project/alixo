@@ -108,8 +108,9 @@ window.AlixoSheets = (() => {
   }
   const cellsOf = s => (s.cells || (s.cells = {}));
   const cellAt = (s, r, c) => (s.cells ? s.cells[key(r, c)] : null) || null;
-  const colW = (s, c) => (s.cols && s.cols[c]) || COL_W;
-  const rowH = (s, r) => (s.rows && s.rows[r]) || ROW_H;
+  /* 1.63.0 (sécurité) : largeur / hauteur toujours numériques (tableur reçu du compte ou d'un partage : la valeur est insérée dans un attribut style) */
+  const colW = (s, c) => { const n = s.cols ? +s.cols[c] : 0; return n > 0 && Number.isFinite(n) ? n : COL_W; };
+  const rowH = (s, r) => { const n = s.rows ? +s.rows[r] : 0; return n > 0 && Number.isFinite(n) ? n : ROW_H; };
   const nCols = s => Math.max(1, Math.min(MAX_COLS, s.nc || DEF_COLS));
   const nRows = s => Math.max(1, Math.min(MAX_ROWS, s.nr || DEF_ROWS));
   const norm = () => ({ r1: Math.min(sel.r1, sel.r2), r2: Math.max(sel.r1, sel.r2), c1: Math.min(sel.c1, sel.c2), c2: Math.max(sel.c1, sel.c2) });
@@ -1036,7 +1037,7 @@ window.AlixoSheets = (() => {
   /* onglets des feuilles (bas de l'écran) */
   function renderTabsRow() {
     const dd = d(); const el = $('#sh-tabs'); if (!dd || !el) return;
-    el.innerHTML = sheetsOf(dd).map(s => `<button class="sh-tab ${s.id === curSheet ? 'active' : ''}" data-sheet="${s.id}" title="${esc(s.name)} — double-clic : renommer">${esc(s.name)}</button>`).join('') +
+    el.innerHTML = sheetsOf(dd).map(s => `<button class="sh-tab ${s.id === curSheet ? 'active' : ''}" data-sheet="${esc(s.id)}" title="${esc(s.name)} — double-clic : renommer">${esc(s.name)}</button>`).join('') +
       (readOnly ? '' : `<button class="sh-tab add" data-sheet-add="1" title="Nouvelle feuille">＋</button>`);
   }
 
@@ -1264,7 +1265,7 @@ window.AlixoSheets = (() => {
           const st = (cell && cell.c ? `color:${cell.c};` : (cell && cell.bg && isDarkColor(cell.bg) ? 'color:#fff;' : '')) + (cell && cell.bg ? `background:${cell.bg};` : '') +
             (cell && cell.b ? 'font-weight:700;' : '') + (cell && cell.i ? 'font-style:italic;' : '') + (cell && cell.u ? 'text-decoration:underline;' : '') +
             `text-align:${(cell && cell.a) || (isNum(v) ? 'right' : 'left')};`;
-          line += `<td style="${st}">${esc(display(cell, v))}</td>`;
+          line += `<td style="${esc(st)}">${esc(display(cell, v))}</td>`;   // 1.63.0 (sécurité) : couleurs et alignement de la cellule échappés (ils sortaient de l'attribut)
         }
         rows += `<tr>${line}</tr>`;
       }

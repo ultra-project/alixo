@@ -14,32 +14,9 @@ window.AlixoAuth = (() => {
   const CONFIG = window.ALIXO_FIREBASE_CONFIG || null;
   const GOOGLE_DESKTOP = window.ALIXO_GOOGLE_DESKTOP_CLIENT || null;
   const isDesktop = !!window.alixoDesktop;
-  /* connexion Apple (1.27.1) */
-  const APPLE_RELAY_URL = 'https://alixoapp.com/docs/apple.html';
-  const REDIRECT_KEY = 'alixo.authRedirect';
-  const POPUP_FALLBACK = new Set(['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported']);
-  const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-  const appleProvider = () => { const p = new firebase.auth.OAuthProvider('apple.com'); p.addScope('email'); p.addScope('name'); p.setCustomParameters({ locale: 'fr_FR' }); return p; };
-  /* clé de connexion renvoyée par la page relais (OAuthCredential.toJSON) → objet credential du SDK (le SDK « compat »
-     n'expose pas OAuthCredential.fromJSON ; OAuthProvider.credential garde le pendingToken, qui suffit au serveur) */
-  function credFromJSON(json) {
-    const j = typeof json === 'string' ? JSON.parse(json) : (json || {});
-    if (!j.providerId || !(j.idToken || j.accessToken)) throw new Error('Réponse d’Apple illisible.');
-    return new firebase.auth.OAuthProvider(j.providerId).credential({ idToken: j.idToken, accessToken: j.accessToken, rawNonce: j.nonce, pendingToken: j.pendingToken });
-  }
-  /* Apple ne transmet le nom qu'à la toute première connexion : on le garde dans le profil s'il manque */
-  async function appleName(cred) {
-    try {
-      const u = cred && cred.user; if (!u || u.displayName) return;
-      const p = (cred.additionalUserInfo && cred.additionalUserInfo.profile) || {};
-      const n = p.name && typeof p.name === 'object' ? [p.name.firstName, p.name.lastName].filter(Boolean).join(' ') : (typeof p.name === 'string' ? p.name : '');
-      if (n) await u.updateProfile({ displayName: n });
-    } catch { /* facultatif */ }
-  }
-
   /* 1.29 : vérification de l'adresse e-mail à la création du compte. Les comptes « e-mail + mot de passe » créés à partir
      de cette date doivent confirmer leur adresse (lien reçu par e-mail) avant d'entrer dans Alixo ; les comptes plus
-     anciens ne sont pas bloqués (un rappel leur est fait dans l'application). Google et Apple sont déjà vérifiés. */
+     anciens ne sont pas bloqués (un rappel leur est fait dans l'application). Google est déjà vérifié. */
   const VERIFY_SINCE = Date.parse('2026-10-10T00:00:00Z');
   const VERIFY_RETURN_URL = 'https://alixoapp.com/docs/';
   const isPasswordUser = u => !!u && (u.providerData || []).some(p => p && p.providerId === 'password') && !(u.providerData || []).some(p => p && p.providerId !== 'password');
@@ -80,7 +57,7 @@ window.AlixoAuth = (() => {
     if (!P || !P[mode]) return;
     try { await auth.setPersistence(P[mode]); } catch (e) { console.warn('Persistance de session :', e); }
   }
-  /* une vraie connexion (e-mail, Google, Apple) : persistance LOCAL d'abord ; si elle échoue alors qu'un visiteur anonyme
+  /* une vraie connexion (e-mail, Google) : persistance LOCAL d'abord ; si elle échoue alors qu'un visiteur anonyme
      était connecté, celui-ci revient en SESSION */
   async function realSignIn(fn) {
     const anon = !!(auth && auth.currentUser && auth.currentUser.isAnonymous);
@@ -136,18 +113,45 @@ window.AlixoAuth = (() => {
     'auth/popup-blocked': 'Le navigateur a bloqué la fenêtre de connexion : autorisez les pop-ups pour alixoapp.com, puis réessayez.',
     'auth/operation-not-allowed': 'Ce mode de connexion n’est pas activé sur le serveur d’Alixo (console Firebase › Authentication › Sign-in method).',
     'auth/unauthorized-domain': 'Ce site n’est pas autorisé pour la connexion (console Firebase › Authentication › Settings › Authorized domains).',
-    'auth/account-exists-with-different-credential': 'Un compte existe déjà avec cet e-mail par un autre mode de connexion (Google ou e-mail) : connectez-vous avec celui-ci.',
-    'auth/missing-or-invalid-nonce': 'La réponse d’Apple n’a pas pu être vérifiée : réessayez.',
+    /* 1.63 : la connexion avec Apple n'est plus proposée — un compte créé avec Apple se retrouve par « Mot de passe oublié ? » */
+    'auth/account-exists-with-different-credential': 'Un compte existe déjà avec cet e-mail par un autre mode de connexion : connectez-vous avec votre adresse e-mail et votre mot de passe (« Mot de passe oublié ? » si vous n’en avez pas encore défini).',
     'auth/internal-error': 'Le service de connexion n’a pas répondu (réseau, pare-feu ou bloqueur) : réessayez dans un instant.',
     'auth/missing-password': 'Saisissez un mot de passe.'
   };
-  /* les erreurs venues de main.js (connexion Google / Apple de la version PC) arrivent préfixées par Electron : on garde le message utile */
+  /* les erreurs venues de main.js (connexion Google de la version PC) arrivent préfixées par Electron : on garde le message utile */
   const frError = e => ERRORS[e && e.code] || (e && e.message && e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) || 'Une erreur est survenue.';
+
+  /* 1.63 : la connexion avec Apple n'est plus proposée. Un compte créé avec Apple garde son adresse (parfois une adresse
+     relais …@privaterelay.appleid.com) : le lien « mot de passe oublié » de Firebase lui ajoute un mot de passe, et cette
+     adresse devient son identifiant. Le fournisseur reste activé côté Firebase pendant la transition (SETUP-COMPTES.md § 2).
+     L'écran de connexion n'en dit rien de plus : le rappel est fait dans la cloche à la session encore ouverte (appleReminder). */
+  const CONTACT = 'contact@alixoapp.com';
+  const RESET_GAP = 30000;   // rappel de la cloche : un envoi par 30 s
+  const isAppleOnly = u => { const pd = (u && u.providerData) || []; return !!u && !u.isAnonymous && pd.length > 0 && pd.every(p => p && p.providerId === 'apple.com'); };
+  /* l'heure du dernier envoi est gardée sur l'appareil, par compte : un rechargement ou un second onglet ne remet pas
+     l'anti-rebond à zéro (la variable sert de repli quand le stockage est indisponible) */
+  const RESET_LS = uid => 'alixo.appleReset.' + uid;
+  let resetAt = 0;
+  const lastReset = u => { let t = 0; try { t = +localStorage.getItem(RESET_LS(u.uid)) || 0; } catch { /* stockage indisponible */ } return Math.max(t, resetAt); };
+  const noteReset = (u, t) => { resetAt = t; try { if (t) localStorage.setItem(RESET_LS(u.uid), String(t)); else localStorage.removeItem(RESET_LS(u.uid)); } catch { /* stockage indisponible */ } };
+  /* lien « choisir un mot de passe » envoyé à l'adresse du compte connecté — réservé au compte qui n'a que le fournisseur
+     Apple (un compte qui a déjà un mot de passe ou Google passe par « Mot de passe oublié ? ») */
+  async function sendPasswordSetup(u) {
+    if (!isAppleOnly(u)) { const e = new Error('Ce compte a déjà un autre mode de connexion.'); e.code = 'alixo/not-apple-only'; throw e; }
+    const since = Date.now() - lastReset(u);
+    if (since >= 0 && since < RESET_GAP) { const e = new Error('E-mail déjà demandé il y a moins de 30 secondes : patientez un peu, puis vérifiez les indésirables.'); e.code = 'alixo/too-soon'; throw e; }
+    noteReset(u, Date.now());
+    try { await auth.sendPasswordResetEmail(u.email); } catch (ex) { noteReset(u, 0); throw ex; }
+  }
 
   /* ============================================================
      Écran de connexion (overlay plein écran, style « Liquid Glass »)
      ============================================================ */
   let ov = null;
+  /* 1.63 : logo « G » de Google à dégradé continu, en remplacement des quatre aplats. C'est le fichier officiel publié par
+     Google (developers.google.com/identity/branding-guidelines, images/g-logo.png), embarqué tel quel : ne pas le
+     redessiner, le recolorer ni le déformer (règles de marque « Sign in with Google »). */
+  const GOOGLE_ICON = '<img class="gicon" src="google-g.png" alt="" aria-hidden="true">';
 
   function buildOverlay() {
     if (ov) return ov;
@@ -163,12 +167,8 @@ window.AlixoAuth = (() => {
 
         <div class="auth-providers">
           <button id="auth-google" class="auth-pbtn">
-            <svg viewBox="0 0 24 24" class="gicon"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.17 3.57-8.81Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.93-2.91l-3.87-3a7.24 7.24 0 0 1-10.79-3.8H1.28v3.09A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.28a12 12 0 0 0 0 10.76l3.99-3.09Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43A11.98 11.98 0 0 0 1.28 6.62l3.99 3.09A7.2 7.2 0 0 1 12 4.75Z"/></svg>
+            ${GOOGLE_ICON}
             Continuer avec Google
-          </button>
-          <button id="auth-apple" class="auth-pbtn">
-            <svg viewBox="0 0 24 24" class="aicon"><path fill="currentColor" d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.86-1.6.02-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3.1 2.4 1.2-.05 1.7-.8 3.2-.8 1.5 0 1.9.8 3.2.78 1.3-.02 2.2-1.2 3-2.4.94-1.4 1.3-2.7 1.33-2.8-.03-.01-2.55-1-2.58-3.9ZM14.3 5.1c.66-.8 1.1-1.9 1-3.1-.95.04-2.1.64-2.8 1.44-.6.7-1.2 1.85-1 2.93 1.06.08 2.13-.54 2.8-1.3Z"/></svg>
-            Continuer avec Apple
           </button>
         </div>
 
@@ -306,7 +306,7 @@ window.AlixoAuth = (() => {
       err('');
       if (!auth) { err('Service en ligne non configuré (voir SETUP-COMPTES.md).'); return; }
       const email = $a('#auth-email').value.trim();
-      if (!email) { err('Saisissez votre e-mail ci-dessous, puis recliquez sur « Mot de passe oublié ? ».'); return; }
+      if (!email) { err('Saisissez votre e-mail ci-dessous, puis recliquez sur « Mot de passe oublié ? ». Compte créé avec Apple ? La même démarche vous permet de choisir un mot de passe ; en cas de difficulté, écrivez à ' + CONTACT + '.'); return; }
       try {
         await auth.sendPasswordResetEmail(email);
         err('E-mail de réinitialisation envoyé à ' + email + '.');
@@ -337,39 +337,6 @@ window.AlixoAuth = (() => {
       busy(false);
     });
 
-    /* 1.27.1 : connexion Apple. Le fournisseur est réglé côté Firebase (Authentication › Sign-in method › Apple), rien
-       côté client : plus de drapeau ALIXO_APPLE_CONFIG. Navigateur : fenêtre pop-up, et redirection si elle est bloquée
-       (Safari iOS, application « sur l'écran d'accueil »). Version PC : le navigateur système ouvre apple.html sur
-       alixoapp.com (domaine autorisé), qui renvoie la clé de connexion à l'application par la boucle locale (main.js). */
-    $a('#auth-apple').addEventListener('click', async () => {
-      err('');
-      if (!auth) { err('Service en ligne non configuré (voir SETUP-COMPTES.md).'); return; }
-      busy(true);
-      try {
-        let cred;
-        if (isDesktop) {
-          if (!window.alixoDesktop.appleOAuth) { err('Mettez Alixo à jour pour vous connecter avec Apple sur PC.'); busy(false); return; }
-          const json = await window.alixoDesktop.appleOAuth(APPLE_RELAY_URL);
-          cred = await realSignIn(() => auth.signInWithCredential(credFromJSON(json)));
-        } else {
-          try {
-            cred = await realSignIn(() => auth.signInWithPopup(appleProvider()));
-          } catch (ex) {
-            if (!POPUP_FALLBACK.has(ex && ex.code) && !standalone) throw ex;
-            // pop-up impossible : on passe par une redirection, la connexion se termine au retour (finishRedirect)
-            sessionStorage.setItem(REDIRECT_KEY, '1');
-            await persist('LOCAL');
-            await auth.signInWithRedirect(appleProvider());
-            return;
-          }
-        }
-        await appleName(cred);
-        if (cred && cred.additionalUserInfo && cred.additionalUserInfo.isNewUser) { markNewAccount(cred.user); keepOrgCode(); }
-        await done(cred.user);
-      } catch (ex) { err(frError(ex)); }
-      busy(false);
-    });
-
     $a('#auth-offline').addEventListener('click', () => {
       localStorage.setItem(LOCAL_MODE_KEY, '1');
       hideOverlay();
@@ -384,28 +351,8 @@ window.AlixoAuth = (() => {
   /* ============================================================
      Session : vérification en arrière-plan + API publique
      ============================================================ */
-  /* retour d'une connexion par redirection (Apple sans pop-up) : on termine ici, avant que l'état de session ne recharge la page */
-  let redirectPending = false;
-  try { redirectPending = !!auth && sessionStorage.getItem(REDIRECT_KEY) === '1'; } catch { redirectPending = false; }
-  async function finishRedirect() {
-    try { sessionStorage.removeItem(REDIRECT_KEY); } catch { /* */ }
-    try {
-      const cred = await auth.getRedirectResult();
-      if (cred && cred.user) {
-        await appleName(cred);
-        if (cred.additionalUserInfo && cred.additionalUserInfo.isNewUser) markNewAccount(cred.user);
-        setSession(cred.user); location.reload(); return;
-      }
-    } catch (ex) {
-      const show = () => { showOverlay(); const e = document.querySelector('#auth-error'); if (e) { e.textContent = frError(ex); e.hidden = false; } };
-      if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
-    }
-    redirectPending = false;
-  }
-  if (redirectPending) finishRedirect();
-
   /* e-mail de bienvenue (serveur billing/, Resend) : demandé une seule fois par compte et par appareil, pour un compte récent
-     (moins de 7 jours) dont l'adresse est vérifiée (Google, Apple : tout de suite ; e-mail + mot de passe : après la
+     (moins de 7 jours) dont l'adresse est vérifiée (Google : tout de suite ; e-mail + mot de passe : après la
      confirmation). Le serveur revérifie tout et n'envoie qu'une fois par compte ; rien ici ne bloque ni ne retarde la connexion.
      AlixoCloud (cloudconfig.js) est chargé après ce fichier et n'ouvre billing qu'une fois config/public lu : quelques essais espacés. */
   const WELCOME_ASKED = uid => 'alixo.welcomeAsked.' + uid;
@@ -428,6 +375,35 @@ window.AlixoAuth = (() => {
     } catch { /* jamais bloquant */ }
   }
 
+  /* 1.63 : session encore ouverte d'un compte qui n'a que le fournisseur Apple — la connexion avec Apple n'étant plus
+     proposée, un rappel est posé dans la cloche (js/notify.js, chargé après ce fichier : quelques essais espacés), une fois
+     par semaine au plus et par appareil. Son action envoie le lien « choisir un mot de passe » à l'adresse du compte. */
+  const APPLE_NOTICE = uid => 'alixo.appleNotice.' + uid;
+  function appleReminder(user) {
+    try {
+      if (!isAppleOnly(user)) return;
+      const week = String(Math.floor(Date.now() / (7 * 86400000)));
+      try { if (localStorage.getItem(APPLE_NOTICE(user.uid)) === week) return; } catch { return; }
+      let tries = 0;
+      const attempt = () => {
+        const N = window.AlixoNotify;
+        if (!N || !N.push) { if (++tries < 20) setTimeout(attempt, 1500); return; }
+        N.push({
+          id: 'apple_pw_' + week, kind: 'info',
+          /* l'adresse du compte n'est jamais écrite ici (la cloche est gardée sur l'appareil) : elle n'apparaît que dans le
+             message affiché après l'envoi (js/notify.js) */
+          title: 'Connexion avec Apple arrêtée : choisissez un mot de passe',
+          text: user.email
+            ? 'Recevez le lien par e-mail. L’adresse de votre compte devient votre identifiant.'
+            : 'Écrivez à ' + CONTACT + ' depuis cet appareil pour garder l’accès à votre compte.',
+          action: user.email ? { type: 'apple-password' } : null
+        });
+        try { localStorage.setItem(APPLE_NOTICE(user.uid), week); } catch { /* stockage indisponible */ }
+      };
+      attempt();
+    } catch { /* jamais bloquant */ }
+  }
+
   if (auth) {
     let first = true;
     auth.onAuthStateChanged(user => {
@@ -436,12 +412,12 @@ window.AlixoAuth = (() => {
       if (user && user.isAnonymous) return;
       if (!first) return;
       first = false;
-      if (redirectPending) return;   // finishRedirect s'en charge (nom Apple, nouveau compte)
       if (user && (!cached || cached.uid !== user.uid)) {
         if (mustVerify(user)) { const show = () => { showOverlay(); ov.dispatchEvent(new CustomEvent('alixo-verify', { detail: user })); }; if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); return; }
         setSession(user); location.reload(); return;
       }
       if (user && !mustVerify(user)) askWelcome(user);
+      if (user) appleReminder(user);
       if (!user && cached) {
         // session expirée ou déconnectée ailleurs
         localStorage.removeItem(SESSION_KEY);
@@ -483,6 +459,15 @@ window.AlixoAuth = (() => {
     /* 1.29 : compte ancien dont l'adresse n'est pas confirmée (rappel dans l'application) + envoi du lien */
     needsVerification: () => shouldVerify(auth && auth.currentUser),
     sendVerification: async () => { const u = auth && auth.currentUser; if (!u) throw new Error('Aucun compte connecté.'); await sendVerification(u); return u.email || ''; },
+    /* 1.63 : compte dont le seul mode de connexion est Apple (qui n'est plus proposé) + envoi du lien « choisir un mot de
+       passe » à l'adresse du compte, qui devient son identifiant (un envoi par 30 s) → adresse du compte */
+    appleOnly: () => isAppleOnly(auth && auth.currentUser),
+    sendPasswordSetup: async () => {
+      const u = auth && auth.currentUser;
+      if (!u) throw new Error('Aucun compte connecté.');
+      if (!u.email) throw new Error('Ce compte n’a pas d’adresse e-mail.');
+      await sendPasswordSetup(u); return u.email;
+    },
     /* 1.56.0 : déconnexion en cours — js/share.js ne réécrit plus sa file hors ligne (beforeunload) */
     isSigningOut: () => signingOut,
     signOut: async () => {
@@ -491,6 +476,8 @@ window.AlixoAuth = (() => {
       /* 1.56.0 : modifications de séances partagées gardées hors ligne (alixo.share.pending.v1.<uid>) — jamais laissées sur
          l'appareil après la déconnexion (un autre compte pourrait l'utiliser ensuite) */
       try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('alixo.share.pending.v1.')) localStorage.removeItem(k); } } catch { /* stockage indisponible */ }
+      /* 1.63 : le rappel « connexion avec Apple arrêtée » ne reste pas dans la cloche de l'appareil après la déconnexion */
+      try { const k = 'alixo.notifs' + storageSuffix(), l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && l.some(n => n && /^apple_pw_/.test(String(n.id)))) localStorage.setItem(k, JSON.stringify(l.filter(n => !(n && /^apple_pw_/.test(String(n.id)))))); } catch { /* stockage indisponible */ }
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(LOCAL_MODE_KEY); // ré-affiche l'écran de connexion
       location.reload();

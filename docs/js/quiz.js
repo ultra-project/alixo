@@ -114,7 +114,10 @@ window.AlixoQuiz = (() => {
     ['arc', 'Arc-en-ciel', ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa']],
     ['doux', 'Pastel', ['#e57373', '#f6b26b', '#9ccc65', '#4dd0e1', '#7986cb', '#ba68c8']]
   ];
-  const fmtPts = n => (n || 0).toLocaleString('fr-FR');
+  /* 1.63.0 (sécurité) : résultats d'un quiz reçu du compte ou d'un partage — score, bonnes réponses, rang… sont convertis en
+     nombre avant d'être insérés dans du HTML (une chaîne passait telle quelle : « '<img onerror=…>'.toLocaleString() ») */
+  const nb = v => { const n = +v; return Number.isFinite(n) ? n : 0; };
+  const fmtPts = n => nb(n).toLocaleString('fr-FR');
   const fmtSec = ms => (ms == null ? '—' : (Math.round(ms / 100) / 10).toLocaleString('fr-FR') + ' s');
 
   function newDoc(fid, prof) {
@@ -253,7 +256,7 @@ window.AlixoQuiz = (() => {
     const isAns = q.t === 'mcq' && Array.isArray(q.ans) && q.ans.includes(op.id);
     const dis = readOnly ? 'disabled' : '';
     const what = q.t === 'order' ? `l’élément ${i + 1}` : q.t === 'vote' ? `le groupe ${sh}` : `la proposition ${sh}`;
-    return `<div class="qz-opt${isAns ? ' ok' : ''}${q.t === 'vote' ? ' qz-vopt' : ''}" data-opt="${op.id}" style="--oc:${esc(col)}">
+    return `<div class="qz-opt${isAns ? ' ok' : ''}${q.t === 'vote' ? ' qz-vopt' : ''}" data-opt="${esc(op.id)}" style="--oc:${esc(col)}">
       ${q.t === 'order' ? `<span class="qz-onum">${i + 1}</span>` : q.t === 'vote' ? `<label class="qz-ocolor" title="Couleur de ce groupe dans l’hémicycle"><input type="color" data-ocolor value="${esc(col)}" aria-label="Couleur du groupe ${sh}" ${dis}></label>` : `<span class="qz-oshape">${sh}</span>`}
       <input class="qz-otext" value="${esc(op.text)}" placeholder="${q.t === 'order' ? `Élément ${i + 1}` : q.t === 'vote' ? `Groupe ${sh} (ex. Pour, Contre…)` : `Proposition ${sh}`}" maxlength="120" aria-label="${esc(what.charAt(0).toUpperCase() + what.slice(1))}" ${dis}>
       ${q.t === 'mcq' ? `<label class="qz-ook"><input type="checkbox" data-ook aria-label="Bonne réponse : proposition ${sh}" ${isAns ? 'checked' : ''} ${dis}>Bonne réponse</label>` : ''}
@@ -309,7 +312,7 @@ window.AlixoQuiz = (() => {
     } else if (q.t === 'match') {
       const pairs = Array.isArray(q.pairs) ? q.pairs : (q.pairs = []);
       body = `<div class="qz-shead"><span class="qz-label">Paires à relier (les correspondances de droite sont mélangées chez les participants)</span><span class="qz-scount">${pairs.length} sur ${MAX_OPTS}</span></div>
-        <div class="qz-opts" id="qz-opts">${pairs.map((p, i) => `<div class="qz-opt qz-pair" data-pair="${p.id}"><input class="qz-otext" data-pf="l" value="${esc(p.l || '')}" placeholder="Élément ${C.letter(i)}" aria-label="Élément ${C.letter(i)}" maxlength="80" ${dis}><span class="qz-marr" aria-hidden="true">${I.arrow}</span><input class="qz-otext" data-pf="r" value="${esc(p.r || '')}" placeholder="Correspondance" aria-label="Correspondance de l’élément ${C.letter(i)}" maxlength="80" ${dis}><button type="button" class="qz-odel" data-pdel title="Retirer" aria-label="Retirer la paire ${C.letter(i)}" ${pairs.length <= 2 || readOnly ? 'disabled' : ''}>${I.x}</button></div>`).join('')}</div>
+        <div class="qz-opts" id="qz-opts">${pairs.map((p, i) => `<div class="qz-opt qz-pair" data-pair="${esc(p.id)}"><input class="qz-otext" data-pf="l" value="${esc(p.l || '')}" placeholder="Élément ${C.letter(i)}" aria-label="Élément ${C.letter(i)}" maxlength="80" ${dis}><span class="qz-marr" aria-hidden="true">${I.arrow}</span><input class="qz-otext" data-pf="r" value="${esc(p.r || '')}" placeholder="Correspondance" aria-label="Correspondance de l’élément ${C.letter(i)}" maxlength="80" ${dis}><button type="button" class="qz-odel" data-pdel title="Retirer" aria-label="Retirer la paire ${C.letter(i)}" ${pairs.length <= 2 || readOnly ? 'disabled' : ''}>${I.x}</button></div>`).join('')}</div>
         <div class="qz-orow">${addBtn('data-padd', 'Paire', pairs.length >= MAX_OPTS || readOnly)}</div>`;
     } else if (q.t === 'tf') {
       body = `<div class="qz-label">Bonne réponse</div><div class="qz-tf">
@@ -1169,7 +1172,7 @@ window.AlixoQuiz = (() => {
     const els = players.map(p => p.meanEl).filter(x => x != null);
     const kpis = `<div class="qz-kpis"><div class="qz-kpi"><b>${players.length}</b><small>participants</small></div><div class="qz-kpi"><b>${fmtPts(mean)}</b><small>score moyen</small></div><div class="qz-kpi"><b>${fmtPts(Math.round(median(scores)))}</b><small>médiane</small></div><div class="qz-kpi"><b>${sumN ? Math.round(sumOk / sumN * 100) : 0} %</b><small>bonnes réponses</small></div><div class="qz-kpi"><b>${els.length ? fmtSec(Math.round(els.reduce((a, b) => a + b, 0) / els.length)) : '—'}</b><small>temps moyen</small></div></div>`;
     const detail = s => {
-      if (s.t === 'cloze' && Array.isArray(s.holes) && s.holes.length) return `<div class="qz-qdetail">${s.holes.map((h, k) => { const p = h.n ? Math.round(h.ok / h.n * 100) : 0; return `<span class="qz-hrate" style="--p:${p}%" title="Trou ${k + 1} : ${h.ok} / ${h.n}"><i>${k + 1}</i>${esc(h.ans)}<b>${p} %</b></span>`; }).join('')}</div>`;
+      if (s.t === 'cloze' && Array.isArray(s.holes) && s.holes.length) return `<div class="qz-qdetail">${s.holes.map((h, k) => { const p = h.n ? Math.round(h.ok / h.n * 100) : 0; return `<span class="qz-hrate" style="--p:${p}%" title="Trou ${k + 1} : ${nb(h.ok)} / ${nb(h.n)}"><i>${k + 1}</i>${esc(h.ans)}<b>${p} %</b></span>`; }).join('')}</div>`;
       if (s.t === 'vote' && s.counts) { const qq = { opts: s.opts || (qsOf(dd).find(x => x.id === s.id) || {}).opts || [] }; return qq.opts.length ? `<div class="qz-qdetail qz-play-scope qz-hmini">${C.hemicycleHTML(qq, s.counts, { final: true, mini: true, anim: false })}</div>` : ''; }
       return '';
     };
@@ -1178,19 +1181,19 @@ window.AlixoQuiz = (() => {
       const scored = C.isScored({ t: s.t });
       const pct = s.t === 'cloze' && s.frac != null ? Math.round(s.frac * 100) : s.n ? Math.round((s.ok || 0) / s.n * 100) : 0;
       const hard = scored && s.n && s === hardest;
-      const val = scored ? `${pct} % de bonnes réponses<small>${s.ok || 0} / ${s.n} · ${fmtSec(s.meanEl)}</small>`
-        : `${s.t === 'info' ? 'page' : (s.n || 0) + ' réponse' + (s.n > 1 ? 's' : '') + (s.mean != null ? ' · moy. ' + (Math.round(s.mean * 100) / 100).toLocaleString('fr-FR') : '')}<small>${fmtSec(s.meanEl)}</small>`;
+      const val = scored ? `${pct} % de bonnes réponses<small>${nb(s.ok)} / ${nb(s.n)} · ${fmtSec(s.meanEl)}</small>`
+        : `${s.t === 'info' ? 'page' : nb(s.n) + ' réponse' + (s.n > 1 ? 's' : '') + (s.mean != null ? ' · moy. ' + (Math.round(s.mean * 100) / 100).toLocaleString('fr-FR') : '')}<small>${fmtSec(s.meanEl)}</small>`;
       return `<div class="qz-qrow${hard ? ' hard' : ''}"><span class="qz-qn">${i + 1}</span><span class="qz-qt" title="${esc(s.text)}">${esc(s.text)}${hard ? ' <em>la plus dure</em>' : ''}</span><span class="qz-qbar${scored ? '' : ' muted'}"><i style="width:${scored ? pct : 0}%"></i></span><span class="qz-qv">${val}</span></div>${detail(s)}`;
     };
     const perQ = qst.length ? `<div class="qz-rsect"><div class="qz-rtitle">Par question</div><div class="qz-qrows">${qst.map(qrow).join('')}</div></div>` : '';
-    const nQ = scoredQ.length || r.n || '?';
+    const nQ = scoredQ.length || nb(r.n) || '?';
     const more = players.length - RANK_SHOWN;
-    const table = `<div class="qz-rsect"><div class="qz-rtitle">Classement</div><table class="qz-ptable"><thead><tr><th>Rang</th><th>Pseudo</th><th>Bonnes réponses</th><th>Points</th></tr></thead><tbody>${players.map((p, i) => `<tr${i >= RANK_SHOWN ? ' class="more"' : ''}><td>${p.rank || ''}</td><td>${esc(p.name)}</td><td>${p.ok != null ? `${p.ok} / ${nQ}` : '—'}</td><td><b>${fmtPts(p.score)}</b></td></tr>`).join('')}</tbody></table>${more > 0 ? `<button type="button" class="qz-rmore" data-rmore data-more="${more}" aria-expanded="false">Afficher les ${more} autres participants</button>` : ''}</div>`;
+    const table = `<div class="qz-rsect"><div class="qz-rtitle">Classement</div><table class="qz-ptable"><thead><tr><th>Rang</th><th>Pseudo</th><th>Bonnes réponses</th><th>Points</th></tr></thead><tbody>${players.map((p, i) => `<tr${i >= RANK_SHOWN ? ' class="more"' : ''}><td>${nb(p.rank) || ''}</td><td>${esc(p.name)}</td><td>${p.ok != null ? `${nb(p.ok)} / ${nQ}` : '—'}</td><td><b>${fmtPts(p.score)}</b></td></tr>`).join('')}</tbody></table>${more > 0 ? `<button type="button" class="qz-rmore" data-rmore data-more="${more}" aria-expanded="false">Afficher les ${more} autres participants</button>` : ''}</div>`;
     return kpis + perQ + table;
   }
   function testResultHTML(dd, r) {
     const qs = qsOf(dd);
-    return `<div class="qz-kpis"><div class="qz-kpi"><b>${fmtPts(r.score)}</b><small>points</small></div><div class="qz-kpi"><b>${r.ok} / ${r.n}</b><small>bonnes réponses</small></div><div class="qz-kpi"><b>${r.n ? Math.round(r.ok / r.n * 100) : 0} %</b><small>réussite</small></div><div class="qz-kpi"><b>${fmtSec(r.meanEl)}</b><small>temps moyen</small></div></div>
+    return `<div class="qz-kpis"><div class="qz-kpi"><b>${fmtPts(r.score)}</b><small>points</small></div><div class="qz-kpi"><b>${nb(r.ok)} / ${nb(r.n)}</b><small>bonnes réponses</small></div><div class="qz-kpi"><b>${r.n ? Math.round(r.ok / r.n * 100) : 0} %</b><small>réussite</small></div><div class="qz-kpi"><b>${fmtSec(r.meanEl)}</b><small>temps moyen</small></div></div>
       <div class="qz-rans">${qs.map((q, i) => { const a = r.answers && r.answers[q.id]; if (!a) return ''; const un = !C.isScored(q); return `<span class="${un ? '' : a.ok ? 'ok' : 'ko'}" title="${esc(qText(q))}">${i + 1}. ${q.t === 'info' ? 'page' : esc(C.answerText(Object.assign({}, q, { rkey: null }), a.v))}${a.el ? ` <small>${fmtSec(a.el)}</small>` : ''}</span>`; }).join('')}</div>`;
   }
   /* tableaux de résultats, valeurs typées : servent au CSV (csvOf) et au classeur Excel (xlsxOf).
@@ -1286,9 +1289,9 @@ window.AlixoQuiz = (() => {
     const dd = d(); if (!dd) return;
     const rs = resOf(dd).slice().sort((a, b) => b.at - a.at);
     const when = ts => new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const summary = r => r.mode === 'live' ? `${when(r.at)} · ${(r.players || []).length} participant${(r.players || []).length > 1 ? 's' : ''} · ${r.questions || r.n} question${(r.questions || r.n) > 1 ? 's' : ''}`
-      : `${when(r.at)} · <b>${fmtPts(r.score)} pts</b> · ${r.ok} / ${r.n} bonne${r.ok > 1 ? 's' : ''} réponse${r.ok > 1 ? 's' : ''}`;
-    const resCard = (r, i) => `<div class="qz-res${i === 0 ? ' open' : ''}" data-res="${r.id}">
+    const summary = r => r.mode === 'live' ? `${when(r.at)} · ${(r.players || []).length} participant${(r.players || []).length > 1 ? 's' : ''} · ${nb(r.questions) || nb(r.n)} question${(r.questions || r.n) > 1 ? 's' : ''}`
+      : `${when(r.at)} · <b>${fmtPts(r.score)} pts</b> · ${nb(r.ok)} / ${nb(r.n)} bonne${r.ok > 1 ? 's' : ''} réponse${r.ok > 1 ? 's' : ''}`;
+    const resCard = (r, i) => `<div class="qz-res${i === 0 ? ' open' : ''}" data-res="${esc(r.id)}">
         <div class="qz-rhead">
           <button type="button" class="qz-rtoggle" data-toggle aria-expanded="${i === 0}"><span class="qz-rbadge${r.mode === 'live' ? ' live' : ''}">${r.mode === 'live' ? 'En direct' : 'Test'}</span><span class="qz-rsum">${summary(r)}</span>${I.chevDown}</button>
           <span class="qz-ract"><button type="button" class="qz-rxls" data-rxls title="Télécharger le classeur Excel (.xlsx) mis en forme">${I.xls}Excel</button><button type="button" class="qz-rcsv" data-rcsv title="Télécharger en CSV (texte brut, pour tout tableur)">${I.csv}CSV</button>${readOnly ? '' : `<button type="button" class="qz-rdel" data-rdel title="Supprimer" aria-label="Supprimer ce résultat">${I.trash}</button>`}</span>
@@ -1348,7 +1351,7 @@ window.AlixoQuiz = (() => {
       else if (q.t === 'open') ans = `<div class="qzp-ans">Réponse libre (nuage de mots)</div>`;
       else ans = `<div class="qzp-ans">Réponse : <b>${esc(C.correctText(q))}</b>${q.t === 'slider' ? ` <small>(échelle ${esc(q.min)} – ${esc(q.max)})</small>` : ''}</div>`;
       const page = q.t === 'info'; if (!page) qi++;
-      return `<div class="qzp-q${page ? ' page' : ''}"><div class="qzp-qh"><span class="qzp-n">${page ? '▭' : qi}</span><span class="qzp-t">${esc(playTitle(q))}</span><span class="qzp-meta">${C.TYPES[q.t] ? esc(C.TYPES[q.t].name) : ''}${q.time && !page ? ` · ${q.time} s` : ''}${C.isScored(q) ? ` · ${fmtPts(q.points)} pts` : ''}</span></div>${ans}</div>`;
+      return `<div class="qzp-q${page ? ' page' : ''}"><div class="qzp-qh"><span class="qzp-n">${page ? '▭' : qi}</span><span class="qzp-t">${esc(playTitle(q))}</span><span class="qzp-meta">${C.TYPES[q.t] ? esc(C.TYPES[q.t].name) : ''}${q.time && !page ? ` · ${nb(q.time)} s` : ''}${C.isScored(q) ? ` · ${fmtPts(q.points)} pts` : ''}</span></div>${ans}</div>`;
     }).join('');
   }
   let pdfBusy = false;

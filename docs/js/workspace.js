@@ -111,8 +111,13 @@ window.AlixoWorkspace = (() => {
   const countsText = it => `${plural(it.downloads, 'téléchargement')} · ${plural(it.stars, 'étoile')}`;
   const counts = it => `<span class="ws-counts" title="${esc(countsText(it))}"><i class="ws-cstar">${STAR_ICON}${it.stars}<span class="sr-only"> ${it.stars > 1 ? 'étoiles' : 'étoile'}</span></i><i>${DL_ICON}${it.downloads}<span class="sr-only"> ${it.downloads > 1 ? 'téléchargements' : 'téléchargement'}</span></i></span>`;
   const initial = s => esc((String(s || '?').match(/\p{L}|\p{N}/u) || ['?'])[0].toUpperCase());
+  /* 1.63.0 : dépôt dont l'envoi s'est arrêté en route (fenêtre fermée, réseau coupé) — la fiche reste « pas prête » : au-delà
+     de quelques minutes, on ne prétend plus « Envoi en cours… » ; l'auteur est invité à la retirer (elle occupe son quota) */
+  const STALL_MS = 5 * 60000;
+  const stalled = it => !it.ready && Date.now() - (it.updatedAt || it.createdAt || 0) > STALL_MS;
+  const STALLED_MINE = 'L’envoi de ce dépôt a été interrompu : il n’est pas en ligne et compte dans vos dépôts. Retirez-le, puis déposez de nouveau la séance.';
   function cardHTML(it) {
-    const state = !it.ready ? '<span class="ws-state">Envoi en cours…</span>' : it.hidden ? '<span class="ws-state ws-hidden">Masqué</span>' : '';
+    const state = !it.ready ? `<span class="ws-state">${stalled(it) ? 'Envoi interrompu' : 'Envoi en cours…'}</span>` : it.hidden ? '<span class="ws-state ws-hidden">Masqué</span>' : '';
     const excerpt = (it.desc || it.preview).slice(0, 220);
     const meta = [it.subject ? esc(specName(it.subject)) : '', it.level ? esc(levelName(it.level)) : ''].filter(Boolean).join(' · ');
     const ai = it.ai ? `<span class="ws-ai" title="${esc(AI_TITLE)}">${AI_BADGE}</span>` : '';   // 1.55 : séance créée avec l'IA
@@ -156,7 +161,11 @@ window.AlixoWorkspace = (() => {
     const opt = (list, cur, name, all) => `<label class="ws-pill ${cur ? 'on' : ''}" ${name === 'subject' && cur ? `style="--mc:${specColor(cur)}"` : ''}>${name === 'subject' ? '<i class="ws-dot"></i>' : ''}<select data-ws="${name}" aria-label="${all}"><option value="">${all}</option>${list.map(x => `<option value="${esc(x.k)}" ${x.k === cur ? 'selected' : ''}>${esc(x.nom || x.label)}</option>`).join('')}</select><svg class="ws-pcaret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></label>`;
     const any = !!(ui.subject || ui.level || ui.q);
     const count = ui.loading && !ui.items.length ? '' : plural(shown, 'séance');
-    return `<div class="ws-filters">
+    /* 1.63.0 : filtre actif annoncé en clair — Explorer s'ouvre filtré sur la matière et le niveau du profil : sans ce rappel,
+       les séances des autres matières (dont les siennes) semblaient avoir disparu */
+    const fl = [ui.subject ? specName(ui.subject) : '', ui.level ? levelName(ui.level) : ''].filter(Boolean);
+    const note = fl.length ? `<p class="ws-fnote po-hint" role="status">Filtre actif${ui.auto ? ' (d’après votre profil)' : ''} : <b>${fl.map(esc).join('</b> · <b>')}</b>. Les autres séances ne sont pas affichées${ui.ownShown ? ', sauf vos propres dépôts' : ''}. <button type="button" class="linklike" data-ws="clear">Effacer les filtres</button></p>` : '';
+    return note + `<div class="ws-filters">
       ${opt(specs(), ui.subject, 'subject', 'Toutes les matières')}${opt(levels(), ui.level, 'level', 'Tous les niveaux')}
       ${any ? '<button type="button" class="ws-clear" data-ws="clear">Effacer les filtres</button>' : ''}
       <span class="ws-fsp"></span>
@@ -211,8 +220,8 @@ window.AlixoWorkspace = (() => {
     if (!items.length) return emptyHTML({ title: 'Vous n’avez encore rien déposé', text: 'Partagez une de vos séances avec les autres membres : choisissez-la dans votre bibliothèque, décrivez-la, et elle est en ligne. Vous pouvez la retirer à tout moment.', u15 });
     const quota = `<div class="ws-quota-bar"><div><b>${plural(items.length, 'dépôt')}</b> sur ${MAX_POSTS} possibles</div><span class="ws-qtrack"><i style="width:${Math.min(100, Math.round(items.length / MAX_POSTS * 100))}%"></i></span></div>`;
     return quota + `<div class="ws-mine">${items.map(it => {
-      const st = !it.ready ? ['wait', 'Envoi en cours…'] : it.hidden ? ['hid', 'Masqué'] : ['ok', 'En ligne'];
-      return `<div class="ws-mrow" data-wid="${esc(it.id)}" style="--mc:${specColor(it.subject)}"><span class="ws-mthumb" aria-hidden="true">${kindIcon(it.kind)}</span><div class="ws-mi"><b>${esc(it.title)}</b><span><em class="ws-mst ${st[0]}">${st[1]}</em>${it.subject ? `${esc(specName(it.subject))} · ` : ''}${esc(countsText(it))} · ${plural(it.comments, 'commentaire')}${it.createdAt ? ` · déposé le ${esc(new Date(it.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span>${it.hidden ? `<small class="ws-mwarn">${esc(HIDDEN_MINE)}</small>` : ''}</div><button type="button" class="cta ghost small" data-ws="open" data-wid="${esc(it.id)}">Ouvrir</button><button type="button" class="cta ghost small ev-danger" data-ws="remove" data-wid="${esc(it.id)}">Retirer</button></div>`;
+      const st = !it.ready ? (stalled(it) ? ['hid', 'Envoi interrompu'] : ['wait', 'Envoi en cours…']) : it.hidden ? ['hid', 'Masqué'] : ['ok', 'En ligne'];
+      return `<div class="ws-mrow" data-wid="${esc(it.id)}" style="--mc:${specColor(it.subject)}"><span class="ws-mthumb" aria-hidden="true">${kindIcon(it.kind)}</span><div class="ws-mi"><b>${esc(it.title)}</b><span><em class="ws-mst ${st[0]}">${st[1]}</em>${it.subject ? `${esc(specName(it.subject))} · ` : ''}${esc(countsText(it))} · ${plural(it.comments, 'commentaire')}${it.createdAt ? ` · déposé le ${esc(new Date(it.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span>${it.hidden ? `<small class="ws-mwarn">${esc(HIDDEN_MINE)}</small>` : ''}${stalled(it) ? `<small class="ws-mwarn">${esc(STALLED_MINE)}</small>` : ''}</div><button type="button" class="cta ghost small" data-ws="open" data-wid="${esc(it.id)}">Ouvrir</button><button type="button" class="cta ghost small ev-danger" data-ws="remove" data-wid="${esc(it.id)}">Retirer</button></div>`;
     }).join('')}</div>`;
   }
   const view = { norm, normComment, apply, cardHTML, gridHTML, headHTML, filtersHTML, emptyHTML, detailHTML, commentsHTML, mineHTML, SORTS, REASONS, LIM, INTRO };
@@ -476,7 +485,8 @@ window.AlixoWorkspace = (() => {
 
   /* ---------------- affichage dans #lib-workspace ---------------- */
   const profil = () => (state.settings && state.settings.profil) || {};
-  const ui = { sort: 'popular', subject: keyIn(specs(), (profil().specialites || [])[0]), level: keyIn(levels(), profil().niveau), q: '', items: [], last: null, loading: false, error: '', loaded: false, mine: [], mineLoaded: false, tab: 'explore' };   // 1.55 : tab = onglet Explorer / Mes dépôts
+  const ui = { sort: 'popular', subject: keyIn(specs(), (profil().specialites || [])[0]), level: keyIn(levels(), profil().niveau), q: '', items: [], last: null, loading: false, error: '', loaded: false, mine: [], mineLoaded: false, tab: 'explore' };
+  ui.auto = !!(ui.subject || ui.level);   // 1.63.0 : filtres posés d'office d'après le profil (annoncés comme tels tant que l'utilisateur n'y a pas touché)   // 1.55 : tab = onglet Explorer / Mes dépôts
   let loadSeq = 0;
   async function load({ more = false } = {}) {
     const seq = ++loadSeq;
@@ -500,7 +510,12 @@ window.AlixoWorkspace = (() => {
   const ROWS_SKEL = '<div class="ws-mine ws-skel" aria-hidden="true">' + '<div class="ws-mrow ws-sk"><span class="ws-mthumb"></span><div class="ws-mi"><i></i><i></i></div></div>'.repeat(2) + '</div>';
   function paint() {
     const root = $('#lib-workspace'); if (!root || root.hidden) return;
-    const shown = apply(ui.items, { sort: ui.sort, q: ui.q });
+    /* 1.63.0 : ses propres dépôts en ligne sont toujours dans Explorer, quel que soit le filtre (avant, un dépôt d'une autre
+       matière que celle du profil « disparaissait » au rechargement) */
+    const inList = new Set(ui.items.map(x => x.id));
+    const own = ui.mine.filter(it => it.pub && !inList.has(it.id));
+    ui.ownShown = own.length > 0 && !!(ui.subject || ui.level);
+    const shown = apply(own.concat(ui.items), { sort: ui.sort, q: ui.q });
     ui.u15 = underAge();
     let html = '<div class="ws-shop">' + headHTML(ui);
     if (ui.tab === 'mine') {
@@ -769,7 +784,7 @@ window.AlixoWorkspace = (() => {
       if (k === 'sort') { ui.sort = SORT_FIELD[b.dataset.v] ? b.dataset.v : 'popular'; load(); return; }
       /* 1.55 : onglets Explorer / Mes dépôts, et « Effacer les filtres » */
       if (k === 'tab') { ui.tab = b.dataset.v === 'mine' ? 'mine' : 'explore'; paint(); const t = root.querySelector(`[data-ws="tab"][data-v="${ui.tab}"]`); if (t) t.focus(); return; }
-      if (k === 'clear') { const reload = !!(ui.subject || ui.level); ui.subject = ''; ui.level = ''; ui.q = ''; if (reload) load(); else paint(); return; }
+      if (k === 'clear') { const reload = !!(ui.subject || ui.level); ui.subject = ''; ui.level = ''; ui.q = ''; ui.auto = false; if (reload) load(); else paint(); return; }
       if (k === 'post') { openPublish(); return; }
       if (k === 'open') { openItem(b.dataset.wid); return; }
       if (k === 'more') { load({ more: true }); return; }
@@ -786,6 +801,7 @@ window.AlixoWorkspace = (() => {
       const s = e.target.closest('select[data-ws]'); if (!s) return;
       if (s.dataset.ws === 'subject') ui.subject = keyIn(specs(), s.value);
       if (s.dataset.ws === 'level') ui.level = keyIn(levels(), s.value);
+      ui.auto = false;
       load();
     });
     root.addEventListener('input', e => {

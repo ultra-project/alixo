@@ -100,9 +100,13 @@ window.AlixoWall = (() => {
       try {
         const im = await fileToWall(f);
         const iid = 'wall_' + uid();
-        await AlixoImages.put(iid, im);
+        const old = (conf() || {}).iid;
+        try { await AlixoImages.put(iid, im); } catch { toast('Image non enregistrée sur cet appareil (stockage plein ou indisponible)'); return; }   // 1.63.0
         url = im; urlFor = iid;
         setConf({ src: 'img', iid }); rerender();
+        /* 1.63.0 : l'ancien fond d'écran remplacé n'est plus gardé indéfiniment — effacé (appareil et compte) une fois le
+           nouveau réglage enregistré et envoyé (AlixoImages.remove) */
+        if (typeof old === 'string' && /^wall_[A-Za-z0-9_-]{1,60}$/.test(old) && old !== iid) AlixoImages.remove(old);
         toast('Fond d’écran enregistré');
       } catch { toast('Image illisible'); }
     });

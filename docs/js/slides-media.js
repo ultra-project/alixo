@@ -455,7 +455,8 @@ window.AlixoSlidesMedia = (() => {
     const type = blob && blob.type || 'image/jpeg';
     if (typeof storageAllows === 'function' && !(await storageAllows(blob.size))) return;   // limite de stockage du compte gratuit
     const im = await fileToImage(new File([blob], 'image.' + (type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, ''), { type }));
-    const iid = uid(); await AlixoImages.put(iid, im.data);
+    const iid = uid();
+    try { await AlixoImages.put(iid, im.data); } catch { say('Image non enregistrée sur cet appareil (stockage plein ou indisponible)'); return; }   // 1.63.0
     const ee = sl.el(id); if (!ee) return;
     sl.pushHist(); ee.iid = iid; ee.credit = AlixoImageBank.credit(item); fitHeight(ee, im.w, im.h);
     sl.commit(); sl.renderCanvas(); sl.select(id);

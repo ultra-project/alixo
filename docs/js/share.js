@@ -116,6 +116,13 @@ window.AlixoShare = (() => {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
     if (kindKey(d)) {
       if (d.kind === 'slides' && window.AlixoSlides && AlixoSlides.normalize) { try { d = AlixoSlides.normalize(d) || d; } catch (err) { console.error('Share (normalisation) :', err); return null; } }   // 1.54 : liste blanche des champs d'une présentation (anim, trans, video, quiz, credit)
+      /* 1.63.0 (sécurité) : identifiants internes d'un tableur, d'une planche, d'un quiz — hors format : régénérés (un membre
+         pouvait y loger du HTML, exécuté chez tous les autres) ; sans assainisseur : rien n'est repris */
+      else if (d.kind !== 'slides') {
+        const AS = window.AlixoSanitize;
+        if (!AS || typeof AS.innerIds !== 'function') return null;
+        try { d = AS.innerIds(d) || d; } catch (err) { console.error('Share (identifiants internes) :', err); return null; }
+      }
       d.id = id; if (!safeId(d.folderId)) d.folderId = null;
       return d;
     }

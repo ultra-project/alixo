@@ -120,7 +120,8 @@ window.AlixoBoard = (() => {
   const isArrow = it => !!it && it.t === 'arrow';
   const isZone = it => !!it && it.t === 'zone';
   const hasText = it => !!it && (it.t === 'note' || it.t === 'text' || it.t === 'shape');
-  const noteColor = it => (typeof it.color === 'string' && it.color ? it.color : NOTE_COLORS[Math.max(0, Math.min(NOTE_COLORS.length - 1, +it.color || 0))]);
+  /* 1.63.0 (sécurité) : une couleur en chaîne (planche reçue du compte ou d'un partage) n'est admise qu'en #hex — elle est insérée dans des attributs style */
+  const noteColor = it => (typeof it.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(it.color) ? it.color : NOTE_COLORS[Math.max(0, Math.min(NOTE_COLORS.length - 1, +it.color || 0))]);
   const inkColor = idx => INK_COLORS[Math.max(0, Math.min(INK_COLORS.length - 1, +idx || 0))];
   const snap = (v, fine) => (fine ? Math.round(v) : Math.round(v / GRID) * GRID);
   const clampZ = z => Math.max(ZMIN, Math.min(ZMAX, z));
@@ -134,7 +135,7 @@ window.AlixoBoard = (() => {
     if (!it || isArrow(it)) return null;
     let h = it.h;
     if (!(h > 0)) {
-      const el = active() ? $(`#bd-items > .bd-item[data-id="${it.id}"]`) : null;
+      const el = active() ? $(`#bd-items > .bd-item[data-id="${CSS.escape(String(it.id))}"]`) : null;
       h = el ? el.offsetHeight : (it.t === 'text' ? 40 : it.t === 'link' ? 64 : 160);
     }
     return { x: it.x, y: it.y, w: it.w, h };
@@ -407,36 +408,36 @@ window.AlixoBoard = (() => {
   /* HTML d'un élément ; off = décalage (export PDF), print = sans poignée ni sélection */
   function itemHTML(it, off, print) {
     const ox = off ? off.x : 0, oy = off ? off.y : 0;
-    const base = `left:${it.x - ox}px;top:${it.y - oy}px;width:${it.w}px;${it.h > 0 ? `height:${it.h}px;` : ''}`;
+    const base = `left:${(+it.x || 0) - ox}px;top:${(+it.y || 0) - oy}px;${+it.w > 0 ? `width:${+it.w}px;` : ''}${+it.h > 0 ? `height:${+it.h}px;` : ''}`;   // 1.63.0 (sécurité) : géométrie toujours numérique (it.w brut sortait de l'attribut style)
     const cls = (!print && sel.has(it.id) ? ' sel' : '') + (it.locked ? ' locked' : '');
     const handle = print || readOnly || it.locked ? '' : '<span class="bd-handle" data-h="se" title="Redimensionner"></span>';
     const lock = !print && it.locked ? `<span class="bd-lockmark" title="Verrouillé">${I.lock}</span>` : '';
     switch (it.t) {
       case 'note':
-        return `<div class="bd-item bd-note size-${esc(it.size || 'm')}${cls}" data-id="${it.id}" style="${base}--nc:${esc(noteColor(it))};${it.rot ? `transform:rotate(${+it.rot}deg);` : ''}"><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-note size-${esc(it.size || 'm')}${cls}" data-id="${esc(it.id)}" style="${base}--nc:${esc(noteColor(it))};${it.rot ? `transform:rotate(${+it.rot}deg);` : ''}"><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
       case 'text':
-        return `<div class="bd-item bd-txt size-${esc(it.size || 'm')} al-${esc(it.align || 'l')}${it.bold ? ' bold' : ''}${cls}" data-id="${it.id}" style="${base}${it.color ? `color:${inkColor(it.color)};` : ''}"><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-txt size-${esc(it.size || 'm')} al-${esc(it.align || 'l')}${it.bold ? ' bold' : ''}${cls}" data-id="${esc(it.id)}" style="${base}${it.color ? `color:${inkColor(it.color)};` : ''}"><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
       case 'shape':
-        return `<div class="bd-item bd-shape sh-${esc(it.kind || 'round')}${cls}" data-id="${it.id}" style="${base}--sc:${esc(noteColor(it))}"><div class="bd-shbg"></div><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-shape sh-${esc(it.kind || 'round')}${cls}" data-id="${esc(it.id)}" style="${base}--sc:${esc(noteColor(it))}"><div class="bd-shbg"></div><div class="bd-text">${esc(it.text || '')}</div>${lock}${handle}</div>`;
       case 'zone':
-        return `<div class="bd-item bd-zone${cls}" data-id="${it.id}" style="${base}--zc:${esc(noteColor(it))}"><div class="bd-ztitle bd-text">${esc(it.title || '')}</div>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-zone${cls}" data-id="${esc(it.id)}" style="${base}--zc:${esc(noteColor(it))}"><div class="bd-ztitle bd-text">${esc(it.title || '')}</div>${lock}${handle}</div>`;
       case 'img': {
         const src = it.iid && AlixoImages.cache.get(it.iid);
-        return `<div class="bd-item bd-img${cls}${src ? '' : ' loading'}" data-id="${it.id}" style="${base}">${src ? `<img src="${src}" alt="" draggable="false">` : `<div class="bd-imgph">${I.image}</div>`}${lock}${handle}</div>`;
+        return `<div class="bd-item bd-img${cls}${src ? '' : ' loading'}" data-id="${esc(it.id)}" style="${base}">${src ? `<img src="${src}" alt="" draggable="false">` : `<div class="bd-imgph">${I.image}</div>`}${lock}${handle}</div>`;
       }
       case 'link':
-        return `<div class="bd-item bd-link${cls}" data-id="${it.id}" style="${base}" title="Double-clic : ouvrir ${esc(it.url || '')}"><span class="bd-lico">${I.globe}</span><span class="bd-lbody"><b>${esc(it.title || it.url || 'Lien')}</b><small>${esc(hostOf(it.url || ''))}</small></span>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-link${cls}" data-id="${esc(it.id)}" style="${base}" title="Double-clic : ouvrir ${esc(it.url || '')}"><span class="bd-lico">${I.globe}</span><span class="bd-lbody"><b>${esc(it.title || it.url || 'Lien')}</b><small>${esc(hostOf(it.url || ''))}</small></span>${lock}${handle}</div>`;
       case 'list': {
         const items = Array.isArray(it.items) ? it.items : [];
         const done = items.filter(x => x.done).length;
-        return `<div class="bd-item bd-list${cls}" data-id="${it.id}" style="${base}"><div class="bd-lhead"><span>${esc(it.title || 'Liste')}</span>${items.length ? `<em>${done} / ${items.length}</em>` : ''}</div><div class="bd-litems">${items.map(x => `<div class="bd-li${x.done ? ' done' : ''}" data-li="${esc(x.id)}"><span class="bd-cb">${x.done ? '✓' : ''}</span><span class="bd-litxt">${esc(x.text || '')}</span></div>`).join('') || '<div class="bd-lempty">Double-clic pour ajouter des lignes</div>'}</div>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-list${cls}" data-id="${esc(it.id)}" style="${base}"><div class="bd-lhead"><span>${esc(it.title || 'Liste')}</span>${items.length ? `<em>${done} / ${items.length}</em>` : ''}</div><div class="bd-litems">${items.map(x => `<div class="bd-li${x.done ? ' done' : ''}" data-li="${esc(x.id)}"><span class="bd-cb">${x.done ? '✓' : ''}</span><span class="bd-litxt">${esc(x.text || '')}</span></div>`).join('') || '<div class="bd-lempty">Double-clic pour ajouter des lignes</div>'}</div>${lock}${handle}</div>`;
       }
       case 'sticker':
-        return `<div class="bd-item bd-sticker${cls}" data-id="${it.id}" style="${base}font-size:${Math.round(Math.min(it.w, it.h) * .72)}px"><span>${esc(it.emoji || '⭐')}</span>${lock}${handle}</div>`;
+        return `<div class="bd-item bd-sticker${cls}" data-id="${esc(it.id)}" style="${base}font-size:${Math.round(Math.min(it.w, it.h) * .72)}px"><span>${esc(it.emoji || '⭐')}</span>${lock}${handle}</div>`;
       case 'doc':
-        return `<div class="bd-item bd-doc${cls}" data-id="${it.id}" style="${base}">${docCardHTML(it)}${lock}${handle}</div>`;
+        return `<div class="bd-item bd-doc${cls}" data-id="${esc(it.id)}" style="${base}">${docCardHTML(it)}${lock}${handle}</div>`;
       case 'block':
-        return `<div class="bd-item bd-block${cls}" data-id="${it.id}" style="${base}">${pinnedHTML(it)}${lock}${handle}</div>`;
+        return `<div class="bd-item bd-block${cls}" data-id="${esc(it.id)}" style="${base}">${pinnedHTML(it)}${lock}${handle}</div>`;
     }
     return '';
   }
@@ -480,7 +481,7 @@ window.AlixoBoard = (() => {
     const ox = (W - (x2 - x1) * k) / 2 - x1 * k, oy = (H - (y2 - y1) * k) / 2 - y1 * k;
     mm.hidden = presenting;
     mm.dataset.k = k; mm.dataset.ox = ox; mm.dataset.oy = oy;
-    mm.innerHTML = its.slice(0, 300).map(it => { const r = rectOf(it); return `<i class="mm-${it.t}" style="left:${(r.x * k + ox).toFixed(1)}px;top:${(r.y * k + oy).toFixed(1)}px;width:${Math.max(2, r.w * k).toFixed(1)}px;height:${Math.max(2, r.h * k).toFixed(1)}px${it.t === 'note' || it.t === 'shape' ? `;background:${esc(noteColor(it))}` : ''}"></i>`; }).join('')
+    mm.innerHTML = its.slice(0, 300).map(it => { const r = rectOf(it); return `<i class="mm-${esc(it.t)}" style="left:${(r.x * k + ox).toFixed(1)}px;top:${(r.y * k + oy).toFixed(1)}px;width:${Math.max(2, r.w * k).toFixed(1)}px;height:${Math.max(2, r.h * k).toFixed(1)}px${it.t === 'note' || it.t === 'shape' ? `;background:${esc(noteColor(it))}` : ''}"></i>`; }).join('')
       + `<b style="left:${(vp.x * k + ox).toFixed(1)}px;top:${(vp.y * k + oy).toFixed(1)}px;width:${(vp.w * k).toFixed(1)}px;height:${(vp.h * k).toFixed(1)}px"></b>`;
   }
   function minimapGo(e) {
@@ -538,7 +539,7 @@ window.AlixoBoard = (() => {
         const tw = Math.min(260, a.label.length * 7 + 16);
         label = `<rect x="${f(g.mx - ox - tw / 2)}" y="${f(g.my - oy - 11)}" width="${tw}" height="22" rx="5"/><text x="${f(g.mx - ox)}" y="${f(g.my - oy)}" text-anchor="middle" dominant-baseline="central">${esc(a.label.slice(0, 36))}</text>`;
       }
-      html += `<g class="bd-arrow${on ? ' sel' : ''}${a.dash ? ' dash' : ''}" data-id="${a.id}"${col && !on ? ` style="--ac:${col}"` : ''}>${print ? '' : `<path class="hit" d="${dline}"/>`}<path class="line" d="${dline}"${markers}/>${label}</g>`;
+      html += `<g class="bd-arrow${on ? ' sel' : ''}${a.dash ? ' dash' : ''}" data-id="${esc(a.id)}"${col && !on ? ` style="--ac:${col}"` : ''}>${print ? '' : `<path class="hit" d="${dline}"/>`}<path class="line" d="${dline}"${markers}/>${label}</g>`;
     }
     return html;
   }
@@ -943,7 +944,7 @@ window.AlixoBoard = (() => {
     const pathOf = x => (typeof folderPath === 'function' ? folderPath(x.folderId).map(f => f.nom).join(' › ') : '') || 'Mes cours';
     const groups = new Map();
     for (const x of docs) { const k = pathOf(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
-    const docsHTML = docs.length ? [...groups].map(([k, list]) => `<div class="bd-pf">${esc(k)}</div>` + list.map(x => `<button type="button" class="bd-pd" data-doc="${x.id}">${I.doc}<span>${esc(x.titre || 'Sans titre')}</span>${x.kind ? `<em>${esc(KIND_NAMES[x.kind] || '')}</em>` : ''}</button>`).join('')).join('')
+    const docsHTML = docs.length ? [...groups].map(([k, list]) => `<div class="bd-pf">${esc(k)}</div>` + list.map(x => `<button type="button" class="bd-pd" data-doc="${esc(x.id)}">${I.doc}<span>${esc(x.titre || 'Sans titre')}</span>${x.kind ? `<em>${esc(KIND_NAMES[x.kind] || '')}</em>` : ''}</button>`).join('')).join('')
       : '<div class="bd-pick-empty">Aucune séance : écrivez d’abord un cours, puis épinglez-en les blocs ici.</div>';
     openDialog({
       id: 'bd-pick', cls: 'wide', title: 'Épingler un cours',
@@ -959,7 +960,7 @@ window.AlixoBoard = (() => {
           const plain = b => { try { return typeof blockPlain === 'function' ? blockPlain(b) : stripTags(b.text || ''); } catch { return ''; } };
           blocksBox.innerHTML = `<button type="button" class="bd-pb bd-pwhole" data-whole="1"><span class="bd-pbt">Fiche</span><span class="txt"><b>${esc(x.titre || 'Sans titre')}</b> — poser la séance entière sur la planche</span></button>` + (list.length ? list.map(b => {
             const t = plain(b).trim().slice(0, 160) || (b.type === 'img' ? 'Image' : b.type === 'table' ? 'Tableau' : b.type === 'draw' ? 'Dessin' : b.type === 'graph' ? 'Graphique' : '(vide)');
-            return `<button type="button" class="bd-pb" data-block="${b.id}"><span class="bd-pbt">${esc(BLOCK_NAMES[b.type] || b.type)}</span><span class="txt">${esc(t)}</span></button>`;
+            return `<button type="button" class="bd-pb" data-block="${esc(b.id)}"><span class="bd-pbt">${esc(BLOCK_NAMES[b.type] || b.type)}</span><span class="txt">${esc(t)}</span></button>`;
           }).join('') : (x.kind ? '' : '<div class="bd-pick-empty">Cette séance est vide.</div>'));
         };
         card.addEventListener('click', e => {
@@ -1353,7 +1354,7 @@ window.AlixoBoard = (() => {
         it.w = w;
         if (it.t === 'text' || it.t === 'link' || it.t === 'list' || it.t === 'doc' || it.t === 'block') { if (Math.abs(dy) > 6 || !drag.auto) it.h = h; }
         else it.h = h;
-        const el = $(`#bd-items > .bd-item[data-id="${it.id}"]`);
+        const el = $(`#bd-items > .bd-item[data-id="${CSS.escape(String(it.id))}"]`);
         if (el) { el.style.width = it.w + 'px'; el.style.height = it.h > 0 ? it.h + 'px' : ''; if (it.t === 'sticker') el.style.fontSize = Math.round(Math.min(it.w, it.h) * .72) + 'px'; }
         renderArrows(); return;
       }
@@ -1584,7 +1585,7 @@ window.AlixoBoard = (() => {
     return `<div class="bdprev">${drawOrder(its).slice(0, 60).map(it => {
       const l = ((it.x - ox) / w * 100).toFixed(1), t = ((it.y - oy) / h * 100).toFixed(1);
       const ww = (it.w / w * 100).toFixed(1), hh = (hOf(it) / h * 100).toFixed(1);
-      return `<i class="bp-${it.t}" style="left:${l}%;top:${t}%;width:${ww}%;height:${hh}%${it.t === 'note' || it.t === 'shape' || it.t === 'zone' ? `;${it.t === 'zone' ? 'border-color' : 'background'}:${esc(noteColor(it))}` : ''}"></i>`;
+      return `<i class="bp-${esc(it.t)}" style="left:${l}%;top:${t}%;width:${ww}%;height:${hh}%${it.t === 'note' || it.t === 'shape' || it.t === 'zone' ? `;${it.t === 'zone' ? 'border-color' : 'background'}:${esc(noteColor(it))}` : ''}"></i>`;
     }).join('')}</div>`;
   }
   const itemCount = dd => (Array.isArray(dd && dd.items) ? dd.items : []).filter(it => it.t !== 'arrow').length;
@@ -1625,7 +1626,7 @@ window.AlixoBoard = (() => {
       applyView(); saveViewSoon();
     }
     selectOnly(it.id);
-    const el = $(`#bd-items > .bd-item[data-id="${it.id}"]`); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500); }
+    const el = $(`#bd-items > .bd-item[data-id="${CSS.escape(String(it.id))}"]`); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500); }
   }
 
   /* 1.52 : façade « edit » pour Coco (js/cocotools.js) — notes, textes, formes et zones ; les nouveaux éléments se

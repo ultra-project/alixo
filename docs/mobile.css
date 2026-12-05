@@ -140,6 +140,14 @@ body.mobile .sh-grid { -webkit-overflow-scrolling: touch; }
 
 /* --- connexion / questionnaire --- */
 body.mobile .auth-card, body.mobile .ob-card { padding: 22px 18px; }
+/* 1.63 : questionnaire de bienvenue, carte « flow » (flow.css) — champs en 16 px (pas de zoom automatique sur iOS), cibles de 44 px, marge basse de l'encoche */
+body.mobile #obov .flow-card { padding: 22px 18px 18px; }
+body.mobile #obov .flow-input { font-size: 16px; }
+body.mobile #obov .flow-back { min-height: 44px; }
+body.mobile #obov .flow-chip { min-height: 44px; }
+/* étapes longues (19 spécialités) : « Retour » et « Continuer » restent collés en bas de l'écran pendant le défilement */
+body.mobile #obov .flow-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -18px -18px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 14px 14px; }
+body.mobile #obov { padding-bottom: calc(16px + env(safe-area-inset-bottom)); padding-top: calc(16px + env(safe-area-inset-top)); }
 
 /* --- fenêtres centrales 1.16 (partage, événement, Alixo+) : plein écran --- */
 body.mobile .dlgov { padding: 0; }

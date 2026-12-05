@@ -135,6 +135,8 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .login-logo.bad { color: var(--danger); background: var(--danger-soft); }
 .login-logo.bad .ic { width: 28px; height: 28px; }
 .btn.google { gap: 10px; padding: 11px 16px; }
+/* 1.63 : « G » officiel de Google (fichier du site developers.google.com, non modifié) — proportions conservées */
+.btn.google .gicon { width: 18px; height: 18px; flex: none; object-fit: contain; }
 .sep { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin: 16px 0; }
 .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 #pwform { display: flex; flex-direction: column; gap: 9px; }

@@ -23,7 +23,8 @@ window.AlixoTodo = (() => {
   const SMART = { all: 'Toutes les tâches', today: 'Aujourd’hui', important: 'Importantes', planned: 'Planifiées' };
   let selCat = 'all';         // all | today | important | planned | none | id de catégorie
   const today = () => todayKey();
-  const stamp = o => { o.updatedAt = Date.now(); return o; };
+  const stamp = o => { o.updatedAt = laterThan(o.updatedAt); return o; };   // 1.63.0 : toujours croissante (horloges décalées entre appareils)
+  const prioOf = t => ([1, 2].includes(+(t && t.prio)) ? +t.prio : 0);   // 1.63.0 (sécurité) : priorité insérée dans des classes — 0, 1 ou 2, rien d'autre
   const isLate = t => !t.done && t.due && t.due < today();
   const addDays = n => { const d = parseYmd(today()); d.setDate(d.getDate() + n); return dayKey(d.getTime()); };
   const nextMonday = () => { const d = parseYmd(today()); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return dayKey(d.getTime()); };
@@ -88,8 +89,8 @@ window.AlixoTodo = (() => {
   function toggle(id) { const t = todos().find(x => x.id === id); if (!t) return; t.done = !t.done; t.doneAt = t.done ? Date.now() : 0; stamp(t); persist(); }
   function remove(id) {
     const i = todos().findIndex(x => x.id === id); if (i < 0) return;
-    const [t] = todos().splice(i, 1); persist();
-    toast(`« ${t.text.slice(0, 40)} » supprimée`, { action: 'Annuler', onAction: () => { todos().splice(Math.min(i, todos().length), 0, t); persist(); } });
+    const [t] = todos().splice(i, 1); tombstone('todos', t.id, t.updatedAt); persist();   // 1.63.0 : pierre tombale — un autre appareil ne la fait plus réapparaître
+    toast(`« ${t.text.slice(0, 40)} » supprimée`, { action: 'Annuler', onAction: () => { if (!todos().includes(t)) todos().splice(Math.min(i, todos().length), 0, t); untomb('todos', t.id); persist(); } });
   }
   function addCat(name, color) {
     name = (name || '').trim(); if (!name) return null;
@@ -99,13 +100,13 @@ window.AlixoTodo = (() => {
   function removeCat(id) {
     const c = catOf(id); if (!c) return;
     const n = todos().filter(t => t.cat === id).length;
-    const go = () => { state.todoCats = cats().filter(x => x.id !== id); todos().forEach(t => { if (t.cat === id) { t.cat = null; stamp(t); } }); if (selCat === id) selCat = 'all'; if (quick.cat === id) quick.cat = null; persist(); toast(`Catégorie « ${c.name} » supprimée`); };
+    const go = () => { const gone = catOf(id); state.todoCats = cats().filter(x => x.id !== id); tombstone('todoCats', id, gone && gone.updatedAt); todos().forEach(t => { if (t.cat === id) { t.cat = null; stamp(t); } }); if (selCat === id) selCat = 'all'; if (quick.cat === id) quick.cat = null; persist(); toast(`Catégorie « ${c.name} » supprimée`); };
     if (n) confirmDialog({ title: `Supprimer la catégorie « ${c.name} » ?`, text: `${n} tâche${n > 1 ? 's' : ''} seront gardées sans catégorie.`, ok: 'Supprimer' }).then(y => { if (y) go(); }); else go();
   }
   function clearDone() {
     const done = todos().filter(t => t.done && inView(t)); if (!done.length) return;
-    state.todos = todos().filter(t => !done.includes(t)); persist();
-    toast(`${done.length} tâche${done.length > 1 ? 's' : ''} terminée${done.length > 1 ? 's' : ''} effacée${done.length > 1 ? 's' : ''}`, { action: 'Annuler', onAction: () => { todos().push(...done); persist(); } });
+    state.todos = todos().filter(t => !done.includes(t)); done.forEach(t => tombstone('todos', t.id, t.updatedAt)); persist();
+    toast(`${done.length} tâche${done.length > 1 ? 's' : ''} terminée${done.length > 1 ? 's' : ''} effacée${done.length > 1 ? 's' : ''}`, { action: 'Annuler', onAction: () => { for (const t of done) if (!todos().includes(t)) { todos().push(t); untomb('todos', t.id); } persist(); } });
   }
 
   /* saisie rapide : « !! » urgente, « ! » importante, « #Éco » catégorie (début du nom, sans accents) */
@@ -156,7 +157,7 @@ window.AlixoTodo = (() => {
       <div class="po-label">Priorité</div>
       <div class="td-po-chips td-po-prio" id="po-tprios">${PRIO_NAMES.map((l, i) => `<button type="button" data-prio="${i}" class="p${i} ${prio === i ? 'on' : ''}">${i ? ICON.flag : ''}${l}</button>`).join('')}</div>
       <div class="po-label">Catégorie</div>
-      <div class="po-row"><select id="po-tcat" class="td-po-select"><option value="">Sans catégorie</option>${cats().map(c => `<option value="${c.id}" ${t.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="po-row"><select id="po-tcat" class="td-po-select"><option value="">Sans catégorie</option>${cats().map(c => `<option value="${esc(c.id)}" ${t.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
       ${t.createdAt > 1e12 ? `<div class="po-hint">Créée le ${new Date(t.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}${t.done && t.doneAt ? ` · terminée le ${new Date(t.doneAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}</div>` : ''}
       <div class="po-row" style="justify-content:flex-end; gap:6px; margin-top:12px"><button class="cta ghost small" id="po-tdel" type="button">Supprimer</button><button class="pobtn" id="po-tok" type="button">Enregistrer</button></div>`,
       anchor || centerRect(), pop => {
@@ -182,7 +183,7 @@ window.AlixoTodo = (() => {
     });
   }
   function openQuickCat(anchor) {
-    showPopover(`<h4>Catégorie</h4><div class="po-list td-po-cats"><button type="button" data-qcat="" class="${!quick.cat ? 'cur' : ''}"><i style="border:1.5px dashed var(--ink-3)"></i>Sans catégorie</button>${cats().map(c => `<button type="button" data-qcat="${c.id}" class="${quick.cat === c.id ? 'cur' : ''}"><i style="background:${safeColor(c.color)}"></i>${esc(c.name)}</button>`).join('')}</div>
+    showPopover(`<h4>Catégorie</h4><div class="po-list td-po-cats"><button type="button" data-qcat="" class="${!quick.cat ? 'cur' : ''}"><i style="border:1.5px dashed var(--ink-3)"></i>Sans catégorie</button>${cats().map(c => `<button type="button" data-qcat="${esc(c.id)}" class="${quick.cat === c.id ? 'cur' : ''}"><i style="background:${safeColor(c.color)}"></i>${esc(c.name)}</button>`).join('')}</div>
       <div class="po-row" style="justify-content:flex-end; margin-top:8px"><button class="cta ghost small" id="po-qnewcat" type="button">＋ Nouvelle catégorie</button></div>`, anchor, pop => {
       pop.querySelector('.po-list').addEventListener('click', e => { const b = e.target.closest('[data-qcat]'); if (!b) return; quick.cat = b.dataset.qcat || null; hidePopover(); render(); focusQuick(); });
       pop.querySelector('#po-qnewcat').addEventListener('click', () => openCatPopover(null, anchor));
@@ -200,7 +201,7 @@ window.AlixoTodo = (() => {
     showPopover(`<div class="po-list td-po-menu" role="menu" aria-label="Actions de la tâche">
       <button type="button" role="menuitem" data-m="edit">${ICON.pen}Modifier…</button>
       <button type="button" role="menuitem" data-m="due">${ICON.cal}Échéance<span class="td-po-aside">${t.due ? esc(cap(dueLabel(t.due))) : 'aucune'}</span></button>
-      <button type="button" role="menuitem" data-m="prio" class="p${t.prio || 0}">${ICON.flag}Priorité<span class="td-po-aside">${PRIO_NAMES[t.prio || 0]}</span></button>
+      <button type="button" role="menuitem" data-m="prio" class="p${prioOf(t)}">${ICON.flag}Priorité<span class="td-po-aside">${PRIO_NAMES[prioOf(t)]}</span></button>
       <button type="button" role="menuitem" data-m="cat">${ICON.tag}Catégorie<span class="td-po-aside">${c ? esc(c.name) : 'aucune'}</span></button>
       <div class="td-po-sep" role="separator"></div>
       <button type="button" role="menuitem" data-m="del" class="danger">${ICON.trash}Supprimer</button></div>`, anchor, pop => {
@@ -232,7 +233,7 @@ window.AlixoTodo = (() => {
     });
   }
   function openTaskCat(t, anchor) {
-    showPopover(`<h4>Catégorie</h4><div class="po-list td-po-cats"><button type="button" data-tcat="" class="${!t.cat ? 'cur' : ''}"><i style="border:1.5px dashed var(--ink-3)"></i>Sans catégorie</button>${cats().map(c => `<button type="button" data-tcat="${c.id}" class="${t.cat === c.id ? 'cur' : ''}"><i style="background:${safeColor(c.color)}"></i>${esc(c.name)}</button>`).join('')}</div>`, anchor, pop => {
+    showPopover(`<h4>Catégorie</h4><div class="po-list td-po-cats"><button type="button" data-tcat="" class="${!t.cat ? 'cur' : ''}"><i style="border:1.5px dashed var(--ink-3)"></i>Sans catégorie</button>${cats().map(c => `<button type="button" data-tcat="${esc(c.id)}" class="${t.cat === c.id ? 'cur' : ''}"><i style="background:${safeColor(c.color)}"></i>${esc(c.name)}</button>`).join('')}</div>`, anchor, pop => {
       pop.querySelector('.po-list').addEventListener('click', e => { const b = e.target.closest('[data-tcat]'); if (!b) return; t.cat = b.dataset.tcat || null; stamp(t); hidePopover(); persist(); });
       setTimeout(() => { const b = pop.querySelector('.po-list button'); if (b) b.focus(); }, 30);
     });
@@ -255,16 +256,16 @@ window.AlixoTodo = (() => {
     const fullDate = t.due ? parseYmd(t.due).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const short = t.text.length > 60 ? t.text.slice(0, 57) + '…' : t.text;
     const meta = [
-      t.prio ? pill(`td-prio p${t.prio}`, ICON.flag, t.prio === 2 ? 'Urgente' : 'Importante', 'Priorité — cliquer pour modifier', `data-more="${t.id}" role="button" tabindex="-1"`) : '',
-      showCat ? pill('td-cat', '<i></i>', esc(c.name), 'Catégorie — cliquer pour modifier', `style="--cc:${safeColor(c.color)}" data-more="${t.id}" role="button" tabindex="-1"`) : '',
-      t.due ? pill(`td-due ${late ? 'late' : ''} ${isToday ? 'today' : ''}`, ICON.cal, esc(dueLabel(t.due)), (late ? 'En retard — échéance : ' : 'Échéance : ') + fullDate, `data-more="${t.id}" role="button" tabindex="-1"`) : '',
+      t.prio ? pill(`td-prio p${prioOf(t)}`, ICON.flag, t.prio === 2 ? 'Urgente' : 'Importante', 'Priorité — cliquer pour modifier', `data-more="${esc(t.id)}" role="button" tabindex="-1"`) : '',
+      showCat ? pill('td-cat', '<i></i>', esc(c.name), 'Catégorie — cliquer pour modifier', `style="--cc:${safeColor(c.color)}" data-more="${esc(t.id)}" role="button" tabindex="-1"`) : '',
+      t.due ? pill(`td-due ${late ? 'late' : ''} ${isToday ? 'today' : ''}`, ICON.cal, esc(dueLabel(t.due)), (late ? 'En retard — échéance : ' : 'Échéance : ') + fullDate, `data-more="${esc(t.id)}" role="button" tabindex="-1"`) : '',
       t.done && t.doneAt ? pill('td-done', '', `faite ${dayKey(t.doneAt) === today() ? 'aujourd’hui' : 'le ' + new Date(t.doneAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`, '') : '',
     ].join('');
-    return `<div class="td-item ${t.done ? 'done' : ''} ${late ? 'late' : ''} prio${t.prio || 0} ${justAdded === t.id ? 'td-new' : ''}" data-tid="${t.id}" draggable="true">
-      <button type="button" class="td-check" data-toggle="${t.id}" title="${t.done ? 'Marquer à faire' : 'Marquer comme faite'}" aria-label="Marquer « ${esc(short)} » comme ${t.done ? 'à faire' : 'terminée'}" aria-pressed="${t.done ? 'true' : 'false'}"><span class="td-ring"></span>${ICON.check}</button>
-      <div class="td-main"><div class="td-text" data-edit="${t.id}" tabindex="0" role="button" title="Cliquer pour modifier">${esc(t.text)}</div></div>
+    return `<div class="td-item ${t.done ? 'done' : ''} ${late ? 'late' : ''} prio${prioOf(t)} ${justAdded === t.id ? 'td-new' : ''}" data-tid="${esc(t.id)}" draggable="true">
+      <button type="button" class="td-check" data-toggle="${esc(t.id)}" title="${t.done ? 'Marquer à faire' : 'Marquer comme faite'}" aria-label="Marquer « ${esc(short)} » comme ${t.done ? 'à faire' : 'terminée'}" aria-pressed="${t.done ? 'true' : 'false'}"><span class="td-ring"></span>${ICON.check}</button>
+      <div class="td-main"><div class="td-text" data-edit="${esc(t.id)}" tabindex="0" role="button" title="Cliquer pour modifier">${esc(t.text)}</div></div>
       ${meta ? `<div class="td-meta">${meta}</div>` : ''}
-      <button type="button" class="td-act" data-menu="${t.id}" title="Modifier, échéance, priorité, catégorie, supprimer" aria-label="Actions pour « ${esc(short)} »" aria-haspopup="menu">${ICON.more}</button></div>`;
+      <button type="button" class="td-act" data-menu="${esc(t.id)}" title="Modifier, échéance, priorité, catégorie, supprimer" aria-label="Actions pour « ${esc(short)} »" aria-haspopup="menu">${ICON.more}</button></div>`;
   };
   const order = (a, b) => ((b.prio || 0) - (a.prio || 0)) || ((a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : 0) || (b.createdAt - a.createdAt);
   function sections(list) {
@@ -292,7 +293,7 @@ window.AlixoTodo = (() => {
     return `<div class="td-emptystate"><div class="td-empty-art" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="a1" cx="60" cy="60" r="44"/><circle class="a2" cx="60" cy="60" r="30"/><path class="a3" d="m46 61 10 10 19-21"/></svg></div><div class="td-empty-title">${title}</div><div class="td-empty-text">${text}</div></div>`;
   }
   function navBtn(k, icon, label, n, extra = '', cls = '', after = '') {
-    return `<button type="button" class="td-nav-btn ${selCat === k ? 'on' : ''} ${cls}" data-cat="${k}" ${selCat === k ? 'aria-current="true"' : ''} ${extra}>${icon}<span class="td-nav-l">${label}</span>${n ? `<em>${n}<span class="sr-only"> à faire</span></em>` : ''}${after}</button>`;
+    return `<button type="button" class="td-nav-btn ${selCat === k ? 'on' : ''} ${cls}" data-cat="${esc(k)}" ${selCat === k ? 'aria-current="true"' : ''} ${extra}>${icon}<span class="td-nav-l">${label}</span>${n ? `<em>${n}<span class="sr-only"> à faire</span></em>` : ''}${after}</button>`;
   }
   function render() {
     const root = $('#lib-todo'); if (!root) return;
@@ -325,7 +326,7 @@ window.AlixoTodo = (() => {
         ${navBtn('important', ICON.star, 'Importantes', all.filter(t => !t.done && t.prio).length)}
         ${navBtn('planned', ICON.cal, 'Planifiées', all.filter(t => !t.done && t.due).length)}
         <div class="td-nav-h"><span>Catégories</span><button type="button" class="td-nav-add" data-newcat title="Nouvelle catégorie" aria-label="Nouvelle catégorie">${ICON.plus}</button></div>
-        ${cats().map(x => navBtn(x.id, `<i class="td-dot" style="background:${safeColor(x.color)}"></i>`, esc(x.name), all.filter(t => t.cat === x.id && !t.done).length, `data-catedit="${x.id}" data-drop="${x.id}" title="Clic droit : modifier"`, 'td-catbtn', `<span class="td-catpen" data-cedit="${x.id}" title="Modifier">${ICON.pen}</span>`)).join('')}
+        ${cats().map(x => navBtn(x.id, `<i class="td-dot" style="background:${safeColor(x.color)}"></i>`, esc(x.name), all.filter(t => t.cat === x.id && !t.done).length, `data-catedit="${esc(x.id)}" data-drop="${esc(x.id)}" title="Clic droit : modifier"`, 'td-catbtn', `<span class="td-catpen" data-cedit="${esc(x.id)}" title="Modifier">${ICON.pen}</span>`)).join('')}
         ${navBtn('none', ICON.dashed, 'Sans catégorie', all.filter(t => !t.cat && !t.done).length, 'data-drop="none"', 'td-catbtn')}
         ${!cats().length ? '<div class="td-nav-hint">Les catégories regroupent vos tâches (révisions, administratif, TD, mémoire…). Glissez une tâche sur une catégorie pour l’y ranger.</div>' : ''}
       </aside>
@@ -336,7 +337,7 @@ window.AlixoTodo = (() => {
             <div class="td-sub"><span class="td-date">${esc(dateStr)}</span> · ${sub}</div>
           </div>
           <div class="td-top-r">${selCat === 'today' && ringTotal ? `<div class="td-ring-prog" style="--p:${pct}" title="${todayDone} sur ${ringTotal} faite${ringTotal > 1 ? 's' : ''} aujourd’hui"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/>${pct ? '<circle class="v" cx="18" cy="18" r="15.5" pathLength="100"/>' : ''}</svg><span>${todayDone}/${ringTotal}</span></div>` : ''}
-          ${c ? `<button type="button" class="td-editcat" data-cedit="${c.id}">${ICON.pen}Modifier la catégorie</button>` : ''}</div>
+          ${c ? `<button type="button" class="td-editcat" data-cedit="${esc(c.id)}">${ICON.pen}Modifier la catégorie</button>` : ''}</div>
         </header>
         <form class="td-quick" data-addform autocomplete="off">
           <div class="td-quick-row">

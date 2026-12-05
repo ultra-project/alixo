@@ -243,8 +243,10 @@ window.AlixoMcp = (() => {
   }
 
   /* ---------------- 1.56.0 : reconnexion avant la création d'un jeton (le serveur exige une connexion de moins de 5 min) ----------------
-     Google ou Apple : fenêtre du fournisseur ; adresse et mot de passe : mot de passe demandé ici ; puis jeton Firebase rafraîchi
-     et création relancée. Impossible (autre fournisseur, fenêtre bloquée…) : on explique et on propose de se déconnecter. */
+     Adresse et mot de passe : mot de passe demandé ici ; Google : fenêtre du fournisseur ; puis jeton Firebase rafraîchi et création
+     relancée. Impossible (fenêtre bloquée…) : on explique et on propose de se déconnecter.
+     1.63 : on ne se fie plus au premier fournisseur du compte — un mot de passe, s'il existe, passe d'abord (un ancien compte Apple
+     qui en a défini un a « apple.com » en premier) ; un compte qui n'a encore que Apple est invité à définir un mot de passe. */
   function askPassword(email) {
     return new Promise(resolve => {
       let done = false;
@@ -265,13 +267,13 @@ window.AlixoMcp = (() => {
     const A = window.AlixoAuth;
     const u = A && A.user ? A.user() : null;
     if (!u || typeof firebase === 'undefined' || !firebase.auth) throw new Error('indisponible');
-    const pid = ((u.providerData || [])[0] || {}).providerId || '';
-    if (pid === 'password') {
+    const has = id => (u.providerData || []).some(p => p && p.providerId === id);
+    if (has('password')) {
       const pass = await askPassword(u.email || '');
       if (pass === null) return false;
       await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
-    } else if (pid === 'google.com') await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
-    else if (pid === 'apple.com') { const p = new firebase.auth.OAuthProvider('apple.com'); p.addScope('email'); await u.reauthenticateWithPopup(p); }
+    } else if (has('google.com')) await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+    else if (has('apple.com')) throw Object.assign(new Error('compte Apple sans mot de passe'), { code: 'alixo/apple-only' });
     else throw new Error('fournisseur');
     await u.getIdToken(true);   // nouveau jeton Firebase : date de connexion à jour pour le serveur MCP
     return true;
@@ -285,6 +287,7 @@ window.AlixoMcp = (() => {
       const wrong = e && /wrong-password|invalid-credential|invalid-login/.test(e.code || '');
       if (wrong) { notice = { kind: 'reauth', text: 'Mot de passe incorrect. Réessayez.', name: n.name }; render(); return; }
       if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
+      if (e && e.code === 'alixo/apple-only') { notice = { kind: 'err', text: 'Ce compte a été créé avec Apple, qui n’est plus proposé pour se connecter. Définissez d’abord un mot de passe (rappel dans la cloche de notifications, ou « Mot de passe oublié ? » sur l’écran de connexion avec l’adresse du compte), reconnectez-vous avec ce mot de passe, puis revenez créer votre jeton.', name: n.name }; render(); return; }
       notice = { kind: 'err', text: 'La reconnexion n’a pas abouti ici. Déconnectez-vous (Paramètres › Se déconnecter), reconnectez-vous, puis revenez créer votre jeton.', name: n.name };
       render(); return;
     }

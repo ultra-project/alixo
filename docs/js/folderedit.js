@@ -177,7 +177,7 @@ window.AlixoFolderEdit = (() => {
         else if (b) ban = bannerHTML({ banner: b });
         else if (st.tab === 'image') ban = '<span class="fc-banner fe-noimg">Aucune image choisie</span>';   // 1.55 : onglet Image sans image
         const nom = st.nom.trim();
-        prev.innerHTML = `<div class="folder-card fe-card ${ban ? 'has-banner' : ''}" style="--mc:${st.couleur}">${ban}
+        prev.innerHTML = `<div class="folder-card fe-card ${ban ? 'has-banner' : ''}" style="--mc:${esc(safeTint(st.couleur))}">${ban}
           ${folderTileHTML({ nom: nom || '?', icone: st.icone })}
           <div class="fc-body"><h3>${nom ? esc(nom) : '<span class="fe-ph">Nom du cours</span>'}</h3>${st.prof.trim() ? `<div class="fc-prof">${esc(st.prof.trim())}</div>` : ''}</div></div>`;
         const pi = prev.querySelector('.fe-prev-img');
@@ -341,22 +341,31 @@ window.AlixoFolderEdit = (() => {
           const oldProf = existing.prof || '';
           existing.nom = nom; existing.couleur = couleur; existing.icone = icone; existing.prof = prof;
           if (banner) existing.banner = banner; else delete existing.banner;
+          /* 1.63.0 : dossier daté — la synchronisation fusionne dossier par dossier, le plus récent gagne (avant, un appareil
+             à copie ancienne effaçait la bannière, le nom ou la couleur posés ailleurs) */
+          existing.updatedAt = laterThan(existing.updatedAt);   // toujours croissante (horloges décalées)
           if (prof !== oldProf) {
             // les séances du dossier (et sous-dossiers) sans professeur, ou avec l'ancien, suivent le nouveau nom
             const ids = new Set(descendantIds(existing.id));
             const inherited = oldProf || folderProf(existing.parentId);
-            state.docs.forEach(d => { if (ids.has(d.folderId) && (!d.prof || d.prof === inherited)) d.prof = prof || folderProf(d.folderId); });
+            state.docs.forEach(d => {
+              if (!ids.has(d.folderId) || (d.prof && d.prof !== inherited)) return;
+              const next = prof || folderProf(d.folderId);
+              if (next !== (d.prof || '')) { d.prof = next; d.updatedAt = laterThan(d.updatedAt); }   // 1.63.0 : séance datée, sinon le changement n'atteignait pas les autres appareils
+            });
           }
         } else {
-          const f = { id: uid(), nom, couleur, icone, parentId: parentId || null, prof };
+          const f = { id: uid(), nom, couleur, icone, parentId: parentId || null, prof, updatedAt: Date.now() };
           if (banner) f.banner = banner;
           state.folders.push(f);
           if (parentId) for (const p of folderPath(parentId)) expandedFolders.add(p.id);
         }
-        /* 1.55 : l'ancienne image de bannière (retirée ou remplacée) est effacée de l'appareil et du compte */
+        save();
+        /* 1.55 : l'ancienne image de bannière (retirée ou remplacée) est effacée de l'appareil et du compte — 1.63.0 : seulement
+           une fois la modification enregistrée (et, avec un compte, envoyée) : voir AlixoImages.remove */
         if (b0 && b0.t === 'image' && /^ban_/.test(b0.iid) && !(banner && banner.t === 'image' && banner.iid === b0.iid)
           && !state.folders.some(x => x.banner && x.banner.iid === b0.iid) && typeof AlixoImages !== 'undefined' && AlixoImages.remove) AlixoImages.remove(b0.iid);
-        save(); closeDialog('folderedit'); refreshLibrary();
+        closeDialog('folderedit'); refreshLibrary();
         if (currentDocId) { renderCrumbs(); const d = doc(); if (d) document.documentElement.style.setProperty('--tint', folderTint(d.folderId)); }
       }
       card.querySelector('#fe-ok').addEventListener('click', ok);

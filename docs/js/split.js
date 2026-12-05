@@ -33,7 +33,7 @@ window.AlixoSplit = (() => {
   /* ============================================================
      Fusion des données entre la fenêtre principale et les volets (événement « storage »)
      ============================================================ */
-  let mergeTm = 0;
+  let mergeTm = 0, lastListSig = '';
   function mergeFromStorage(json) {
     let inc; try { inc = JSON.parse(json); } catch { return; }
     if (!inc || !Array.isArray(inc.docs)) return;
@@ -41,15 +41,24 @@ window.AlixoSplit = (() => {
     /* 1.45 : pierres tombales (suppressions) fusionnées d'abord — union, horodatage le plus récent — comme entre deux
        appareils (js/sync.js) : une fenêtre de document ne ressuscite plus une séance supprimée dans l'accueil, et inversement */
     const incDeleted = inc.deleted && typeof inc.deleted === 'object' ? inc.deleted : null;
-    const incDocs = new Map(inc.docs.filter(r => r && r.id).map(r => [r.id, r]));
-    /* une pierre tombale datée du futur (horloge faussée, stockage altéré) n'est jamais reprise : elle effacerait tout ce qui suit */
-    const sane = ts => +ts > 0 && +ts <= Date.now() + 60000;
+    /* 1.63.0 (sécurité) : même contrôle qu'au chargement (app.js › migrate) — un objet (non tableau) à l'identifiant conforme.
+       Avant, « r && r.id » suffisait : une séance à l'identifiant forgé écrite dans le stockage par une autre fenêtre entrait
+       dans l'état sans passer par le filtre du chargement. */
+    const docOk = r => !!r && typeof r === 'object' && !Array.isArray(r) && AlixoApp.metaIdOk(r.id);
+    const okDocs = inc.docs.filter(docOk);
+    const incDocs = new Map(okDocs.map(r => [r.id, r]));
+    /* 1.63.0 : même règle qu'entre appareils (app.js › mergeTombstones) — une pierre tombale datée du futur (horloge faussée,
+       stockage altéré) est ramenée à maintenant : elle n'efface pas ce qui sera modifié ensuite. Avant : écartée au-delà de
+       60 s ici, admise jusqu'à + 24 h entre appareils. */
+    const capT = ts => (+ts > 0 && isFinite(+ts) ? Math.min(+ts, Date.now()) : 0);
+    const sane = ts => capT(ts) > 0;
     if (incDeleted) {
       if (!state.deleted) state.deleted = {};
-      for (const kind of ['docs', 'folders']) {
-        const src = incDeleted[kind]; if (!src || typeof src !== 'object') continue;
-        if (!state.deleted[kind]) state.deleted[kind] = {};
-        for (const [id, ts] of Object.entries(src)) if (sane(ts)) state.deleted[kind][id] = Math.max(+ts, +state.deleted[kind][id] || 0);
+      AlixoApp.mergeTombstones(incDeleted);   // séances, dossiers, tâches, catégories, événements (pierres tombales envoyées au compte par la fenêtre principale)
+      const src = incDeleted.files;           // fichiers (fusion plus bas) : propres à l'appareil
+      if (src && typeof src === 'object' && !Array.isArray(src)) {
+        if (!state.deleted.files || typeof state.deleted.files !== 'object') state.deleted.files = {};
+        for (const id of Object.keys(src)) { const t = capT(src[id]); if (t && id.length <= 80 && !['__proto__', 'constructor', 'prototype'].includes(id)) state.deleted.files[id] = Math.max(t, +state.deleted.files[id] || 0); }
       }
     }
     /* l'autre fenêtre a restauré un document (annulation d'une suppression) : sa pierre tombale locale est levée avant la fusion
@@ -57,12 +66,12 @@ window.AlixoSplit = (() => {
     if (state.deleted && state.deleted.docs) {
       for (const [id, ts] of Object.entries(state.deleted.docs)) {
         const r = incDocs.get(id); if (!r) continue;
-        const otherTomb = incDeleted && incDeleted.docs && sane(incDeleted.docs[id]) ? +incDeleted.docs[id] : 0;
+        const otherTomb = incDeleted && incDeleted.docs ? capT(incDeleted.docs[id]) : 0;
         if ((+r.updatedAt || 0) > +ts || !otherTomb) delete state.deleted.docs[id];
       }
     }
-    const tomb = (d, from) => { const t = from && from.docs && +from.docs[d.id]; return sane(t) && t >= (+d.updatedAt || 0); };
-    const upserts = inc.docs.filter(r => { const l = local.get(r.id); return !tomb(r, state.deleted) && (!l || (+r.updatedAt || 0) > (+l.updatedAt || 0)); });
+    const tomb = (d, from) => { const t = from && from.docs && typeof from.docs === 'object' ? capT(from.docs[d.id]) : 0; return t > 0 && t >= (+d.updatedAt || 0); };
+    const upserts = okDocs.filter(r => { const l = local.get(r.id); return !tomb(r, state.deleted) && (!l || (+r.updatedAt || 0) > (+l.updatedAt || 0)); });
     /* un document supprimé par l'autre fenêtre (pierre tombale plus récente que lui) disparaît ici aussi ; avant la 1.45, seule la
        fenêtre principale faisait foi : un volet ne retirait rien, et un document supprimé ailleurs pouvait réapparaître */
     const removed = state.docs.filter(d => tomb(d, inc.deleted)).map(d => d.id);
@@ -75,8 +84,35 @@ window.AlixoSplit = (() => {
     /* 1.60.0 : réglages plus anciens transmis quand même si leur profil est plus récent (applyRemoteMeta ne reprend alors que le profil) */
     const profTs = s => (s && s.profil && typeof s.profil === 'object') ? Math.min(+s.profil.ts || 0, Date.now() + 86400000) : -1;
     const settingsNewer = Math.min(+inc.settingsAt || 0, Date.now() + 86400000) > (+state.settingsAt || 0) || (!!inc.settings && profTs(inc.settings) > profTs(state.settings));
-    if (foldersChanged || settingsNewer) AlixoApp.applyRemoteMeta(foldersChanged ? inc.folders : null, settingsNewer ? inc.settings : null, Array.isArray(inc.events) ? inc.events : null, { settingsAt: +inc.settingsAt || 0, todos: inc.todos, todoCats: inc.todoCats });
-    if (Array.isArray(inc.files) && JSON.stringify(inc.files) !== JSON.stringify(state.files || [])) { state.files = inc.files; if (!currentDocId && typeof renderLibrary === 'function') renderLibrary(); }
+    /* 1.63.0 : dossiers, événements, tâches et catégories fusionnés élément par élément (app.js › mergeRemoteList, sans notion de
+       « déjà vu » : rien n'est retiré sans pierre tombale), et la fusion se déclenche aussi quand l'agenda ou les tâches
+       diffèrent. Avant, ces listes étaient reprises en bloc, et seulement si les dossiers ou les réglages avaient changé : une
+       fenêtre de document ouverte depuis longtemps, où l'on changeait un réglage, remplaçait l'agenda et les tâches de la
+       fenêtre principale par sa copie ancienne — ce qui partait ensuite dans le compte. Les FICHIERS sont fusionnés plus bas.
+       Garde-fou : la même liste reçue face au même état n'est pas refusionnée (deux fenêtres ne se répondent pas sans fin si
+       l'une tient un élément que l'autre écarte — identifiant ou date hors format). */
+    const lists = ['events', 'todos', 'todoCats'];
+    const sig = () => JSON.stringify(lists.map(k => [inc[k] || null, state[k] || null]));
+    const listsChanged = lists.some(k => Array.isArray(inc[k]) && JSON.stringify(inc[k]) !== JSON.stringify(state[k] || [])) && sig() !== lastListSig;
+    if (foldersChanged || settingsNewer || listsChanged) {
+      AlixoApp.applyRemoteMeta(foldersChanged ? inc.folders : null, settingsNewer ? inc.settings : null, Array.isArray(inc.events) ? inc.events : null, { settingsAt: +inc.settingsAt || 0, todos: inc.todos, todoCats: inc.todoCats });
+      lastListSig = sig();
+    }
+    if (Array.isArray(inc.files)) {
+      const at = x => +x.updatedAt || 0;
+      const mine = new Map((state.files || []).filter(f => f && f.id).map(f => [f.id, f]));
+      const out = [], ids = new Set();
+      for (const r of inc.files) {
+        if (!r || !r.id || ids.has(r.id)) continue;
+        ids.add(r.id);
+        const l = mine.get(r.id), w = l && at(l) > at(r) ? l : r;
+        if (!isTombstoned('files', r.id, at(w))) out.push(w);
+      }
+      for (const l of mine.values()) if (!ids.has(l.id) && !isTombstoned('files', l.id, at(l))) out.push(l);
+      const changed = JSON.stringify(out) !== JSON.stringify(state.files || []);
+      if (changed) { state.files = out; if (!currentDocId && typeof renderLibrary === 'function') renderLibrary(); }
+      if (JSON.stringify(out) !== JSON.stringify(inc.files)) save();   // cette fenêtre en sait plus que l'autre : elle le lui réécrit
+    }
   }
   window.addEventListener('storage', e => {
     if (e.key !== LS_KEY || !e.newValue) return;
