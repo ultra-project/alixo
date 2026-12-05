@@ -22,11 +22,11 @@
 try{var n=navigator,c=n.connection||{};if(/Android|iPhone|iPad|iPod/i.test(n.userAgent)&&((n.deviceMemory&&n.deviceMemory<=2)||c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')||(n.hardwareConcurrency&&n.hardwareConcurrency<=4&&n.deviceMemory&&n.deviceMemory<=4)))h.classList.add('lite');}catch(e){}})();</script>
 <link rel="stylesheet" href="/fonts/fonts.css?v=20261122">
 <!-- Capture affichée dans l'écran du portable (image LCP sur ordinateur) : mêmes candidats que l'<img> du héros. Jamais téléchargée sur téléphone. -->
-<link rel="preload" as="image" href="img/shot-seance-light-1600.jpg" imagesrcset="img/shot-seance-light-640.jpg 640w, img/shot-seance-light-1024.jpg 1024w, img/shot-seance-light-1600.jpg 1600w" imagesizes="(min-width: 1048px) 966px, calc(100vw - 82px)" media="(min-width: 760px)" fetchpriority="high">
+<link rel="preload" as="image" href="img/accueil-coco-1600.jpg" imagesrcset="img/accueil-coco-640.jpg 640w, img/accueil-coco-1024.jpg 1024w, img/accueil-coco-1600.jpg 1600w" imagesizes="(min-width: 1048px) 966px, calc(100vw - 82px)" media="(min-width: 760px)" fetchpriority="high">
 <link rel="preload" href="/fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css?v=20261122">
-<link rel="stylesheet" href="accueil.css?v=20261122">
+<link rel="stylesheet" href="accueil.css?v=20261205">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
 <link rel="apple-touch-icon" href="img/logo.png">
@@ -127,10 +127,13 @@ try{var n=navigator,c=n.connection||{};if(/Android|iPhone|iPad|iPod/i.test(n.use
               <div class="screen">
                 <picture>
                   <source media="(max-width: 759px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
-                  <img class="app-in" src="img/shot-seance-light-1600.jpg" srcset="img/shot-seance-light-640.jpg 640w, img/shot-seance-light-1024.jpg 1024w, img/shot-seance-light-1600.jpg 1600w" sizes="(min-width: 1048px) 966px, calc(100vw - 82px)" width="1600" height="1000" alt="Alixo : séance de droit des obligations avec le plan du cours, un encadré définition et une fiche d'arrêt" fetchpriority="high" decoding="async">
+                  <img class="app-in" src="img/accueil-coco-1600.jpg" srcset="img/accueil-coco-640.jpg 640w, img/accueil-coco-1024.jpg 1024w, img/accueil-coco-1600.jpg 1600w" sizes="(min-width: 1048px) 966px, calc(100vw - 82px)" width="1600" height="900" alt="AlixoAI rédige un cours sur la responsabilité civile délictuelle, entouré de ses curseurs « Coco » : plan, rédaction, sources, relecture" fetchpriority="high" decoding="async">
                 </picture>
+                <!-- Film de démonstration : décor muet et en boucle, chargé par accueil.js une fois le portable ouvert (jamais en mouvement réduit) -->
+                <video class="film-v" data-film="videos/accueil-coco" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
                 <div class="boot" aria-hidden="true"><span class="boot-glow"></span><img class="boot-logo" src="img/logo.png" alt="" width="88" height="88"></div>
                 <div class="sweep" aria-hidden="true"></div>
+                <button class="film-btn" type="button" hidden aria-label="Mettre la démonstration animée en pause" title="Mettre la démonstration animée en pause"><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5Z"/></svg></button>
               </div>
             </div>
           </div>
@@ -443,8 +446,8 @@ try{var n=navigator,c=n.connection||{};if(/Android|iPhone|iPad|iPod/i.test(n.use
       <p class="ai-more">AlixoAI répond aussi à tes questions, modifie ton cours et lit tes PDF.</p>
       <p class="ai-note">Inclus dans Alixo+ · application Windows et Mac · un modèle de 1,1 à 2,5 Go téléchargé une fois, puis tout se passe sur ton ordinateur</p>
     </div>
-    <div class="ai-demo" aria-hidden="true">
-      <div class="ai-card">
+    <div class="ai-demo">
+      <div class="ai-card" aria-hidden="true">
         <ul class="ai-types">
           <li>Séance</li><li>Présentation</li><li>Tableur</li><li>Planche</li><li class="sel">Quiz</li><li>Fiche</li>
         </ul>
@@ -459,6 +462,13 @@ try{var n=navigator,c=n.connection||{};if(/Android|iPhone|iPad|iPod/i.test(n.use
           <div class="ai-lines"><i></i><i></i><i></i></div>
         </div>
       </div>
+      <!-- Film de démonstration (< 760 px seulement ; à partir de 760 px il joue dans le portable du héros) -->
+      <div class="ai-film">
+        <img src="img/accueil-coco-640.jpg" alt="Démonstration : AlixoAI rédige un cours, entouré de ses curseurs « Coco »" width="640" height="360" loading="lazy" decoding="async">
+        <video class="film-v" data-film="videos/accueil-coco" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+        <button class="film-btn" type="button" hidden aria-label="Mettre la démonstration animée en pause" title="Mettre la démonstration animée en pause"><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5Z"/></svg></button>
+      </div>
+      <p class="ai-film-cap">AlixoAI et ses curseurs Coco rédigent un cours.</p>
     </div>
   </div>
 </section>
@@ -611,6 +621,6 @@ try{var n=navigator,c=n.connection||{};if(/Android|iPhone|iPad|iPod/i.test(n.use
 <div id="dl-toast" class="dl-toast" role="status"></div>
 
 <script src="/site.js?v=20261122" defer></script>
-<script src="accueil.js?v=20261122" defer></script>
+<script src="accueil.js?v=20261205" defer></script>
 </body>
 </html>
