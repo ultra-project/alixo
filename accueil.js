@@ -4,7 +4,9 @@
       avec toast, macOS détecté (bouton principal et carte Mac mis en avant), mobile détecté (le bouton principal ouvre l'application).
       Les pages ne nomment jamais l'hébergement des fichiers (seul ce script le connaît, pour valider les adresses) :
       les pages /telecharger/… s'en chargent en arrière-plan, et tous les liens y mènent sans ce script.
-   2. Décor : apparitions au défilement (.reveal), démarrage de la scène du héros (classe « on » sur .rig).
+   2. Décor : apparitions au défilement (.reveal), démarrage de la scène du héros (classe « on » sur .rig),
+      film de démonstration muet et en boucle (video[data-film]) : dans l'écran du portable (≥ 760 px) ou sous la carte
+      AlixoAI (< 760 px), chargé seulement une fois à l'écran, jamais en mouvement réduit ni en économie de données.
    3. Quiz interactif de la section Fonctionnalités : minuteur, réponse, pourcentages, « Rejouer ».
    Le menu mobile (#nav-burger / #nav-sheet) est géré par /site.js, chargé par toutes les pages.
    Sans ce script (ou s'il échoue), la page reste entièrement lisible.
@@ -204,6 +206,62 @@
     }, { threshold: 0.25 }).observe(el);
   }
 
+  /* ---------- Film de démonstration (video[data-film]) ----------
+     Un décor, pas un lecteur : muet, en boucle, sans commande native. Le fichier n'est demandé que lorsque la vidéo
+     est à l'écran (un élément en display: none ne l'est jamais, donc ne télécharge rien) ; la lecture s'arrête hors
+     écran. Rien en mouvement réduit, sur appareil faible, en économie de données ou en 2G : l'image fixe reste.
+     Le bouton pause (WCAG 2.2.2) n'apparaît que lorsque le film joue ; une pause choisie est respectée jusqu'au
+     prochain clic. Si le navigateur refuse la lecture (économie d'énergie), l'image fixe reste, sans bouton. */
+  var FILM_PAUSE = 'Mettre la démonstration animée en pause', FILM_PLAY = 'Reprendre la démonstration animée';
+  var filmsOn = false;
+  function startFilms() {
+    if (filmsOn) return;
+    filmsOn = true;
+    try {
+      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (still || !('IntersectionObserver' in window)) return;
+      if (conn && (conn.saveData || /2g/.test(String(conn.effectiveType || '')))) return;
+      $$('video[data-film]').forEach(function (v) {
+        var base = v.getAttribute('data-film'), btn = $('.film-btn', v.parentNode);
+        if (!/^videos\/[a-z0-9-]+$/.test(base || '')) return;          /* seul un fichier du dossier videos/ du site est accepté */
+        var onScreen = false, userPaused = false, asked = false, broken = false;
+        var play = function () {
+          if (!onScreen || userPaused || broken) return;
+          if (!asked) {
+            asked = true;
+            v.muted = true;                                              /* en propriété : iOS ignore l'attribut posé après coup */
+            /* largeur réellement rendue : sur téléphone le film est recadré (object-fit: cover), donc plus large que son cadre */
+            /* sur téléphone (< 760 px), toujours le fichier léger : 1,2 Mo au lieu de 3,2 Mo */
+            var big = window.innerWidth >= 760 && Math.max(v.clientWidth, v.clientHeight * 16 / 9) * (window.devicePixelRatio || 1) > 1200;
+            v.src = base + (big ? '-1600' : '-960') + '.mp4';
+          }
+          var p = v.play();
+          if (p && p.catch) p.catch(function () {});                     /* lecture refusée : l'image fixe reste */
+        };
+        v.addEventListener('playing', function () {
+          v.classList.add('live');
+          if (btn) btn.hidden = false;
+        });
+        v.addEventListener('error', function () {
+          broken = true;
+          v.classList.remove('live');
+          if (btn) btn.hidden = true;
+        });
+        if (btn) btn.addEventListener('click', function () {
+          userPaused = !userPaused;
+          btn.classList.toggle('is-paused', userPaused);
+          btn.setAttribute('aria-label', userPaused ? FILM_PLAY : FILM_PAUSE);
+          btn.title = userPaused ? FILM_PLAY : FILM_PAUSE;
+          if (userPaused) v.pause(); else play();
+        });
+        whenVisible(v, function () { onScreen = true; play(); }, function () { onScreen = false; if (asked) v.pause(); });
+      });
+    } catch (err) {
+      /* Le film n'est qu'un décor : sans lui, l'image fixe reste. */
+      if (window.console) console.error(err);
+    }
+  }
+
   try {
     /* ---------- Apparitions au scroll ----------
        Filet de sécurité : si l'observateur n'existe pas ou n'a rien signalé au bout de 2,5 s,
@@ -245,14 +303,19 @@
     }
 
     /* ---------- Héros : la scène démarre (classe « on ») au premier des deux événements, un défilement de plus
-       de 8 px ou ~900 ms après le chargement ; tout de suite en mouvement réduit ou sur appareil faible ---------- */
+       de 8 px ou ~900 ms après le chargement ; tout de suite en mouvement réduit ou sur appareil faible.
+       Le film de démonstration s'arme ~3,2 s plus tard (portable ouvert, application affichée) et jamais avant
+       l'événement « load » : il ne dispute pas le réseau au reste de la page. Même chemin sur téléphone. ---------- */
     var rigs = $$('.rig');
-    var started = false;
+    var started = false, filmDue = false, pageLoaded = document.readyState === 'complete';
+    var armFilms = function () { if (filmDue && pageLoaded) startFilms(); };
+    if (!pageLoaded) window.addEventListener('load', function () { pageLoaded = true; armFilms(); });
     var startRig = function () {
       if (started) return;
       started = true;
       rigs.forEach(function (r) { r.classList.add('on'); });
       window.removeEventListener('scroll', onRigScroll);
+      if (!still) setTimeout(function () { filmDue = true; armFilms(); }, 3200);
     };
     var onRigScroll = function () { if ((window.scrollY || 0) > 8) startRig(); };
     if (still) {

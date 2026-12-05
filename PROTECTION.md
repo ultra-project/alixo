@@ -18,7 +18,7 @@ site statique ne voit pas les user-agents et ne peut rien refuser.
 | Téléphone | mentions légales (à compléter) | même traitement que l'adresse | ✅ 0 `tel:` |
 | SIREN, TVA, directeur de la publication | mentions légales | même traitement | ✅ |
 | Photos, avatars | aucune photo de personne ; pas de Gravatar | — | ✅ |
-| Métadonnées des fichiers | 26 vignettes `videos/*.jpg` portaient un champ `comment` d'encodeur ; aucune EXIF/GPS | nettoyées (`tools/strip-metadata.py`), à relancer avant chaque ajout d'image | ✅ |
+| Métadonnées des fichiers | 26 vignettes `videos/*.jpg` portaient un champ `comment` d'encodeur ; aucune EXIF/GPS | nettoyées (`tools/strip-metadata.py`), à relancer avant chaque ajout d'image. Vidéos du site (`videos/accueil-coco-*.mp4`) : encodées avec `-map_metadata -1 -map_chapters -1` + `bitexact`, puis remuxées sans l'étiquette d'encodeur ni le SEI x264 (`-c copy -bsf:v filter_units=remove_types=6 -map_metadata:s:v -1`) ; contrôle par `ffprobe -show_entries format_tags:stream_tags` (ni piste audio, ni `creation_time`, `encoder`, `title`) avant chaque ajout | ✅ |
 | Données techniques | en-têtes `Server: GitHub.com`, `X-GitHub-Request-Id` ; WHOIS du domaine | retirés par le Worker Cloudflare (`cloudflare/worker.js`) ; WHOIS : activer la protection chez le registrar (hors dépôt) | ⚠️ après déploiement Cloudflare |
 | Commentaires | aucun | — | ✅ sans objet |
 | Historique (Wayback Machine, caches) | les anciennes versions des mentions légales ne contenaient que des champs vides `[à compléter]` | demande de retrait à Internet Archive non nécessaire ; à faire si des données réelles avaient été publiées | ✅ |
