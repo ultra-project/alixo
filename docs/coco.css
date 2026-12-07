@@ -12,6 +12,9 @@
   top: calc(var(--topbar-h) + var(--tabbar-h));                              /* présentation, tableur : pas de #toolbar */
   display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border);
   color: var(--ink); font-family: var(--font-ui);
+  /* 1.64 : le panneau se redimensionne (320 px à 72 % de la fenêtre) indépendamment de la fenêtre : ses ruptures sont
+     des @container sur SA largeur, plus des @media sur celle de la fenêtre */
+  container: coco / inline-size;
 }
 #cocopanel[hidden] { display: none; }
 body.mode-editor #cocopanel { top: calc(var(--topbar-h) + var(--toolbar-h) + var(--tabbar-h) + 2px); }   /* comme #viewpanel */
@@ -35,7 +38,11 @@ body.split.coco-open #view-slides, body.split.coco-open #view-sheet, body.split.
 /* en-tête */
 #cocopanel .coco-head { border-bottom: 1px solid var(--border); padding: 8px 10px; gap: 8px; flex: none; }
 #cocopanel .coco-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-#cocopanel .coco-doc { font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#cocopanel .coco-doc { font-weight: 500; color: var(--ink-3); display: flex; align-items: baseline; flex: 0 1 auto; overflow: hidden; white-space: nowrap; min-width: 0; }
+/* 1.64 : le titre se tronque, le nombre de mots reste entier (masqué sous 400 px ; le tout est en infobulle) */
+#cocopanel .coco-doc-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#cocopanel .coco-doc-n { flex: none; white-space: pre; }
+@container coco (max-width: 400px) { #cocopanel .coco-doc-n { display: none; } }
 #cocopanel .coco-state { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); opacity: .55; }
 #cocopanel .coco-state[data-state="ready"] { background: var(--ok); opacity: 1; }
 #cocopanel .coco-state[data-state="busy"], #cocopanel .coco-state[data-state="loading"] { background: var(--warn); opacity: 1; animation: coco-pulse 1.2s ease-in-out infinite; }
@@ -43,32 +50,26 @@ body.split.coco-open #view-slides, body.split.coco-open #view-sheet, body.split.
 #cocopanel .rp-close { margin-left: 0; }
 @keyframes coco-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.4); } }
 
-/* ---------------- 2. corps : cartes d'activité (hors du fil, toujours visibles) et fil ---------------- */
+/* ---------------- 2. corps : boutons Fiche / Quiz (hors du fil ; sous le champ dans l'état de départ, cf. 3 bis) et fil ---------------- */
 .coco-body { flex: 1; overflow: auto; padding: 12px 14px 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; scroll-padding-bottom: 12px; }
-.coco-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; padding: 12px 14px 0; }
+.coco-cards { display: flex; flex-wrap: wrap; gap: 8px; flex: none; padding: 12px 14px 0; }
 .coco-cards[hidden] { display: none; }
-.coco-card { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; text-align: left; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--ink); cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; min-width: 0; }
+/* 1.64 : deux boutons « puce » (icône + libellé sur une ligne), à la largeur de leur texte, qui passent à la ligne si besoin */
+.coco-card { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: center; flex: 0 1 auto; text-align: left; padding: 7px 14px 7px 9px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--ink); font-family: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; min-width: 0; max-width: 100%; }
 .coco-card[data-coco="fiche"] { --cc: #b3762a; }
 .coco-card[data-coco="quiz"] { --cc: var(--tint); }
-.coco-card .coco-cico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--cc) 14%, transparent); color: var(--cc); }
-.coco-card .coco-cico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.coco-card b { display: block; font-size: 14px; font-weight: 700; }
-.coco-card small { display: block; font-size: 11.5px; color: var(--ink-2); line-height: 1.35; margin-top: 2px; }
+.coco-card .coco-cico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--cc) 14%, transparent); color: var(--cc); }
+.coco-card .coco-cico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.coco-card b { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coco-card:hover:not(:disabled) { border-color: var(--cc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc) 18%, transparent); transform: translateY(-1px); }
 .coco-card:disabled { opacity: .5; cursor: default; }
 .coco-card:focus-visible { outline: 2px solid var(--cc); outline-offset: 2px; }
-/* version compacte dès que le fil dépasse deux messages : icône + libellé */
-.coco-cards.compact .coco-card { padding: 7px 12px; grid-template-columns: 28px 1fr; gap: 8px; border-radius: 11px; }
-.coco-cards.compact .coco-cico { width: 28px; height: 28px; border-radius: 8px; }
-.coco-cards.compact .coco-cico svg { width: 16px; height: 16px; }
-.coco-cards.compact .coco-card b { font-size: 13px; }
-.coco-cards.compact .coco-card small { display: none; }
-@media (max-width: 1100px) { .coco-cards:not(.compact) { grid-template-columns: 1fr; } }
 
 .coco-thread { display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; flex: 1; }
 .coco-msg { position: relative; max-width: 92%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; animation: coco-in .25s ease-out both; }
 .coco-msg.user { align-self: flex-end; background: var(--tint-soft); color: var(--ink); border-bottom-right-radius: 6px; white-space: pre-wrap; }
 .coco-msg.coco { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+@container coco (max-width: 380px) { .coco-msg { max-width: 100%; } }
 .coco-msg.note { align-self: center; max-width: 100%; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px dashed var(--border); text-align: center; }
 .coco-msg.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 .coco-msg .coco-err { display: block; color: var(--danger); font-size: 12.5px; margin-top: 4px; }
@@ -81,9 +82,9 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
 .coco-msg code { font-family: var(--font-mono); font-size: .92em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 0 4px; border-radius: 4px; }
 .coco-msg b { font-weight: 700; }
 .coco-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; justify-content: center; }
-.coco-act { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 600 12px var(--font-ui); cursor: pointer; }
+.coco-act { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; height: auto; max-width: 100%; text-align: left; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 600 12px var(--font-ui); cursor: pointer; }
 .coco-act:hover { background: var(--hover); border-color: var(--tint); color: var(--tint); }
-.coco-act svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.coco-act svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 1.52 : « Supprimer » d'une confirmation de Coco */
 .coco-act.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
 .coco-act.danger:hover { background: var(--danger-solid, #c04343); border-color: var(--danger-solid, #c04343); color: #fff; }
@@ -92,11 +93,11 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
 
 /* écran d'état : version web, modèle absent, désactivée, document vide */
 .coco-empty { margin: 30px auto 0; max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: coco-in .3s ease-out both; }
-.coco-empty img { width: 150px; height: auto; margin-bottom: 4px; }
-.coco-empty b { font-size: 16px; }
-.coco-empty p { color: var(--ink-2); font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; }
+.coco-empty img { width: clamp(96px, 34cqi, 150px); height: auto; margin-bottom: 4px; }
+.coco-empty b { font-size: 16px; overflow-wrap: anywhere; }
+.coco-empty p { color: var(--ink-2); font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; overflow-wrap: anywhere; }
 .coco-empty .coco-eacts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.coco-empty .cta { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.coco-empty .cta { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; max-width: 100%; white-space: normal; text-align: center; }
 .coco-empty .cta svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------------- 3. zone de saisie et mascotte ---------------- */
@@ -104,7 +105,7 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
    au-dessus du champ, les mains accrochées DEVANT le bord supérieur (l'image passe par-dessus le champ et recouvre sa
    bordure haute d'environ 8 px) ; le corps dépasse au-dessus, d'où la marge réservée (≈ 61 px). */
 .coco-composer { position: relative; flex: none; padding: 0 14px 10px; margin-top: 46px; }
-.coco-mascot-wrap { position: absolute; right: 26px; bottom: calc(100% - 3px); width: 84px; z-index: 2; pointer-events: none; user-select: none; transform-origin: 50% 100%; animation: coco-peek .6s cubic-bezier(.2, .8, .2, 1) both; }
+.coco-mascot-wrap { position: absolute; right: 26px; bottom: calc(100% - 3px); width: 84px; z-index: 2; pointer-events: none; user-select: none; transform-origin: 50% 100%; transition: right .26s cubic-bezier(.2, .8, .2, 1), width .26s cubic-bezier(.2, .8, .2, 1); animation: coco-peek .6s cubic-bezier(.2, .8, .2, 1) both; }
 .coco-mascot { display: block; width: 100%; height: auto; transition: opacity .18s ease; }
 /* 1.49.1 : pendant la frappe, Coco fait « oh » (img/coco-oh.png, 720 × 491, plus haute : feuilles sur la tête, bord inférieur plat lui aussi) : les deux images
    sont dans la page (préchargées), superposées, calées par le bas, même largeur ; on ne joue que sur l'opacité */
@@ -123,24 +124,46 @@ html[data-theme="dark"] .coco-msg .coco-err { color: #e07070; }
 .coco-field { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 8px; padding: 9px 9px 9px 14px; border: 1.5px solid var(--border); border-radius: 18px; background: var(--bg); box-shadow: 0 -8px 24px -16px rgba(0, 0, 0, .25); transition: border-color .15s, box-shadow .15s; }
 .coco-field:focus-within { border-color: var(--tint); box-shadow: 0 0 0 3px var(--tint-soft); }
 .coco-input { flex: 1; min-width: 0; resize: none; max-height: 140px; min-height: 22px; padding: 6px 0; margin: 0; border: none; background: transparent; font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink); outline: none; box-shadow: none; }
-.coco-input::placeholder { color: var(--ink-3); }
+.coco-input::placeholder { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coco-input:disabled { opacity: .6; }
 .coco-send { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; border: none; background: var(--tint); color: #fff; font: 650 13px var(--font-ui); cursor: pointer; transition: filter .12s, background .15s; }
+body.mobile .coco-send { height: 44px; }   /* téléphone : cible tactile de 44 px */
 .coco-send:hover:not(:disabled) { filter: brightness(1.08); }
 .coco-send:disabled { opacity: .45; cursor: default; }
 .coco-send.stop { background: var(--danger-solid, #c04343); }
-.coco-under { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 2px 0; }
-.coco-privacy { margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.4; }
+.coco-under { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 12px; margin: 6px 2px 0; }
+.coco-privacy { flex: 1 1 240px; min-width: 0; margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.4; overflow-wrap: anywhere; }
 .coco-privacy a { color: var(--ink-2); }
 .coco-keys { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--ink-3); line-height: 1.4; white-space: nowrap; padding-top: 1px; }
 .coco-keys kbd { font: 600 10px var(--font-ui); padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); }
-@media (max-width: 1100px) { .coco-keys { display: none; } }
+@container coco (max-width: 560px) { .coco-keys { display: none; } }
 /* version web / sans modèle : pas de zone de saisie (l'écran d'état dit quoi faire) ; document vide : le champ reste, désactivé */
 .coco-body[data-step="noai"] ~ .coco-composer { display: none; }
 .coco-body[data-step="noai"] ~ .coco-composer .coco-mascot-wrap { display: none; }
 .coco-body[data-step="noai"] ~ .coco-composer, .coco-body[data-step="empty"] ~ .coco-composer { margin-top: 10px; }
 .coco-body[data-step="empty"] ~ .coco-composer .coco-mascot-wrap { display: none; }
+/* faible hauteur (fenêtre de 600 px, clavier du téléphone) : la mascotte laisse sa place au fil */
+@media (max-height: 560px) {
+  #cocopanel .coco-mascot-wrap { display: none; }
+  #cocopanel .coco-composer, #cocopanel[data-step="start"] .coco-composer { margin-top: 10px; }
+}
+
+/* ---------------- 3 bis. 1.64 : état de départ (conversation pas encore entamée) ----------------
+   Rien que l'essentiel, centré dans le panneau : une salutation d'une ligne, Coco posée au milieu du champ, le champ,
+   « Fiche de révision » et « Quiz » dessous (le même .coco-cards, déplacé dans le formulaire par coco.js), puis la mention
+   de confidentialité (toujours visible). Le fil reste dans la page, vide et replié (hauteur nulle, pas display: none :
+   c'est une région aria-live). À la première question, le formulaire glisse vers le bas (FLIP, coco.js). */
+#cocopanel[data-step="start"] .coco-body { flex: none; height: 0; min-height: 0; padding: 0; overflow: hidden; }
+.coco-hello { flex: none; margin: auto 14px 0; text-align: center; font: 650 clamp(15px, 4.2cqi, 19px)/1.3 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; animation: coco-in .3s ease-out both; }
+.coco-hello[hidden] { display: none; }
+#cocopanel[data-step="start"] .coco-composer { margin: 74px auto auto; width: min(100%, 640px); }
+#cocopanel[data-step="start"] .coco-mascot-wrap { right: calc(50% - 55px); width: 110px; }
+.coco-composer > .coco-cards { padding: 10px 0 0; justify-content: center; }
+#cocopanel[data-step="start"] .coco-under { justify-content: center; margin-top: 10px; }
+#cocopanel[data-step="start"] .coco-privacy { text-align: center; }
 @media (prefers-reduced-motion: reduce) {
+  .coco-hello { animation: none !important; }
+  .coco-mascot-wrap { transition: none; }
   .coco-mascot-wrap, .coco-mascot-wrap::before, .coco-mascot-wrap::after, #cocopanel.busy .coco-mascot-wrap, .coco-msg, .coco-empty, #cocopanel .coco-state, .coco-msg.streaming .coco-md::after { animation: none !important; }
   .coco-card, .coco-field, .coco-mascot { transition: none; }
 }

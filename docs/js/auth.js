@@ -112,6 +112,8 @@ window.AlixoAuth = (() => {
     'auth/user-cancelled': 'Connexion annulée.',
     'auth/popup-blocked': 'Le navigateur a bloqué la fenêtre de connexion : autorisez les pop-ups pour alixoapp.com, puis réessayez.',
     'auth/operation-not-allowed': 'Ce mode de connexion n’est pas activé sur le serveur d’Alixo (console Firebase › Authentication › Sign-in method).',
+    /* 1.64.0 : même cause vue du client quand le fournisseur (connexion anonyme comprise) ou la création de compte est fermé côté console */
+    'auth/admin-restricted-operation': 'Ce mode de connexion n’est pas activé sur le serveur d’Alixo (console Firebase › Authentication › Sign-in method).',
     'auth/unauthorized-domain': 'Ce site n’est pas autorisé pour la connexion (console Firebase › Authentication › Settings › Authorized domains).',
     /* 1.63 : la connexion avec Apple n'est plus proposée — un compte créé avec Apple se retrouve par « Mot de passe oublié ? » */
     'auth/account-exists-with-different-credential': 'Un compte existe déjà avec cet e-mail par un autre mode de connexion : connectez-vous avec votre adresse e-mail et votre mot de passe (« Mot de passe oublié ? » si vous n’en avez pas encore défini).',

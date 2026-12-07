@@ -34,7 +34,7 @@ const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.63.0';
+const ALIXO_VERSION = '1.64.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -531,8 +531,6 @@ function openDoc(id) {
   $('#pp-pill').hidden = !planCollapsed;
   syncRightPanelClass();
   syncViewerToDoc(d);
-  $('#doc-prof').value = d.prof || '';
-  $('#doc-prof').disabled = readOnly;
   applyDocFont();
   renderProfsList();
   setSaveStatus('saved');
@@ -573,7 +571,21 @@ function allPageBlocks(d, withTitles = true) {
   }
   return out;
 }
-const flatDoc = d => (docPages(d).length > 1 ? Object.assign({}, d, { blocks: allPageBlocks(d) }) : d);
+/* 1.64 : séance à plusieurs onglets aplatie pour l'export (Word, page web, PDF d'archive) — plus de paragraphe « Onglet « … » »
+   entre les onglets : seul ce que l'utilisateur a écrit sort. pageBreaks (Word, PDF d'archive) : chaque onglet suivant commence
+   sur une page neuve, comme dans le PDF de l'éditeur (pas dans la page web, où le bloc « Saut de page » s'afficherait en clair) */
+function flatDoc(d, pageBreaks) {
+  const pages = docPages(d);
+  if (pages.length < 2) return d;
+  if (!pageBreaks) return Object.assign({}, d, { blocks: allPageBlocks(d, false) });
+  const out = [];
+  pages.forEach((p, i) => {
+    const bl = p.id === d.page ? (d.blocks || []) : (p.blocks || []);
+    if (i && bl.length && out.length) out.push({ id: 'pg_' + p.id, type: 'pb' });
+    for (const b of bl) out.push(b);
+  });
+  return Object.assign({}, d, { blocks: out });
+}
 function pageOfBlock(d, bid) { for (const p of docPages(d)) { const bl = p.id === d.page ? d.blocks : p.blocks; if ((bl || []).some(b => b.id === bid)) return p.id; } return d.page; }
 function switchPage(pid, focusBlockId) {
   const d = doc(); if (!d) return;
@@ -786,7 +798,26 @@ function failUrlDoc() {
   toast('Ce lien ne mène à aucune séance de ce compte (supprimée, ou ouverte avec un autre compte)', { duration: 6000 });
   syncDocUrl();
 }
+/* 1.64 : dit à la fenêtre (Electron) ce qu'elle affiche — 'home' à l'accueil, sinon le type du document ou de la vue
+   ('cours', 'slides', 'sheet', 'board', 'quiz', 'pdf', 'file'). Avec plusieurs fenêtres Alixo ouvertes (« une fenêtre par
+   document »), Windows pose la pastille correspondante sur l'icône de la barre des tâches (main.js › window-kind).
+   N'émet qu'au changement ; les volets de la vue partagée et la fenêtre public n'ont pas de bouton à eux. */
+let lastWinKind = null;
+function syncWindowKind() {
+  if (!window.alixoDesktop || !alixoDesktop.setWindowKind || ALIXO_PANE || ALIXO_PRESENT) return;
+  try {   // docType et vtabKind sont déclarées plus bas : un appel très précoce ne doit rien casser
+    let kind = 'home';
+    if (currentDocId) {
+      if (isVTabId(currentDocId)) kind = vtabKind(currentDocId);
+      else { const d = findDoc(currentDocId); kind = d ? docType(d) : 'home'; }
+    }
+    if (kind === lastWinKind) return;
+    lastWinKind = kind;
+    alixoDesktop.setWindowKind(kind);
+  } catch { /* non bloquant */ }
+}
 function renderTabs() {
+  syncWindowKind();
   syncDocUrl();
   syncCloudSaveBtn();
   const bar = $('#tabbar'); if (!bar) return;
@@ -1096,18 +1127,8 @@ const vtabCrumbHTML = id => {
     `<span class="sep">›</span><span class="chip vt-crumb" title="${esc(vt.title || '')}">${vt.icon || ''}${esc(vt.title || 'Document')}</span>`;
 };
 
-/* professeur de la séance (en-tête de la feuille) */
-$('#doc-prof').addEventListener('input', e => {
-  const d = doc(); if (!d) return;
-  d.prof = e.target.value.trim(); d.updatedAt = Date.now(); save();
-});
-$('#doc-prof').addEventListener('change', e => rememberProf(e.target.value));
-$('#doc-prof').addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === 'Escape') {
-    e.preventDefault(); e.target.blur();
-    const d = doc(); if (e.key === 'Enter' && d && d.blocks.length) focusBlock(d.blocks[0].id, 'start');
-  }
-});
+/* 1.64 : plus de champ « Professeur » en tête de la feuille — la feuille ne porte que ce que l'utilisateur y écrit ; d.prof reste
+   dans le modèle (cartes de la bibliothèque, recherche, « Modifier le dossier » : js/folderedit.js) */
 
 /* ---------------- défilement de l'éditeur (barres fixes en haut) ---------------- */
 function editorTopInset() {
@@ -3231,16 +3252,15 @@ body { overflow: auto; background: #fff; padding: 40px 16px; }
 .block.li.cl .cbox { pointer-events: none; }
 .tbl .tcell:focus { box-shadow: none; }
 #blocks [data-ph]::before, #blocks .jref::before, #blocks .jval::before, #blocks figcaption::before, #blocks .qcite::before { content: none !important; }
-.exp-title { font-family: var(--font-serif); font-size: 28px; font-weight: 650; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 </style></head>
-<body><article id="doc"><h1 class="exp-title">${esc(d.titre || 'Sans titre')}</h1><div id="blocks">${body}</div></article>${exportWatermarked() ? `<div id="alixo-wm" class="wm-screen" aria-hidden="true">${WM_HTML}</div>` : ''}</body></html>`;
+<body class="alx-export"><article id="doc"><div id="blocks">${body}</div></article>${exportWatermarked() ? `<div id="alixo-wm" class="wm-screen" aria-hidden="true">${WM_HTML}</div>` : ''}</body></html>`;
 }
 
 const EXPORT_FORMATS = { alx: { label: 'Fichier Alixo (.alx)', ext: '.alx-docs' }, pdf: { label: 'PDF', ext: '.pdf' }, docx: { label: 'Word (.docx)', ext: '.docx' }, html: { label: 'Page web (.html)', ext: '.html' } };   // 1.35 : .alx (js/alx.js) — l'extension suit le type du document ; 1.40 : ordre du menu ⤓ (Alixo, PDF, Word, page web)
 
 /* génère le fichier d'une séance dans le format choisi dans les paramètres */
 async function exportDocFile(d0, fmt, css) {
-  const d = flatDoc(d0);
+  const d = flatDoc(d0, fmt === 'pdf' || fmt === 'docx');
   await preloadImages(d);
   if (fmt === 'pdf') return new Uint8Array(await (await AlixoExport.exportDocPdf(d)).arrayBuffer());
   if (fmt === 'alx') return new Uint8Array(await AlixoAlx.build(d0));   // le document entier (tous les onglets), pas la version aplatie
@@ -4399,7 +4419,8 @@ const SHORTCUT_GROUPS = [
   { name: 'Séances', keys: [
     [[['/']], 'Insérer un bloc (ligne vide)'], [[['F7']], 'Correction par IA'], [[['F8']], 'Alixo AI (Coco, quiz, fiche)'], [[['Ctrl', 'Alt', '1…6']], 'Niveau de titre (selon le plan)'],
     [[['Ctrl', '~molette']], 'Zoom (aussi présentations, tableurs)'], [[['Ctrl', '+'], ['Ctrl', '−']], 'Zoom avant / arrière'], [[['Ctrl', '0']], 'Zoom à 100 %'],
-    [[['F2']], 'Renommer l’onglet (onglets de la séance)'], [[['Maj', 'F10']], 'Menu de l’onglet'], [[['Alt', 'Maj', '←'], ['Alt', 'Maj', '→']], 'Déplacer l’onglet']] },
+    [[['F2']], 'Renommer l’onglet (onglets de la séance)'], [[['Maj', 'F10']], 'Menu de l’onglet'], [[['Alt', 'Maj', '←'], ['Alt', 'Maj', '→']], 'Déplacer l’onglet'],
+    [[['Maj', 'F10']], 'Actions de la fiche (dans une fiche)'], [[['F2']], 'Renommer la partie (dans une fiche)']] },
   { name: 'Présentations', keys: [[[['F5']], 'Présenter'], [[['Suppr']], 'Supprimer le bloc sélectionné']] },
   { name: 'Tableurs', keys: [[[['F2']], 'Modifier la cellule'], [[['Ctrl', '~flèches']], 'Bord de la zone remplie']] },
   { name: 'Quiz', keys: [[[['F5']], 'Tester le quiz']] },
@@ -5101,11 +5122,21 @@ Object.assign(AlixoMed.FICHES, {
   cycle: { name: 'Cycle / progression', ico: 'list', color: '#674ea7', head: 'Cycle (classe ou public, APSA)', spec: 'staps',
     fields: [['niveau', 'Niveau de départ'], ['objectifs', 'Objectifs du cycle'], ['situations', 'Situations d’apprentissage'], ['criteres', 'Critères de réussite'], ['eval', 'Évaluation'], ['differenciation', 'Différenciation']] },
   obs: { name: 'Observation / analyse de pratique', ico: 'clipboard', color: '#33658a', head: 'Situation observée', spec: 'staps',
-    fields: [['contexte', 'Contexte (public, lieu, durée)'], ['obs', 'Observations'], ['analyse', 'Analyse (réussites, difficultés)'], ['pistes', 'Pistes de régulation']] }
+    fields: [['contexte', 'Contexte (public, lieu, durée)'], ['obs', 'Observations'], ['analyse', 'Analyse (réussites, difficultés)'], ['pistes', 'Pistes de régulation']] },
+  /* 1.64.0 — droit : cas pratique (syllogisme). « duo » : majeure et mineure regroupées sous une partie « Raisonnement », en deux cartes (js/fiche.js) */
+  casprat: { name: 'Cas pratique', ico: 'clipboard', color: '#4a5fc1', dark: '#9fb0f0', head: 'Titre du cas, ou personne concernée', spec: 'droit',
+    fields: [['faits', 'Faits'], ['probleme', 'Problème de droit'], ['majeure', 'Majeure'], ['mineure', 'Mineure'], ['conclusion', 'Conclusion']],
+    ph: { faits: 'Les faits utiles, qualifiés juridiquement.', probleme: 'La question à résoudre, sous forme de question.',
+      majeure: 'Le texte ou la jurisprudence applicable, et ses conditions.', mineure: 'Chaque condition, confrontée aux faits du cas.', conclusion: 'La réponse à la question posée.' },
+    duo: { k: 'rais', label: 'Raisonnement', hint: 'la règle, puis son application aux faits', keys: ['majeure', 'mineure'],
+      hints: { majeure: 'la règle de droit', mineure: 'l’application aux faits' } } }
 });
 const JURIS_FIELDS = [['faits', 'Faits'], ['probleme', 'Problème'], ['solution', 'Solution'], ['portee', 'Portée']];
 /* fiches structurées : la fiche d'arrêt (droit) et les fiches Santé partagent la même mécanique (champ titre + grille de champs) */
-const JURIS_DEF = { name: 'Fiche d’arrêt', ico: 'scale', color: '#8c4351', head: 'Cass. civ. 1re, 12 juill. 2023, n° 22-14.081', fields: JURIS_FIELDS };
+const JURIS_DEF = { name: 'Fiche d’arrêt', ico: 'scale', color: '#8c4351', dark: '#d99aa8', head: 'Cass. civ. 1re, 12 juill. 2023, n° 22-14.081', fields: JURIS_FIELDS,
+  ph: { faits: 'Qui, quoi, quand ? Seulement les faits utiles.', probleme: 'La question de droit posée aux juges, sous forme de question.', solution: 'Ce que la juridiction décide, et sur quel fondement.', portee: 'Arrêt de principe ou d’espèce ? Ce qu’il change, ce qu’il confirme.' } };   // 1.64.0 : teinte du thème sombre et aide-mémoire de chaque partie (js/fiche.js)
+/* 1.64.0 : parties d'une fiche à plat ([{ k, lab }] : duo développé, renommages et parties ajoutées compris) — exports (js/export.js) */
+const ficheRows = b => (window.AlixoFicheBlock ? AlixoFicheBlock.rows(b) : ficheDef(b).fields.map(([k, lab]) => ({ k, lab })));
 const isFiche = b => !!b && (b.type === 'juris' || b.type === 'fiche');
 function ficheDef(b) {
   if (!b) return JURIS_DEF;
@@ -5118,10 +5149,10 @@ const TEXT_TYPES = ['p', 'h', 'li', 'quote', 'callout'];
 const falStyle = (b, k) => (b && b.fal && ['left', 'center', 'right', 'justify'].includes(b.fal[k]) ? ` style="text-align:${b.fal[k]}"` : '');   // 1.51 : valeur validée, jamais interpolée telle quelle
 const MULTILINE_TYPES = ['callout', 'quote'];          // Entrée = saut de ligne dans le bloc
 const OBJECT_TYPES = ['formula', 'graph', 'table', 'img', 'draw', 'scan', 'chart', 'score', 'mcalc', 'timer', 'hr', 'pb', 'tree', 'toc', 'docref', 'timeline', 'linkbtn'];   // 1.43 : + 'docref' (bloc « Document ») ; 1.51 : + 'timeline' (frise chronologique, js/timeline.js) ; 1.52 : + 'linkbtn' (bouton de lien) ; 1.56.0 : + 'scan' (document scanné, js/scan.js)
-const BLOCK_PROPS = ['gen', 'text', 'level', 'st', 'ct', 'src', 'gtype', 'params', 'fields', 'lt', 'ind', 'done', 'iid', 'nw', 'nh', 'w', 'align', 'crop', 'cap', 'alt', 'rows', 'head', 'widths', 'bg', 'al', 'ta', 'shapes', 'h', 'cite', 'fk', 'ck', 'title', 'labels', 'series', 'opts', 'sk', 'vals', 'mode', 'secs', 'label', 'cards', 'root', 'spans', 'ref', 'kind', 'events', 'dir', 'fx', 'o', 'color', 'icon', 'size', 'url', 'orient'];   // 1.51 : + frise (events, dir) et retouches d'image (fx, o — js/imgtools.js) ; 1.52 : + bouton de lien (color, icon, size, url), gen (bloc écrit par Coco) ; 1.56.0 : + orient (document scanné)
+const BLOCK_PROPS = ['gen', 'text', 'level', 'st', 'ct', 'src', 'gtype', 'params', 'fields', 'parts', 'lt', 'ind', 'done', 'iid', 'nw', 'nh', 'w', 'align', 'crop', 'cap', 'alt', 'rows', 'head', 'widths', 'bg', 'al', 'ta', 'shapes', 'h', 'cite', 'fk', 'ck', 'title', 'labels', 'series', 'opts', 'sk', 'vals', 'mode', 'secs', 'label', 'cards', 'root', 'spans', 'ref', 'kind', 'events', 'dir', 'fx', 'o', 'color', 'icon', 'size', 'url', 'orient'];   // 1.51 : + frise (events, dir) et retouches d'image (fx, o — js/imgtools.js) ; 1.52 : + bouton de lien (color, icon, size, url), gen (bloc écrit par Coco) ; 1.56.0 : + orient (document scanné)
 /* « atomes » non éditables dans le texte : références d'articles, items LiSA, résultats de calcul, liens, rangs */
-const ATOM_SEL = '.refart, .calc-res, .lnk, .rtag';
-const ATOM_RE = /<img|refart|calc-res|class="lnk"|rtag/;
+const ATOM_SEL = '.refart, .calc-res, .lnk, .rtag, .aico';   // 1.64.0 : + icône en ligne (« /icon », js/inlineicon.js)
+const ATOM_RE = /<img|refart|calc-res|class="lnk"|rtag|class="aico"/;
 /* paragraphe vide (sans texte ni atome) */
 /* bloc « cartes » : 3 par ligne, chacune avec un titre et un texte */
 const cardsOf = b => (Array.isArray(b.cards) && b.cards.length ? b.cards : [{ t: '', x: '' }, { t: '', x: '' }, { t: '', x: '' }]).map(c => ({ t: c && c.t || '', x: c && c.x || '' }));
@@ -5140,7 +5171,7 @@ function repairHilite(html) {
   if (!html || html.indexOf('background') < 0) return html;
   const t = document.createElement('div'); t.innerHTML = html;
   let changed = false;
-  t.querySelectorAll('span[style*="background"]').forEach(sp => {
+  t.querySelectorAll('span[style*="background"]:not(.aico)').forEach(sp => {   // 1.64.0 : pas l'icône en ligne (son fond et son encre sont gérés par js/inlineicon.js)
     const bg = sp.style.backgroundColor; if (!bg || bg === 'transparent') return;
     if (sp.style.color && (sameColor(sp.style.color, bg) || /^(inherit|initial|unset|currentcolor)$/i.test(sp.style.color))) { sp.style.color = contrastInk(bg); sp.dataset.autoInk = '1'; changed = true; }
   });
@@ -5301,14 +5332,8 @@ function blockHTML(b, numMap) {
       return window.AlixoScan ? AlixoScan.blockHTML(b, MV_HANDLE) : `<div class="block scan unreadable" data-id="${esc(b.id)}" contenteditable="false">${MV_HANDLE}<div class="scan-wrap">Document scanné</div></div>`;
     case 'juris':
     case 'fiche': {
-      const f = b.fields || {}, def = ficheDef(b);
-      const old = def.fields.find(([k]) => k === 'annee'); // recommandation : année ancienne signalée
-      const year = old && f.annee ? parseInt(stripTags(f.annee), 10) : 0;
-      const badge = year && new Date().getFullYear() - year >= 5 ? `<span class="jbadge" contenteditable="false" title="Recommandation de plus de 5 ans : vérifier qu’elle est toujours en vigueur">ancienne</span>` : '';
-      const timer = def.timer ? `<button class="jtimer" contenteditable="false" data-tstart="${def.timer}" type="button" title="Lancer un compte à rebours de ${Math.round(def.timer / 60)} min" aria-label="Lancer un compte à rebours de ${Math.round(def.timer / 60)} min">${AlixoIcons.svg('hourglass')}<span>${Math.round(def.timer / 60)} min</span></button>` : '';   // 1.52 : icône SVG (plus d'émoji)
-      return `<div class="block ${b.type === 'juris' ? 'juris' : 'fiche juris'}" data-id="${esc(b.id)}"${b.type === 'fiche' ? ` data-fk="${esc(b.fk || 'patho')}" style="--fc:${def.color}"` : ''}>
-        <div class="juris-head"><span class="jico" contenteditable="false">${AlixoIcons.svg(def.ico)}</span>${b.type === 'fiche' ? `<span class="jkind" contenteditable="false">${esc(def.name)}</span>` : ''}<div class="jref${f.ref ? '' : ' is-blank'}" data-f="ref" data-ph="${esc(def.head)}"${falStyle(b, 'ref')}>${f.ref || '<br>'}</div>${badge}${timer}</div>
-        <div class="juris-grid">${def.fields.map(([k, lab]) => `<div class="jlabel" contenteditable="false">${lab}</div><div class="jval${f[k] ? '' : ' is-blank'}" data-f="${k}"${falStyle(b, k)}>${f[k] || '<br>'}</div>`).join('')}</div></div>`;
+      /* 1.64.0 : gabarit commun des fiches (parties renommables, ajout, suppression) — js/fiche.js */
+      return AlixoFicheBlock.blockHTML(b, { readOnly });
     }
     case 'chart': {
       const t = ownOf(AlixoCharts.TYPES, b.ck) ? b.ck : 'bar';
@@ -5893,11 +5918,10 @@ function normalizeDom() {
         }
       });
     } else if (type === 'juris' || type === 'fiche') {
-      const def = ficheDef(type === 'fiche' ? { type, fk: el.dataset.fk } : { type });
-      if (!el.querySelector('.jref')) { const h = el.querySelector('.juris-head'); if (h) h.insertAdjacentHTML('beforeend', '<div class="jref" data-f="ref"></div>'); }
-      const grid = el.querySelector('.juris-grid');
-      if (grid) for (const [k, lab] of def.fields) if (!grid.querySelector(`.jval[data-f="${k}"]`)) grid.insertAdjacentHTML('beforeend', `<div class="jlabel" contenteditable="false">${lab}</div><div class="jval" data-f="${k}"></div>`);
       if (!el.querySelector('.juris-head') && !el.querySelector('.juris-grid')) { el.remove(); changed = true; continue; }
+      /* 1.64.0 : les champs attendus sont ceux des parties du bloc (b.parts, js/fiche.js), plus ceux de la définition : une
+         partie supprimée ne revient pas à la première frappe. Fiche abîmée par une opération native → relue puis redessinée. */
+      if (AlixoFicheBlock.repair(el, getBlock(el.dataset.id))) changed = true;
     }
     if (type === 'quote' && !el.querySelector(':scope > .qcite')) el.insertAdjacentHTML('beforeend', '<div class="qcite" data-f="cite" data-ph="— Auteur, œuvre, année"><br></div>');
     const id = el.dataset.id;
@@ -5929,7 +5953,7 @@ function syncAllFromDom() {
       const f = el.querySelector(':scope > .btxt'); b.text = f ? cleanHTML(f.innerHTML) : '';
       if (b.type === 'quote') { const q = el.querySelector(':scope > .qcite'); const c = q ? cleanHTML(q.innerHTML) : ''; if (c) b.cite = c; else delete b.cite; }
     }
-    else if (isFiche(b)) { b.fields = b.fields || {}; el.querySelectorAll('.jref, .jval').forEach(f => { b.fields[f.dataset.f] = cleanHTML(f.innerHTML); }); }
+    else if (isFiche(b)) { b.fields = b.fields || {}; el.querySelectorAll('.jref, .jval').forEach(f => { if (AlixoFicheBlock.fieldKey(f.dataset.f)) b.fields[f.dataset.f] = cleanHTML(f.innerHTML); }); }
     else if (b.type === 'table') { el.querySelectorAll('.tcell').forEach(c => { const r = +c.dataset.r, k = +c.dataset.c; if (b.rows && b.rows[r] && k < b.rows[r].length) b.rows[r][k] = c.innerHTML.replace(/\u200B/g, ''); }); }
     else if (b.type === 'img') { const fc = el.querySelector('figcaption'); if (fc) b.cap = cleanHTML(fc.innerHTML); }
     else if (b.type === 'tree') treeSyncFromDom(b, el);
@@ -6945,6 +6969,7 @@ if (window.AlixoSanitize) AlixoSanitize.configure({
   graphs: Object.keys(AlixoGraphs.TYPES),
   numStyles: Object.keys(NUM_STYLES),
   linkKinds: Object.keys(LBTN_KINDS), icons: Object.keys(AlixoIcons.ICONS),   // 1.52 : bouton de lien (cibles et icônes connues)
+  iconSvg: n => AlixoIcons.svg(n),   // 1.64.0 : icône en ligne (.aico) — le dessin vient toujours de la banque, jamais du contenu reçu
   normShape: (s, fb) => (window.AlixoDraw && AlixoDraw.normShape ? AlixoDraw.normShape(s, fb) : null),   // draw.js est chargé après app.js ; 1.56.0 : fb = identifiant de secours stable (co-édition)
   tidy: cleanHTML   // 1.56.0 : forme relue depuis l'écran (AlixoSanitize.doc, point fixe de la co-édition)
 });
@@ -7465,6 +7490,8 @@ blocksEl.addEventListener('keydown', e => {
 
   /* --- champ d'une fiche d'arrêt --- */
   if (f && f.matches('.jref, .jval')) {
+    /* 1.64.0 : Maj+F10 ou la touche Menu ouvre le menu « … » de la fiche (Tab passe de champ en champ et n'atteint pas le bouton) */
+    if (!readOnly && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) { e.preventDefault(); AlixoFicheBlock.act(b.id, 'more', bl.querySelector('.jmore')); return; }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const fields = [...bl.querySelectorAll('.jref, .jval')];
@@ -7481,9 +7508,15 @@ blocksEl.addEventListener('keydown', e => {
       if (tgt) focusField(tgt, e.shiftKey ? 'end' : 'start');
       return;
     }
-    if (e.key === 'Backspace' && !mod && caretAtStart(f) && f.classList.contains('jref') && !stripTags(bl.textContent).trim()) {
+    /* 1.64.0 : le vide se juge sur les champs (bl.textContent contenait aussi les libellés : la fiche vide ne se retirait jamais) */
+    if (e.key === 'Backspace' && !mod && !e.altKey && caretAtStart(f) && f.classList.contains('jref') && [...bl.querySelectorAll('.jref, .jval')].every(isBlankField)) {
       // fiche entièrement vide : Retour arrière la retire
       e.preventDefault(); deleteObj(b.id); return;
+    }
+    /* 1.64.0 : Retour arrière dans le contenu VIDE d'une partie → la partie est supprimée (les deux cartes d'un duo doivent être
+       vides). Jamais sur une touche maintenue : effacer un texte d'une longue pression ne supprime pas la partie dans la foulée. */
+    if (e.key === 'Backspace' && !mod && !e.altKey && !e.shiftKey && !e.repeat && !readOnly && f.classList.contains('jval') && getSelection().isCollapsed && AlixoFicheBlock.partBlank(f)) {
+      e.preventDefault(); AlixoFicheBlock.removePartOf(f); return;
     }
     return;
   }
@@ -7996,7 +8029,7 @@ $('#doc').addEventListener('click', e => {
    double-clic sous le dernier bloc (« next <= 0 ») : depuis la vue par pages, qui remplit le bas de la page, il ne faisait
    plus rien. On raisonne sur la géométrie : le point doit être hors de tout bloc. */
 $('#docwrap').addEventListener('dblclick', e => {
-  if (e.target.closest('#blocks > .block, #doc-meta, #pg-head, #day-banner, #page-tabs, button, input, a')) return;
+  if (e.target.closest('#blocks > .block, #pg-head,#day-banner, #page-tabs, button, input, a')) return;
   if (!doc()) return;
   const els = $$('#blocks > .block').filter(x => x.offsetParent !== null);
   const y = e.clientY;
@@ -8143,6 +8176,8 @@ blocksEl.addEventListener('keydown', e => {
 }, true);
 /* 1.51 : bloc « Frise chronologique » — clics sur les outils et clavier des champs (js/timeline.js) */
 if (window.AlixoTimeline) AlixoTimeline.init(blocksEl);
+/* 1.64.0 : fiches (fiche d'arrêt, cas pratique, fiches par filière) — menu « … », renommage et ajout de parties (js/fiche.js) */
+if (window.AlixoFicheBlock) AlixoFicheBlock.init(blocksEl);
 
 /* ---------------- interactions graphiques ---------------- */
 blocksEl.addEventListener('click', e => {
@@ -8237,7 +8272,7 @@ function deleteObj(id) {
   if (b.type === 'timer') stopTimerBlock(b.id);
   /* 1.51 : la frise se supprime d'un bouton toujours visible au doigt — annulation proposée dans le message (pas de Ctrl+Z sur un téléphone) */
   if (b.type === 'timeline') { toast('Frise supprimée', { action: 'Annuler', onAction: () => undoEdit() }); return; }
-  toast(`${{ img: 'Image', graph: 'Graphique', formula: 'Formule', table: 'Tableau', juris: 'Fiche d’arrêt', fiche: 'Fiche', draw: 'Dessin', chart: 'Graphique', score: 'Score', mcalc: 'Calculateur', timer: 'Minuteur', tree: 'Arbre', hr: 'Séparateur', cards: 'Cartes', timeline: 'Frise', linkbtn: 'Bouton de lien', scan: 'Document scanné' }[b.type] || 'Bloc'} supprimé${b.type === 'img' || b.type === 'formula' || b.type === 'fiche' || b.type === 'timeline' ? 'e' : ''} — Ctrl+Z pour annuler`);
+  toast(`${{ img: 'Image', graph: 'Graphique', formula: 'Formule', table: 'Tableau', juris: 'Fiche d’arrêt', fiche: 'Fiche', draw: 'Dessin', chart: 'Graphique', score: 'Score', mcalc: 'Calculateur', timer: 'Minuteur', tree: 'Arbre', hr: 'Séparateur', cards: 'Cartes', timeline: 'Frise', linkbtn: 'Bouton de lien', scan: 'Document scanné' }[b.type] || 'Bloc'} supprimé${b.type === 'img' || b.type === 'formula' || b.type === 'fiche' || b.type === 'juris' || b.type === 'timeline' ? 'e' : ''} — Ctrl+Z pour annuler`);
 }
 document.addEventListener('pointerdown', e => {
   if (objSel && !e.target.closest('#blocks, #toolbar, #popover, #aipanel, #mathpanel, #drawpanel, #ctxmenu, #imgbar, #scanbar')) clearObjSel();   // 1.50 : + #drawpanel (un ancien bloc Dessin se règle dans le panneau) ; 1.56.0 : + #scanbar (mini-barre du document scanné)
@@ -8475,7 +8510,7 @@ function afterFmt() {
   const f = activeField();
   // surlignage : encre lisible sur le fond choisi (clair ou sombre), sans écraser une couleur de texte choisie
   const host = f && f.isContentEditable ? f.closest('[contenteditable="true"]') : blocksEl;
-  if (host) host.querySelectorAll('span[style*="background-color"]').forEach(s => {
+  if (host) host.querySelectorAll('span[style*="background-color"]:not(.aico)').forEach(s => {   // 1.64.0 : pas l'icône en ligne (forme canonique écrite par js/inlineicon.js)
     const bg = s.style.backgroundColor;
     if (!bg || bg === 'transparent') { s.style.color = s.dataset.autoInk ? '' : s.style.color; delete s.dataset.autoInk; if (!s.getAttribute('style')) s.removeAttribute('style'); return; }
     /* 1.21 : « inherit » (couleur de texte « Automatique ») ou une encre identique au fond (cours enregistrés
@@ -9425,6 +9460,7 @@ const SLASH_ITEMS = [
   { id: 'c-arret', icon: 'scale', name: 'Encadré Arrêt de principe', kw: 'arret jurisprudence', spec: 'droit' },
   { id: 'c-controverse', icon: 'message-circle', name: 'Encadré Controverse', kw: 'doctrine controverse', spec: 'droit' },
   { id: 'juris', icon: 'gavel', name: 'Fiche d’arrêt', sub: 'Faits, problème, solution, portée', kw: 'jurisprudence fiche arret cassation', spec: 'droit' },
+  { id: 'f-casprat', icon: 'clipboard', name: 'Cas pratique', sub: 'Faits, problème de droit, majeure et mineure, conclusion', kw: 'cas pratique syllogisme majeure mineure consultation', spec: 'droit' },   // 1.64.0
   { id: 'refart', icon: 'link', name: 'Référence d’article', sub: 'art. 1240 C. civ. → lien Légifrance, au milieu d’une phrase', kw: 'article code legifrance reference', spec: 'droit', inline: true },
   { sect: 'Santé', spec: 'sante' },
   { id: 'item', icon: 'bookmark', name: 'Item LiSA', sub: 'Numéro (1–367), intitulé, rang — au milieu d’une phrase', kw: 'item lisa r2c programme edn ic', spec: 'sante', inline: true },
@@ -9482,6 +9518,7 @@ const SLASH_ITEMS = [
   { id: 'scan', icon: 'scan', name: 'Scanner un document', sub: 'Photographiez une feuille avec le téléphone : elle occupe une page entière, à annoter au stylo et aux formes', kw: 'scan scanner numeriser document feuille copie page telephone photo annoter', desk: true },   // 1.56.0 : document scanné (js/scan.js) — pas sur téléphone (desk)
   { id: 'draw', icon: 'pen-line', name: 'Dessin', sub: 'Panneau d’objets à glisser sur le document : formes, flèches, texte, main levée', kw: 'dessin dessiner schema forme fleche croquis rectangle cercle texte objet' },
   { id: 'link', icon: 'link', name: 'Lien', sub: 'Adresse web cliquable dans le texte, avec QR code dans le PDF', kw: 'lien url site web adresse', inline: true },
+  { id: 'icon', icon: 'star', name: 'Icône', sub: 'Petite icône dans le texte, devant ou derrière un mot — clic pour la couleur et le fond', kw: 'icone icon pictogramme symbole', inline: true },   // 1.64.0 (js/inlineicon.js)
   { id: 'timer', icon: 'clock', name: 'Minuteur', sub: 'Compte à rebours ou chronomètre dans le cours', kw: 'minuteur chrono chronometre compte a rebours timer temps', },
   { id: 'tree', icon: 'wave', name: 'Arbre', sub: 'Arborescence : racine, branches, feuilles (plan, arbre de décision, généalogie, organigramme)', kw: 'arbre arborescence hierarchie organigramme decision branches noeud genealogique schema' },
   { id: 'cards', icon: 'layers', name: 'Cartes', sub: '3 cartes par ligne, chacune avec un titre et un texte (notions, acteurs, étapes…)', kw: 'cartes carte grille vignettes tuiles colonnes trois 3' },
@@ -9660,6 +9697,7 @@ function applySlash(sid) {
   if (sid === 'item') { restore(); openItemPopover(bid); return; }
   if (sid === 'rangA' || sid === 'rangB') { restore(); insertHTMLAtCtx(inlineCtx || captureInsertCtx(), rangTagHTML(sid.slice(-1)) + '&nbsp;', bid); return; }
   if (sid === 'link') { restore(); openLinkPopover({}); return; }
+  if (sid === 'icon') { restore(); if (window.AlixoInlineIcon) AlixoInlineIcon.openPicker(inlineCtx || captureInsertCtx(), bid); return; }   // 1.64.0
   if (sid === 'calc') { restore(); openCalculator(bid); return; }
 
   /* --- blocs : paragraphe vide → transformé sur place ; sinon le bloc s'insère au curseur (le texte est découpé) --- */
@@ -10238,7 +10276,7 @@ function syncFieldToModel(b, f) {
   if (f.classList.contains('btxt')) b.text = f.innerHTML;
   else if (f.classList.contains('tcell')) { if (b.rows && b.rows[+f.dataset.r]) b.rows[+f.dataset.r][+f.dataset.c] = f.innerHTML; }
   else if (f.classList.contains('cd-t') || f.classList.contains('cd-x')) { const i = [...f.closest('.cards-grid').children].indexOf(f.closest('.card-item')); b.cards = cardsOf(b); if (b.cards[i]) b.cards[i][f.classList.contains('cd-t') ? 't' : 'x'] = f.innerHTML; }
-  else { b.fields = b.fields || {}; b.fields[f.dataset.f] = f.innerHTML; }
+  else if (AlixoFicheBlock.fieldKey(f.dataset.f)) { b.fields = b.fields || {}; b.fields[f.dataset.f] = f.innerHTML; }   // clé contrôlée, comme AlixoFicheBlock.pull
 }
 function insertLinkAtCtx(url, label) {
   const ctx = linkCtx; linkCtx = null;
@@ -12689,16 +12727,15 @@ function opaqueOnWhite(c) {
 function prepareForPrint() {
   renderBlocks();   // état à jour (QR codes des liens, notes…)
   if (pagesActive()) paginate(true);   // 1.23 : les sauts de page de l'écran sont forcés dans le PDF (.pg-first)
-  // plusieurs onglets : les autres onglets sont ajoutés à la suite, avec leur titre
+  // plusieurs onglets : les autres onglets sont ajoutés à la suite ; 1.64 : sans leur nom (rien que l'utilisateur n'ait écrit)
   const dd = doc();
   if (dd && docPages(dd).length > 1) {
     const numMapAll = computeNumbers(allPageBlocks(dd, false));
-    blocksEl.insertAdjacentHTML('afterbegin', `<div class="print-pgtitle" contenteditable="false">${esc(curPage(dd).titre || '')}</div>`);
     for (const p of docPages(dd)) {
       if (p.id === dd.page) continue;
-      // 1.57.1 : titre dans un .ph-tab, la même boîte que l'en-tête #pg-head de l'onglet en vue par pages ; blockOuterHTML :
-      // avec les QR codes des liens, comme dans l'onglet ouvert
-      blocksEl.insertAdjacentHTML('beforeend', `<div class="print-pgtitle print-pgbreak" contenteditable="false"><div class="ph-tab">${esc(p.titre || '')}</div></div>` + (p.blocks || []).map(b => blockOuterHTML(b, numMapAll)).join(''));
+      // .print-pgbreak : marqueur vide, de hauteur nulle, qui ouvre la page de l'onglet suivant (paginateNow s'en sert : info[k].tab) ;
+      // blockOuterHTML : avec les QR codes des liens, comme dans l'onglet ouvert
+      blocksEl.insertAdjacentHTML('beforeend', `<div class="print-pgtitle print-pgbreak" contenteditable="false"></div>` + (p.blocks || []).map(b => blockOuterHTML(b, numMapAll)).join(''));
     }
   }
   const root = document.documentElement, theme = root.dataset.theme;
@@ -12777,9 +12814,9 @@ const PG_H = 986;      // hauteur utile d'une page imprimée (px CSS) : A4 297 m
 const PG_SAFE = 8;     // la page écran est un peu plus courte : jamais de débordement dans le PDF (arrondis, polices)
 const PG_BAND = 26;    // bande grise entre deux pages (px rendus)
 /* règles d'impression qui changent la hauteur d'un bloc : sans aucun de ces éléments, la mesure à l'écran suffit */
-const PG_PROBE_SEL = '.lnk-print, .block.quote > .qcite.is-blank, .block.timeline, .block.li.cl';
+const PG_PROBE_SEL = '.lnk-print, .block.quote > .qcite.is-blank, .block.timeline, .block.li.cl, .block.juris';   // 1.64.0 : + fiches — imprimées sans boutons, sans titre ni partie vide, sans ligne d'ajout : leur hauteur imprimée diffère de l'écran
 /* éléments insécables quand un bloc plus haut qu'une page se coupe (en plus des lignes de texte) */
-const PG_UNIT_SEL = 'tr, img, svg, canvas, video, iframe, hr, .card-item, .tml-ev, .graph-card, .katex-display';
+const PG_UNIT_SEL = 'tr, img, svg, canvas, video, iframe, hr, .card-item, .tml-ev, .graph-card, .katex-display, .jrow';   // 1.64.0 : + partie d'une fiche
 let pgSig = '', pgRaf = 0, pgObs = null, pgMut = null;
 const pgSeen = new Set();   // blocs suivis par pgObs (voir pgWatch)
 const pagesActive = () => document.body.classList.contains('pages-mode');
@@ -12822,19 +12859,17 @@ function schedulePaginate(reset) {
   if (pgRaf) return;
   pgRaf = requestAnimationFrame(() => { pgRaf = 0; paginate(); });
 }
-/* en-tête de la page 1 (titre, dossier, professeur, date, onglet) : le même que celui du PDF */
-function renderPgHead(d) {
+/* en-tête de la page 1 : vide — 1.38 : plus de titre ni de date ; 1.64 : plus de nom d'onglet non plus (la feuille et le PDF ne
+   portent que ce que l'utilisateur a écrit). L'élément reste : paginateNow lit sa hauteur (nulle) */
+function renderPgHead() {
   let h = $('#pg-head');
   if (!h) { h = document.createElement('div'); h.id = 'pg-head'; h.contentEditable = 'false'; $('#doc').insertBefore(h, blocksEl); }
-  /* 1.38 : plus de titre ni de date en tête de la page 1 ; seul le nom de l'onglet reste, quand la séance en a plusieurs */
-  const tabs = docPages(d);
-  const html = tabs.length > 1 ? `<div class="ph-tab">${esc((curPage(d) || {}).titre || '')}</div>` : '';
-  if (h.innerHTML !== html) h.innerHTML = html;
-  h.classList.toggle('ph-empty', !html);
+  if (h.innerHTML) h.innerHTML = '';
+  h.classList.add('ph-empty');
   return h;
 }
-/* éléments paginés : les blocs ; pendant l'impression d'une séance à plusieurs onglets (prepareForPrint), aussi le titre de
-   chaque onglet suivant, qui ouvre une page */
+/* éléments paginés : les blocs ; pendant l'impression d'une séance à plusieurs onglets (prepareForPrint), aussi le marqueur vide
+   de chaque onglet suivant, qui ouvre une page */
 /* blocs masqués (.day-hidden : filtre par jour du Plan, filtre de rang) : sans boîte, ils ne sont sur aucune page — gardés, leur
    rectangle nul donnait des marges de plusieurs pages et des sauts posés sur des blocs invisibles */
 const pgAllKids = () => [...blocksEl.children].filter(el => el.classList.contains('block') || el.classList.contains('print-pgbreak'));
@@ -12980,9 +13015,10 @@ function paginateNow(force, print) {
   const padTopP = probe ? parseFloat(getComputedStyle(docEl).paddingTop) * sp : padTop;
   let top0P = probe ? docEl.getBoundingClientRect().top + padTopP : top0;
   let P = measure(top0P);
-  // onglet suivant, à l'impression : sa page 1 est comptée comme dans sa propre vue, où l'en-tête #pg-head ne commence pas tout en
-  // haut de la page (le champ Professeur, #doc-meta, est au-dessus à l'écran)
-  const tabOff = head.offsetHeight ? Math.max(0, head.getBoundingClientRect().top - top0P) : 0;
+  // onglet suivant, à l'impression : sa page 1 est comptée comme dans sa propre vue, où les blocs ne commencent pas exactement
+  // en haut de la zone utile (filet de la feuille). 1.64 : #pg-head est vide et masqué (plus de nom d'onglet ni de champ
+  // Professeur au-dessus) — le décalage se lit sur #blocks
+  const tabOff = Math.max(0, blocksEl.getBoundingClientRect().top - top0P);
   const info = kids.map(el => ({ pb: el.classList.contains('pb'), scan: el.classList.contains('scan'), tab: el.classList.contains('print-pgbreak'), h: el.classList.contains('h') }));
   /* images habillées par le texte (blocs flottants) : une suite de flottants et le premier bloc dans le flux qui les suit (l'« ancre »)
      forment une unité, qui change de page d'un seul tenant — poussé seul, le flottant laissait les paragraphes suivants couler sous
@@ -13170,13 +13206,8 @@ async function exportPDF() {
   if (isSheetDoc(d)) { if (window.AlixoSheets) await AlixoSheets.exportPDF(); return; }
   if (isBoardDoc(d)) { if (window.AlixoBoard) await AlixoBoard.exportPDF(); return; }
   if (isQuizDoc(d)) { if (window.AlixoQuiz) await AlixoQuiz.exportPDF(); return; }
-  const numMap = computeNumbers(d.blocks);
-  const hs = d.blocks.filter(b => b.type === 'h');
-  // sommaire uniquement pour les cours longs (sinon il ajoutait une page inutile)
-  $('#print-summary').innerHTML = hs.length >= 6 && !d.blocks.some(b => b.type === 'toc')
-    ? `<h2>Sommaire</h2>` +
-      hs.map(b => `<div class="ps-item pl${b.level}"><span class="ptnum">${numMap[b.id]}</span><span>${esc(stripTags(b.text))}</span></div>`).join('')
-    : '';
+  // 1.64 : plus de « Sommaire » automatique en tête du PDF (la table des matières se pose dans le cours avec /table des matières)
+  $('#print-summary').innerHTML = '';
   preparePrintHead(d);
   const title = d.titre || 'Sans titre';
   document.title = title + ' — Alixo';
@@ -13197,7 +13228,7 @@ async function exportPDF() {
   try {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // laisse le thème clair s'appliquer
     await new Promise(r => setTimeout(r, 120));
-    pdf = await desk.printToPDF({ title, footer: `${title}` });
+    pdf = await desk.printToPDF({ title, footer: '' });   // 1.64 : pied de page « n / N » seul, sans le titre de la séance
   } catch (e) { err = e; }
   restore();
   exportWatermark(false);
@@ -15765,7 +15796,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Synchronisation fiabilisée : les bannières et les dossiers ne sont plus écrasés d’un appareil à l’autre, et les séances dont le dossier avait disparu reviennent à la racine de « Mes cours ». Le questionnaire de bienvenue est redessiné, et la connexion avec Apple n’est plus proposée.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Fiches d’arrêt redessinées et nouveau « Cas pratique » pour le droit, petites icônes à glisser dans le texte avec « /icon », Coco allégé sur le côté, et des séances qui n’affichent plus que ce que vous écrivez, à l’écran comme dans le PDF.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

@@ -14,7 +14,11 @@
 
    Même interface que window.AlixoShare (façade « guest ») : l'application
    ne distingue le visiteur que par AlixoShare.guest === true.
-   Test : scripts/v1590-lienpublic-test.js
+   1.64.0 : chaque étape de l'ouverture a un délai, et un échec est classé (classify) : consultation sans compte
+   indisponible, réseau, délai, trop de tentatives, lien introuvable, erreur inconnue (code affiché pour l'assistance).
+   Le compte anonyme ne survit ni à un échec ni à la fermeture de l'onglet (dropGuest : ticket puis compte supprimés), et une
+   connexion anonyme encore en vol est attendue avant toute nouvelle tentative ou ouverture de l'écran de connexion (settled).
+   Tests : scripts/v1590-lienpublic-test.js, scripts/v1640-lienpublic-erreurs-test.js
    ============================================================ */
 'use strict';
 
@@ -35,58 +39,142 @@ window.AlixoShareView = (() => {
   }
 
   let db = null, uid = '', installed = false;
-  /* lien en cours : { code, sid, meta, docs: Map(id → séance), files: Map(id → fiche), unsubs, status, opened, gotDocs, gotFiles, msg } */
+  /* lien en cours : { code, sid, meta, docs: Map(id → séance), files: Map(id → fiche), unsubs, status, opened, gotDocs, gotFiles, msg,
+     reason (cause de l'échec, voir classify), detail (code d'erreur affiché pour l'assistance), retry (avis gardé pendant « Réessayer ») } */
   let cur = null;
   const STATUS_LOADING = 'loading', STATUS_READY = 'ready', STATUS_INVALID = 'invalid', STATUS_REVOKED = 'revoked', STATUS_ERROR = 'error';
   /* 1.59.0 : lien créé avant la 1.59 (sharelinks/{code}.anon absent) : il ne s'ouvre qu'avec un compte */
   const STATUS_ACCOUNT = 'account';
+  /* 1.64.0 : la consultation sans compte est refusée par le service (connexion anonyme non activée, ticket refusé) : réessayer
+     n'y change rien, seul un compte ouvre le partage */
+  const STATUS_UNAVAILABLE = 'unavailable';
+  /* délai accordé à chaque étape de l'ouverture (connexion anonyme, ticket, lecture du lien) ; réglable pour les tests */
+  let stepTimeout = 15000;
+  const ERR_CODE_RE = /^[a-z0-9/_-]{1,60}$/i;
+  const MSG_UNKNOWN = 'Une erreur inattendue s’est produite. Réessayez ; si le problème persiste, écrivez à contact@alixoapp.com';
   /* information du visiteur (RGPD art. 13, DSA art. 16) : identifiant anonyme, responsabilité de l'auteur du partage, signalement */
-  const LEGAL_HTML = '<div class="po-hint shv-legal">Consultation sans compte : Alixo vous attribue un identifiant technique anonyme, sans nom ni e-mail, supprimé au plus tard 30 jours après. Le contenu est publié sous la responsabilité de la personne qui le partage. <a href="https://alixoapp.com/confidentialite.html#lien-sans-compte" target="_blank" rel="noopener">Confidentialité</a> · <a href="mailto:contact@alixoapp.com?subject=Signalement%20d%E2%80%99un%20contenu%20partag%C3%A9">Signaler un contenu</a></div>';
+  const LEGAL_HTML = '<div class="po-hint shv-legal">Consultation sans compte : pour ouvrir un lien, Alixo attribue au visiteur un identifiant technique anonyme, sans nom ni e-mail, supprimé au plus tard 30 jours après. Le contenu est publié sous la responsabilité de la personne qui le partage. <a href="https://alixoapp.com/confidentialite.html#lien-sans-compte" target="_blank" rel="noopener">Confidentialité</a> · <a href="mailto:contact@alixoapp.com?subject=Signalement%20d%E2%80%99un%20contenu%20partag%C3%A9">Signaler un contenu</a></div>';
+
+  /* ---------------- compte anonyme du visiteur ---------------- */
+  /* opérations encore en vol : connexions anonymes (une tentative abandonnée par within continue en arrière-plan) et suppressions
+     du compte anonyme. settled() attend leur règlement, au plus SETTLE_MAX ms (jamais plus que le délai d'une étape). */
+  const pending = new Set();
+  const SETTLE_MAX = 4000;
+  const track = p => { pending.add(p); const done = () => pending.delete(p); p.then(done, done); return p; };
+  function settled() {
+    if (!pending.size) return Promise.resolve();
+    return new Promise(resolve => { const t = setTimeout(resolve, Math.min(SETTLE_MAX, stepTimeout)); Promise.allSettled([...pending]).then(() => { clearTimeout(t); resolve(); }); });
+  }
+  const isGuest = u => !!u && u.isAnonymous === true;
+  /* tentative encore utile : en cours d'ouverture ou partage affiché */
+  const live = () => !!cur && (cur.status === STATUS_LOADING || cur.status === STATUS_READY);
+  /* connexion anonyme d'une tentative. Si elle n'aboutit qu'après l'abandon de la tentative (délai dépassé) : un compte est
+     connecté → on n'y touche pas ; une nouvelle tentative est en cours → elle reprendra ce visiteur ; sinon le compte anonyme,
+     devenu inutile, est supprimé. */
+  function signInGuest() {
+    const p = Promise.resolve().then(() => A.signInAnonymously());
+    track(p).then(() => { const u = A.user(); if (isGuest(u) && !live()) dropGuest(); }, () => {});
+    return p;
+  }
+  /* supprime le ticket puis le compte anonyme lui-même (RGPD : rien ne reste côté service) ; repli sur la déconnexion si la
+     suppression échoue. JAMAIS un compte non anonyme (contrôle strict, refait juste avant la suppression).
+     now : fermeture de l'onglet — tout part tout de suite, sans attendre la réponse du ticket. */
+  function dropGuest(now) {
+    const u = A.user();
+    if (!isGuest(u)) return Promise.resolve(false);
+    const id = u.uid;
+    if (uid === id) uid = '';
+    let ticket = Promise.resolve();
+    try { if (db && id) ticket = Promise.resolve(db.collection('linktickets').doc(id).delete()).catch(() => {}); } catch { /* hors ligne */ }
+    const del = async () => {
+      const c = A.user();
+      if (!isGuest(c) || c.uid !== id) return false;   // une vraie connexion a remplacé le visiteur : rien à défaire
+      try { if (typeof c.delete !== 'function') throw new Error('suppression indisponible'); await c.delete(); return true; }
+      catch (err) { console.warn('Share (lecteur, compte anonyme) :', (err && err.code) || err); try { A.signOutGuest(); } catch { /* déjà déconnecté */ } return false; }
+    };
+    return track(now ? del() : ticket.then(del));
+  }
+  /* écran de connexion : jamais tant qu'une connexion anonyme peut encore aboutir (elle remplacerait le compte tout juste ouvert) */
+  function toAuth(btn) {
+    if (!pending.size) { A.openAuthOverlay(); return; }
+    if (btn) { if (btn.disabled) return; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    settled().then(() => { if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); } A.openAuthOverlay(); });
+  }
 
   /* ---------------- ouverture ---------------- */
-  async function open(code) {
+  async function open(code, again) {
     code = String(code || '').trim();
     if (!available()) return false;
     if (!CODE_RE.test(code)) { toast('Ce lien de partage n’est pas valide'); return false; }
-    if (cur && cur.code === code && cur.status !== STATUS_INVALID && cur.status !== STATUS_ERROR) { AlixoApp.openSharedHome(); return true; }
+    if (cur && cur.code === code && cur.status !== STATUS_INVALID && cur.status !== STATUS_ERROR && cur.status !== STATUS_UNAVAILABLE) { AlixoApp.openSharedHome(); return true; }
     stop();
-    cur = { code, sid: '', meta: null, docs: new Map(), files: new Map(), unsubs: [], status: STATUS_LOADING, opened: false, gotDocs: false, gotFiles: false, msg: '', tm: null };
+    /* « Réessayer » : l'avis précédent reste affiché, bouton désactivé, le temps de la nouvelle tentative */
+    const retry = again === true && cur && cur.code === code && cur.status === STATUS_ERROR ? { msg: cur.msg, detail: cur.detail } : null;
+    const me = cur = { code, sid: '', meta: null, docs: new Map(), files: new Map(), unsubs: [], status: STATUS_LOADING, opened: false, gotDocs: false, gotFiles: false, msg: '', reason: '', detail: '', retry, tm: null };
     install();
     AlixoApp.openSharedHome();
+    let stage = 'auth';   // étape en cours : auth (connexion anonyme), ticket (linktickets/{uid}), link (sharelinks/{code})
     try {
       if (!db) db = firebase.firestore();
-      const cred = await A.signInAnonymously();
+      /* une tentative précédente (connexion anonyme en vol, compte en cours de suppression) se règle d'abord : jamais deux
+         connexions anonymes à la fois */
+      await settled();
+      if (cur !== me) return false;
+      const cred = await within(signInGuest());
+      if (cur !== me) return false;   // remplacé entre-temps
+      if (A.user() && !isGuest(A.user())) return false;   // un compte s'est connecté entre-temps : il n'écrit pas de ticket
       uid = (cred && cred.user && cred.user.uid) || (A.user() && A.user().uid) || '';
-      if (!uid || cur.code !== code) return false;
+      if (!uid) throw Object.assign(new Error('Connexion anonyme sans identifiant'), { code: 'alixo/no-uid' });
       /* le ticket d'abord : les règles de lecture du contenu le comparent au code du partage (ts : heure du serveur, exigée) */
-      await db.collection('linktickets').doc(uid).set({ code, ts: firebase.firestore.FieldValue.serverTimestamp() });
-      const s = await db.collection('sharelinks').doc(code).get();
-      if (!cur || cur.code !== code) return false;   // remplacé entre-temps
+      stage = 'ticket';
+      await within(db.collection('linktickets').doc(uid).set({ code, ts: firebase.firestore.FieldValue.serverTimestamp() }));
+      if (cur !== me) return false;
+      stage = 'link';
+      const s = await within(db.collection('sharelinks').doc(code).get());
+      if (cur !== me) return false;
       const l = s.exists ? s.data() : null;
-      if (!l || !OFF.safeId(l.sid)) { fail(STATUS_INVALID, ''); return false; }
+      if (!l || !OFF.safeId(l.sid)) { fail(STATUS_INVALID, '', 'notfound'); return false; }
       /* lien antérieur à la 1.59 (ou propriétaire n'ayant pas confirmé la consultation sans compte) : les règles refuseraient la
          lecture ; on n'écoute rien et on renvoie vers la connexion */
       if (l.anon !== true) { cur.sid = l.sid; fail(STATUS_ACCOUNT, ''); return false; }
-      cur.sid = l.sid;
+      cur.sid = l.sid; cur.retry = null;
       cur.meta = { sid: l.sid, title: str(l.title, 200) || 'Partage', owner: str(l.ownerPseudo, 24), role: 'read', kind: KINDS.includes(l.kind) ? l.kind : '', color: tint(), isOwner: false };
       listen();
       return true;
     } catch (err) {
-      console.error('Share (lecteur) :', err);
-      if (!cur || cur.code !== code) return false;
-      const c = String((err && err.code) || '');
-      if (c === 'auth/operation-not-allowed') fail(STATUS_ERROR, 'La consultation sans compte n’est pas activée sur le serveur d’Alixo (connexion anonyme). Connectez-vous pour ouvrir ce partage.');
-      else if (denied(err)) fail(STATUS_INVALID, '');
-      else fail(STATUS_ERROR, (err && err.code === 'unavailable') || !navigator.onLine ? 'Pas de connexion internet.' : 'Le service en ligne n’a pas répondu.');
+      console.error('Share (lecteur, étape ' + stage + ') :', err);
+      if (cur !== me) return false;
+      const k = classify(err, stage);
+      fail(k.status, k.msg, k.reason, k.detail);
       return false;
     }
   }
-  function fail(status, msg) { if (!cur) return; cur.status = status; cur.msg = msg || ''; clearTimeout(cur.tm); render(); }
+  /* une étape qui ne répond pas dans le délai lève { code: 'alixo/timeout' } (la connexion anonyme abandonnée reste suivie : signInGuest) */
+  function within(p) {
+    let t = null;
+    const late = new Promise((_, reject) => { t = setTimeout(() => reject(Object.assign(new Error('Délai dépassé'), { code: 'alixo/timeout' })), stepTimeout); });
+    return Promise.race([Promise.resolve(p), late]).finally(() => clearTimeout(t));
+  }
+  /* 1.64.0 : cause d'un échec de l'ouverture → { status, reason, msg, detail }. Seul le code de l'erreur est lu (jamais son message) */
+  function classify(err, stage) {
+    const c = String((err && err.code) || '').replace(/^firestore\//, '');
+    const of = (status, reason, msg, detail) => ({ status, reason, msg, detail: detail || '' });
+    if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation' || (c === 'permission-denied' && stage === 'ticket'))
+      return of(STATUS_UNAVAILABLE, 'unavailable', 'Ce partage ne peut pas s’ouvrir sans compte pour le moment. Connectez-vous ou créez un compte gratuit pour le consulter.');
+    if (c === 'permission-denied' && stage === 'link') return of(STATUS_INVALID, 'notfound', '');
+    if (c === 'auth/too-many-requests' || c === 'resource-exhausted') return of(STATUS_ERROR, 'throttled', 'Trop de tentatives. Réessayez dans quelques minutes.');
+    if (c === 'auth/network-request-failed' || c === 'unavailable' || !navigator.onLine) return of(STATUS_ERROR, 'network', 'Connexion impossible. Vérifiez votre connexion internet, ou désactivez votre bloqueur de publicité pour ce site, puis réessayez.');
+    if (c === 'alixo/timeout' || c === 'deadline-exceeded') return of(STATUS_ERROR, 'timeout', 'Le service met trop de temps à répondre. Réessayez dans un instant.');
+    const code = ERR_CODE_RE.test(c) ? c : '';
+    return of(STATUS_ERROR, 'unknown', code ? MSG_UNKNOWN + ' en indiquant le code d’erreur.' : MSG_UNKNOWN + '.', code);
+  }
+  /* échec : plus rien n'est écouté, et le compte anonyme éventuel (échec postérieur à la connexion) est supprimé avec son ticket */
+  function fail(status, msg, reason, detail) { if (!cur) return; stop(); cur.status = status; cur.msg = msg || ''; cur.reason = reason || ''; cur.detail = detail || ''; cur.retry = null; render(); dropGuest(); }
 
   /* ---------------- réception : docs et files du partage (jamais shares/{sid}, ni log, ni presence) ---------------- */
   function listen() {
     const ref = db.collection('shares').doc(cur.sid);
-    const onErr = err => { console.error('Share (lecteur, réception) :', err); if (denied(err)) { if (cur && cur.status === STATUS_LOADING && !cur.gotDocs && !cur.gotFiles) { stop(); fail(STATUS_ACCOUNT, ''); } else revoked(); } else fail(STATUS_ERROR, 'Impossible de charger ce partage.'); };
+    const onErr = err => { console.error('Share (lecteur, réception) :', err); if (denied(err)) { if (cur && cur.status === STATUS_LOADING && !cur.gotDocs && !cur.gotFiles) { stop(); fail(STATUS_ACCOUNT, ''); } else revoked(); } else fail(STATUS_ERROR, 'Le contenu de ce partage n’a pas pu être chargé. Réessayez.'); };
     cur.unsubs.push(ref.collection('docs').onSnapshot(snap => {
       if (!cur) return;
       const next = new Map();
@@ -147,6 +235,7 @@ window.AlixoShareView = (() => {
     if (currentDocId && mine.has(currentDocId)) showLibrary();
     AlixoApp.openSharedHome();
     toast('Le propriétaire a désactivé le lien', { duration: 6000 });
+    dropGuest();
   }
 
   /* ---------------- rendu ---------------- */
@@ -155,11 +244,16 @@ window.AlixoShareView = (() => {
   function renderSharedHome() {
     const root = $('#lib-shared'); if (!root || !cur) return;
     const meta = cur.meta || {};
-    const notice = (title, text, retry) => `<div class="sh-section shv-notice"><div class="shv-card"><h3>${title}</h3><p>${text}</p><div class="shv-actions">${retry ? '<button class="cta ghost" type="button" data-shv="retry">Réessayer</button>' : ''}${accountBtn('Se connecter')}</div>${LEGAL_HTML}</div></div>`;
+    /* retry : faux (pas de bouton), vrai (« Réessayer »), 'busy' (tentative en cours : bouton désactivé, avis non réannoncé) ;
+       detail : code d'erreur montré en petit pour l'assistance (déjà filtré par ERR_CODE_RE, échappé ici) */
+    /* bouton principal : « Réessayer » quand il existe (se connecter ne répare ni une coupure ni un délai), sinon le compte */
+    const notice = (title, text, retry, detail, account) => `<div class="sh-section shv-notice"><div class="shv-card"><div class="shv-msg"${retry === 'busy' ? '' : ' role="alert"'}><h3>${title}</h3><p>${text}</p>${detail ? `<div class="shv-errcode">Code d’erreur : ${esc(detail)}</div>` : ''}</div><div class="shv-actions">${retry ? `${accountBtn('Se connecter', 'ghost')}<button class="cta" type="button" data-shv="retry"${retry === 'busy' ? ' disabled aria-busy="true"' : ''}>${retry === 'busy' ? 'Nouvelle tentative…' : 'Réessayer'}</button>` : accountBtn(account || 'Se connecter')}</div>${LEGAL_HTML}</div></div>`;
     if (cur.status === STATUS_ACCOUNT) { root.innerHTML = notice('Un compte Alixo est nécessaire', 'Ce partage n’est consultable qu’avec un compte Alixo. Connectez-vous ou créez un compte : vous le rejoindrez avec le droit choisi par son propriétaire.', false); return; }
-    if (cur.status === STATUS_INVALID) { root.innerHTML = notice('Ce lien n’est plus valable', 'Le propriétaire l’a désactivé, ou l’adresse est incomplète. Si vous avez un compte Alixo, connectez-vous : les partages que vous avez acceptés sont dans « Partagés avec moi ».', false); return; }
+    if (cur.status === STATUS_INVALID) { root.innerHTML = notice('Lien introuvable', 'Vérifiez que l’adresse est complète. Si elle l’est, son propriétaire a peut-être désactivé le lien : demandez-lui-en un nouveau. Vous avez un compte Alixo ? Connectez-vous : les partages que vous avez acceptés sont dans « Partagés avec moi ».', false); return; }
     if (cur.status === STATUS_REVOKED) { root.innerHTML = notice('Le propriétaire a désactivé le lien', 'Ce partage n’est plus consultable par ce lien. Demandez-lui un nouveau lien, ou une invitation sur votre compte Alixo.', false); return; }
-    if (cur.status === STATUS_ERROR) { root.innerHTML = notice('Impossible d’ouvrir ce lien', esc(cur.msg || 'Le service en ligne n’a pas répondu.'), true); return; }
+    if (cur.status === STATUS_UNAVAILABLE) { root.innerHTML = notice('Consultation sans compte indisponible', esc(cur.msg), false, '', 'Se connecter ou créer un compte'); return; }
+    if (cur.status === STATUS_ERROR) { root.innerHTML = notice('Impossible d’ouvrir ce lien', esc(cur.msg || MSG_UNKNOWN + '.'), true, cur.detail); return; }
+    if (cur.status === STATUS_LOADING && cur.retry) { root.innerHTML = notice('Impossible d’ouvrir ce lien', esc(cur.retry.msg || MSG_UNKNOWN + '.'), 'busy', cur.retry.detail); return; }
     const head = `<div class="sh-section sh-banner"><div class="sh-invite shv-banner"><div class="sh-ico">${esc(((meta.owner || '').trim()[0] || '?').toUpperCase())}</div><div class="sh-txt"><b>${meta.owner ? '@' + esc(meta.owner) : 'Un membre d’Alixo'} partage ${kindThe(meta.kind)} « ${esc(meta.title || '')} »</b><span>Lecture seule · vous consultez sans compte. Pour modifier, commenter ou copier, créez un compte : le lien reste valable.</span></div>${accountBtn('Créer un compte', 'small')}</div></div>`;
     if (cur.status === STATUS_LOADING) { root.innerHTML = head + '<div class="sh-section"><div class="po-hint">Chargement du partage…</div></div>'; return; }
     const docs = [...cur.docs.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -182,8 +276,9 @@ window.AlixoShareView = (() => {
     const act = e.target.closest('[data-shv]');
     if (act) {
       /* lien invalide, révoqué ou en erreur : « Se connecter » mène droit à l'écran de connexion ; partage lisible : la boîte « compte nécessaire » */
-      if (act.dataset.shv === 'account') { if (cur.status === STATUS_READY || cur.status === STATUS_LOADING) requireAccount(); else A.openAuthOverlay(); }
-      else if (act.dataset.shv === 'retry') { const c = cur.code; cur.status = STATUS_ERROR; open(c); }
+      if (act.dataset.shv === 'account') { if (cur.status === STATUS_READY || cur.status === STATUS_LOADING) requireAccount(); else toAuth(act); }
+      /* « Réessayer » : une tentative à la fois (bouton désactivé tout de suite, puis rendu « Nouvelle tentative… » par open) */
+      else if (act.dataset.shv === 'retry') { if (act.disabled || cur.status !== STATUS_ERROR) return; act.disabled = true; act.setAttribute('aria-busy', 'true'); open(cur.code, true); }
       return;
     }
     const fbtn = e.target.closest('[data-shfile]');
@@ -201,7 +296,7 @@ window.AlixoShareView = (() => {
       sub: 'Vous consultez ce partage sans compte, en lecture seule.',
       body: `<div class="po-hint">Créez un compte ou connectez-vous pour modifier, commenter ou copier ${kindThe(k)} dans votre bibliothèque. Le lien reste ouvert après la connexion : vous rejoindrez le partage avec le droit que son propriétaire a choisi.</div>`,
       foot: '<button class="cta ghost" type="button" data-dlg-close>Plus tard</button><span class="dlg-spacer"></span><button class="cta" id="shv-account" type="button">Créer un compte ou se connecter</button>',
-      onMount: (card, close) => { card.querySelector('#shv-account').addEventListener('click', () => { close(); A.openAuthOverlay(); }); }
+      onMount: (card, close) => { card.querySelector('#shv-account').addEventListener('click', () => { close(); toAuth(); }); }
     });
   }
 
@@ -252,22 +347,20 @@ window.AlixoShareView = (() => {
     });
   }
 
-  /* 1.59.0 : à la fermeture de l'onglet, le ticket et la session anonyme ne servent plus — effacés au mieux (sans attendre) ;
-     le Worker billing purge de toute façon ce qui reste après 7 jours */
-  function leave() {
-    const u = A.user();
-    if (!db || !uid || !u || !u.isAnonymous || u.uid !== uid) return;   // une vraie connexion a remplacé le visiteur : rien à défaire
-    try { db.collection('linktickets').doc(uid).delete().catch(() => {}); } catch { /* hors ligne */ }
-    try { A.signOutGuest(); } catch { /* déjà déconnecté */ }
-  }
+  /* 1.59.0 : à la fermeture de l'onglet, le ticket et la session anonyme ne servent plus. 1.64.0 : le compte anonyme lui-même est
+     supprimé (au mieux, sans attendre) — la déconnexion seule le laissait au nettoyage du service. Le Worker billing purge de
+     toute façon ce qui reste après 7 jours. Un compte non anonyme n'est jamais touché (dropGuest). */
+  function leave() { dropGuest(true); }
 
   /* ---------------- démarrage : ?join=<code> sans session, ou alixo://join/<code> (PC sans compte) ---------------- */
   if (available()) {
     const code = A.guestCode ? A.guestCode() : '';
     if (code) setTimeout(() => open(code), 0);
     if (window.alixoDesktop && window.alixoDesktop.onDeepLink) window.alixoDesktop.onDeepLink(url => { const j = String(url || '').match(/^alixo:\/\/join\/([A-Za-z0-9]{20})(?:[/?#]|$)/); if (j) open(j[1]); });
-    window.addEventListener('pagehide', () => { if (cur && uid) leave(); });
+    window.addEventListener('pagehide', () => { if (cur) leave(); });
   }
 
-  return { available, open, code: () => (cur ? cur.code : ''), status: () => (cur ? cur.status : '') };
+  return { available, open: code => open(code), code: () => (cur ? cur.code : ''), status: () => (cur ? cur.status : ''), reason: () => (cur ? cur.reason : ''),
+    /* tests : délai d'une étape de l'ouverture, en ms (entre 50 ms et 60 s) */
+    setStepTimeout: ms => { if (Number.isFinite(ms) && ms >= 50 && ms <= 60000) stepTimeout = ms; return stepTimeout; } };
 })();

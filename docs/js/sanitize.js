@@ -27,7 +27,7 @@
 'use strict';
 
 window.AlixoSanitize = (() => {
-  const cfg = { fonts: [], callouts: null, fiches: null, scores: null, calcs: null, charts: null, graphs: null, numStyles: null, linkKinds: null, icons: null, normShape: null, tidy: null };
+  const cfg = { fonts: [], callouts: null, fiches: null, scores: null, calcs: null, charts: null, graphs: null, numStyles: null, linkKinds: null, icons: null, iconSvg: null, normShape: null, tidy: null };
   /* fonts : piles CSS admises (DOC_FONTS) ; callouts / fiches / scores / calcs / charts / graphs / numStyles : clés connues
      (scores cliniques, calculateurs, types de graphiques, styles de numérotation) ; normShape : validateur des objets de dessin */
   function configure(o) {
@@ -38,9 +38,11 @@ window.AlixoSanitize = (() => {
     for (const k of ['scores', 'calcs', 'charts', 'graphs', 'numStyles', 'linkKinds', 'icons']) if (Array.isArray(o[k])) cfg[k] = o[k].map(String);   // 1.52 : + linkKinds, icons (bouton de lien)
     if (typeof o.normShape === 'function') cfg.normShape = o.normShape;
     if (typeof o.tidy === 'function') cfg.tidy = o.tidy;   // 1.56.0 : nettoyage appliqué par l'éditeur à la relecture d'un champ (cleanHTML d'app.js)
+    if (typeof o.iconSvg === 'function') { cfg.iconSvg = o.iconSvg; icoCache.clear(); }   // 1.64.0 : dessin d'une icône de la banque (AlixoIcons.svg) — icône en ligne « .aico »
   }
 
   /* ---------------- outils ---------------- */
+  const icoCache = new Map();    // 1.64.0 : dessin d'une icône en ligne, sous sa forme sérialisée par le navigateur (clé : nom de l'icône)
   const MAX_HTML = 1500000;      // au-delà : texte brut
   const MAX_DEPTH = 60;          // profondeur d'éléments parcourue
   const MAX_NEST = 3;            // blocs imbriqués (comme nest.js)
@@ -60,6 +62,16 @@ window.AlixoSanitize = (() => {
   const plain = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, max) : '');
   /* texte court destiné à des gabarits anciens qui ne l'échappent pas tous : sans caractère de balisage */
   const bare = (v, max) => plain(v, max).replace(/[<>"'`&]/g, '');
+  /* 1.64.0 : libellé d'une partie de fiche — LE filtre, partagé avec la saisie (js/fiche.js › cleanLabel) : ce qui est affiché
+     est exactement ce qui est enregistré et partagé. Texte nu sur une ligne : ni caractère de contrôle, ni marque de sens
+     d'écriture ou caractère invisible (U+202E inverserait l'affichage du libellé, du menu et des messages), ni caractère de
+     balisage ; l'apostrophe droite devient typographique ; espaces réduits ; 40 caractères au plus. Idempotent. */
+  const LABEL_MAX = 40;
+  const label = v => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
+    .replace(/[\t\n\v\f\r]+/g, ' ')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/'/g, '’').replace(/[<>"`&]/g, '')
+    .replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX).trim();
   /* une clé sert à indexer un objet d'app.js : jamais un nom hérité d'Object.prototype (« constructor », « toString », « __proto__ »…) */
   const inherited = v => v in Object.prototype;
   const key = (v, def) => (typeof v === 'string' && KEY_RE.test(v) && !inherited(v) ? v : def);
@@ -163,6 +175,27 @@ window.AlixoSanitize = (() => {
   }
   const titleAttr = el => { const t = el.getAttribute('title'); return t ? ` title="${esc(plain(t, 400))}"` : ''; };
 
+  /* 1.64.0 : arrondi du fond d'une icône en ligne — 1 à 20 px, ou 50 % (rond) */
+  const ICON_RADIUS_RE = /^(?:[1-9]|1\d|20)px$|^50%$/;
+  /* dessin d'une icône de la banque, tel que le navigateur le resérialise (<path …></path>) : la sortie de l'assainisseur est
+     ainsi identique à ce que l'éditeur relit depuis l'écran (point fixe de la co-édition). '' sans banque ou si le dessin
+     rendu n'est pas un <svg> seul. */
+  function iconDrawing(ic) {
+    if (!cfg.iconSvg) return '';
+    if (icoCache.has(ic)) return icoCache.get(ic);
+    let s = '';
+    try { s = String(cfg.iconSvg(ic) || ''); } catch { s = ''; }
+    if (!/^<svg[\s>][^]*<\/svg>$/.test(s) || /<script|<foreignObject|\son\w+\s*=|href\s*=/i.test(s)) s = '';
+    else {
+      try {
+        const t = document.createElement('template'); t.innerHTML = s;
+        s = t.content.childNodes.length === 1 && t.content.firstChild.nodeType === 1 && t.content.firstChild.localName === 'svg' ? t.innerHTML : '';
+      } catch { s = ''; }
+    }
+    icoCache.set(ic, s);
+    return s;
+  }
+
   /* o = { s: sortie, level: 0 | 1 | 2, nest: profondeur d'imbrication } */
   function sep(o) { if (o.s && !/(?:<br>|<\/(?:table|blockquote|div|ul|ol|li)>|<(?:td|li|blockquote|div[^>]*)>)$/.test(o.s)) o.s += '<br>'; }
   function children(node, o, depth) { for (const n of node.childNodes) walk(n, o, depth + 1); }
@@ -193,6 +226,25 @@ window.AlixoSanitize = (() => {
       if (tag === 'span' && hasClass(n, 'rtag')) {
         const r = ['a', 'b', 'c'].find(c => hasClass(n, c));
         o.s += `<span class="rtag${r ? ' ' + r : ''}" contenteditable="false"${titleAttr(n)}>${esc(plain(n.textContent || '', 4))}</span>`;
+        return;
+      }
+      /* 1.64.0 : icône en ligne (« /icon », js/inlineicon.js). data-ic (clé de la banque) est la seule donnée reprise : le dessin
+         est TOUJOURS régénéré depuis la banque (jamais le <svg> reçu), le style est recomposé (couleur, fond, arrondi en liste
+         blanche). Icône inconnue, ou banque absente (contexte sans app.js) : l'élément est retiré avec son contenu. */
+      if (tag === 'span' && hasClass(n, 'aico')) {
+        const ic = known(cfg.icons, n.getAttribute('data-ic'));
+        const draw = ic ? iconDrawing(ic) : '';
+        if (!draw) return;
+        const get = p => { try { return n.style.getPropertyValue(p) || ''; } catch { return ''; } };
+        const st = [];
+        const ink = inkColor(get('color')); if (ink) st.push('color: ' + ink);
+        const bg = color(get('background-color'));
+        if (bg) {
+          st.push('background-color: ' + bg);
+          const rad = get('border-radius').trim(); if (ICON_RADIUS_RE.test(rad)) st.push('border-radius: ' + rad);
+        }
+        const auto = bg && ink && n.getAttribute('data-auto-ink') === '1';
+        o.s += `<span class="aico" contenteditable="false" data-ic="${esc(ic)}"${auto ? ' data-auto-ink="1"' : ''}${styleAttr(st.join('; '))}>${draw}</span>`;
         return;
       }
     }
@@ -307,7 +359,20 @@ window.AlixoSanitize = (() => {
   const MAX_BLOCKS = 2000;
   function fieldsOf(v) {
     const out = {};
-    if (isObj(v)) for (const k of Object.keys(v).slice(0, 60)) if (KEY_RE.test(k)) out[k] = atoms(typeof v[k] === 'string' ? v[k] : '');
+    if (isObj(v)) for (const k of Object.keys(v).slice(0, 60)) if (KEY_RE.test(k) && !inherited(k)) out[k] = atoms(typeof v[k] === 'string' ? v[k] : '');
+    return out;
+  }
+  /* 1.64.0 : parties d'une fiche (js/fiche.js) — liste ordonnée [[clé, libellé], …]. Clé : forme d'une clé de champ, jamais
+     un nom hérité d'Object.prototype, sans doublon ; libellé : texte nu borné (label, plus haut ; jamais du HTML ; échappé au rendu). 40 parties
+     au plus. Un tableau vide est une valeur valide (toutes les parties supprimées) ; autre chose qu'un tableau : null. */
+  function partsOf(v) {
+    if (!Array.isArray(v)) return null;
+    const out = [], seen = new Set();
+    for (const p of v.slice(0, 40)) {
+      if (!Array.isArray(p) || typeof p[0] !== 'string' || !KEY_RE.test(p[0]) || inherited(p[0]) || p[0] === 'ref' || seen.has(p[0])) continue;
+      seen.add(p[0]);
+      out.push([p[0], label(p[1])]);
+    }
     return out;
   }
   function treeNode(n, depth, count) {
@@ -359,10 +424,11 @@ window.AlixoSanitize = (() => {
         o.ct = cfg.callouts ? (cfg.callouts.includes(b.ct) ? b.ct : 'retenir') : key(b.ct, 'retenir');
         break;
       }
-      case 'juris': o.fields = fieldsOf(b.fields); break;
+      case 'juris': { o.fields = fieldsOf(b.fields); const pa = partsOf(b.parts); if (pa) o.parts = pa; break; }
       case 'fiche': {
         o.fk = cfg.fiches ? (cfg.fiches.includes(b.fk) ? b.fk : 'patho') : key(b.fk, 'patho');
         o.fields = fieldsOf(b.fields);
+        const pa = partsOf(b.parts); if (pa) o.parts = pa;
         break;
       }
       case 'formula': o.src = plain(b.src, 5000); break;   // source de formule : texte (« < » légitime), toujours échappé ou composé au rendu
@@ -528,7 +594,7 @@ window.AlixoSanitize = (() => {
     /* alignement des champs (fiche, cartes) : b.fal = { <champ> : alignement } */
     if (isObj(b.fal) && (type === 'juris' || type === 'fiche' || type === 'cards')) {
       const fal = {};
-      for (const k of Object.keys(b.fal).slice(0, 80)) { const a = align(b.fal[k]); if (KEY_RE.test(k) && a && a !== 'left') fal[k] = a; }
+      for (const k of Object.keys(b.fal).slice(0, 80)) { const a = align(b.fal[k]); if (KEY_RE.test(k) && !inherited(k) && a && a !== 'left') fal[k] = a; }
       if (Object.keys(fal).length) o.fal = fal;
     }
     return o;
@@ -764,5 +830,5 @@ window.AlixoSanitize = (() => {
     return d;
   }
 
-  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep, innerIds };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition) ; 1.63.0 : innerIds (tableur, planche, quiz)
+  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep, innerIds, label };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition) ; 1.63.0 : innerIds (tableur, planche, quiz) ; 1.64.0 : label (libellé d'une partie de fiche)
 })();

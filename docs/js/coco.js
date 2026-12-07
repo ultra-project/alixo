@@ -28,6 +28,11 @@
      un document vide n'est plus bloqué : Coco propose de l'écrire (intention « modifier » directe).
    - 1.62 : Coco au travail (js/cocursors.js) : sync() arrête les curseurs quand un autre document s'affiche ; à la fin
      d'une tâche (envoi, création), flush(3000) leur laisse 3 s au plus pour finir.
+   - 1.64 : état de départ. Tant que la conversation n'est pas entamée (aucun message, aucune réponse en cours), le panneau
+     ne montre que l'essentiel, centré : une salutation d'une ligne, le champ, « Fiche de révision » et « Quiz » dessous,
+     la mention de confidentialité (#cocopanel[data-step="start"]). Plus de message d'accueil dans le fil. À la première
+     question ou à la première note (quiz, fiche), le fil s'installe et le champ glisse en bas (data-step="chat"). Les
+     écrans d'état d'AlixoAI (noai) priment toujours. Mise en page : coco.css (@container sur la largeur du panneau).
    Chargé APRÈS app.js, quizcore.js, aiquiz.js, aifiche.js et cocotools.js : utilise leurs globales (doc, findDoc, state, save,
    openRightPanel, closeRightPanels, requirePlus, openSettings, openAiModelDialog, toast, esc, uid, AlixoAI…).
    ============================================================ */
@@ -39,6 +44,7 @@ window.AlixoCoco = (() => {
   let cur = null;               // session affichée
   const actions = new Map();    // nom → { label, icon, run(session, payload) }
   const MAX_SESSIONS = 20;
+  let threadOf = null;          // session pour laquelle le fil vide de l'état de départ a été posé (1.64)
   let opener = null;            // élément qui avait le focus à l'ouverture (il le retrouve à la fermeture)
   const panel = () => document.getElementById('cocopanel');
   const bodyEl = () => panel().querySelector('.coco-body');
@@ -105,7 +111,6 @@ window.AlixoCoco = (() => {
     s = { d, title: '', text: '', cut: false, nWords: 0, textAt: -1, messages: [], gen: null, aiKey: '', quiz: null, fiche: null };
     readDoc(s);
     sessions.set(d.id, s);
-    s.messages.push({ id: uid(), role: 'coco', sys: true, text: welcome(s) });
     return s;
   }
   /* les sessions des documents dont l'onglet est fermé sont libérées (sauf celle qui est affichée ou en cours de réponse),
@@ -119,36 +124,38 @@ window.AlixoCoco = (() => {
      un document qui paraissait vide est toujours relu (il vient peut-être d'être rempli) */
   function refreshText(s) {
     if ((s.d.updatedAt || 0) === s.textAt && s.nWords >= 30) return;
-    const before = s.nWords; readDoc(s);
-    const m0 = s.messages[0]; if (m0 && m0.sys && before !== s.nWords) m0.text = welcome(s);
+    readDoc(s);
+  }
+  /* 1.64 : le document a pu être rempli pendant que le panneau était ouvert (boutons Fiche / Quiz désactivés, salutation
+     « presque vide ») : relu quand le pointeur ou le focus revient dans le panneau, redessiné si le seuil de 30 mots est franchi */
+  function freshen() {
+    const s = cur; if (!s || s.gen || !isOpen()) return;
+    const n = s.nWords; refreshText(s);
+    if ((n < 30) !== (s.nWords < 30)) render(); else if (n !== s.nWords) renderHead(s);
   }
   const cap = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
-  function welcome(s) {
-    const n = s.nWords.toLocaleString('fr-FR');
-    const can = window.AlixoCocoTools && AlixoCocoTools.facadeOf(s.d);
-    /* 1.55 : document (presque) vide — Coco propose de l’écrire (espaces insécables dans les guillemets) */
-    if (s.nWords < 30 && can) {
-      const q = t => `« ${t} »`;
-      const ex = s.d.kind === 'slides' ? 'ajoute cinq diapositives sur la Révolution française' : s.d.kind === 'sheet' ? 'fais un budget mensuel d’étudiant' : s.d.kind === 'board' ? 'ajoute des notes sur les dates clés de la Ve République' : s.d.kind === 'quiz' ? 'ajoute dix questions sur la photosynthèse' : 'écris un cours sur la prescription extinctive';
-      return `Salut ! Moi c’est Coco. ${cap(kindMine(s.d))} ${q(s.title)} est encore presque vide : je peux l’écrire pour toi. Dis-moi par exemple ${q(ex)}.\nJe peux aussi créer un autre document : ${q('crée-moi une présentation sur…')}`;
-    }
-    /* 1.52 : espaces insécables dans les guillemets (jamais « seul en fin de ligne) ; « modifier ta présentation »… */
-    const g = t => `«\u00a0${t}\u00a0»`;
-    return `Salut ! Moi c’est Coco. J’ai lu ${s.cut ? 'le début de ' : ''}${kindMine(s.d)} ${g(s.title)} (${n} mot${s.nWords > 1 ? 's' : ''}).\nPose-moi une question dessus, ou choisis une **fiche de révision** ou un **quiz** juste au-dessus.${can ? `\nJe peux aussi modifier ${kindMine(s.d)} : ${g('corrige les fautes')}, ${s.d.kind === 'slides' ? g('ajoute une diapositive de conclusion') : s.d.kind === 'sheet' ? g('calcule le total en B10') : s.d.kind === 'board' ? g('ajoute une note sur la prescription') : s.d.kind === 'quiz' ? g('ajoute une question sur le délai') : `${g('mets les définitions en encadré')}, ${g('ajoute une conclusion')}`}… Tu pourras toujours annuler d’un clic.` : ''}`;
-  }
+  /* 1.64 : plus de message d’accueil dans le fil. Tant que la conversation n’est pas entamée, le panneau montre l’état de
+     départ : une salutation d’une ligne (.coco-hello), le champ au milieu, « Fiche de révision » et « Quiz » dessous.
+     Une conversation est entamée dès qu’un message existe (question, note de quiz ou de fiche) ou qu’une réponse est en cours. */
+  const started = s => !!s.gen || s.messages.some(m => !m.sys);
+  const editableDoc = s => !!(window.AlixoCocoTools && AlixoCocoTools.facadeOf(s.d));
+  /* espaces insécables avant « : » et « ? » : jamais de ponctuation seule en début de ligne dans un panneau étroit */
+  const helloText = s => (s.nWords < 30 ? 'Ce document est presque vide\u00a0: dis-moi quoi écrire.' : `Une question sur ${kindMine(s.d)}\u00a0?`);
 
   /* ---------------- ouverture / fermeture ---------------- */
   const isOpen = () => { const p = panel(); return !!p && !p.hidden; };
   function open(d) {
     d = d || (typeof doc === 'function' ? doc() : null);
-    if (!d) { toast('Ouvrez d’abord un document (séance, présentation, tableur, planche ou quiz)'); return; }
+    if (!d) { toast('Ouvre d’abord un document (séance, présentation, tableur, planche ou quiz)'); return; }
     if (typeof requirePlus === 'function' && !requirePlus('quizia')) return;
     if (!isOpen()) opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     openRightPanel('#cocopanel');
-    const w = state.settings && state.settings.cocoW; if (w) document.documentElement.style.setProperty('--coco-w', w + 'px');
+    /* 1.64 : la largeur mémorisée sur un grand écran ne couvre jamais plus de 72 % d’une fenêtre plus petite */
+    const w = +(state.settings && state.settings.cocoW); if (w > 0) document.documentElement.style.setProperty('--coco-w', 'min(' + Math.round(w) + 'px, 72vw)');
     cur = session(d); refreshText(cur);
     render();
-    const inp = inputEl(); if (inp && !inp.disabled) inp.focus({ preventScroll: true });
+    /* téléphone : pas de focus automatique, le clavier masquerait « Fiche de révision » et « Quiz » */
+    const inp = inputEl(); if (inp && !inp.disabled && !document.body.classList.contains('mobile')) inp.focus({ preventScroll: true });
   }
   /* fermer depuis le panneau rend le focus au bouton « Alixo AI » de la vue courante (sinon à l'élément actif à l'ouverture) */
   function close() {
@@ -173,49 +180,85 @@ window.AlixoCoco = (() => {
   function aiKey() { const ready = typeof AlixoCorr !== 'undefined' && AlixoCorr.configured(); return ready ? 'ok' : (window.AlixoAI ? AlixoAI.state() : 'web'); }
   function renderHead(s) {
     const p = panel();
-    const docEl = p.querySelector('.coco-doc'); if (docEl) docEl.textContent = `· ${s.title} · ${s.nWords.toLocaleString('fr-FR')} mot${s.nWords > 1 ? 's' : ''}${s.cut ? ' (début lu)' : ''}`;
+    /* 1.64 : titre (tronqué par des points de suspension) et nombre de mots (jamais tronqué) dans deux éléments ; le texte
+       complet est en infobulle. Toujours par textContent : le titre vient du document. */
+    const docEl = p.querySelector('.coco-doc');
+    if (docEl) {
+      let t = docEl.querySelector('.coco-doc-t'), n = docEl.querySelector('.coco-doc-n');
+      if (!t || !n) { docEl.textContent = ''; t = document.createElement('span'); t.className = 'coco-doc-t'; n = document.createElement('span'); n.className = 'coco-doc-n'; docEl.append(t, n); }
+      t.textContent = `· ${s.title}`;
+      n.textContent = ` · ${s.nWords.toLocaleString('fr-FR')} mot${s.nWords > 1 ? 's' : ''}${s.cut ? ' (début lu)' : ''}`;
+      const full = p.querySelector('.coco-title'); if (full) full.title = `AlixoAI ${t.textContent}${n.textContent}`;
+    }
     const st = window.AlixoAI ? AlixoAI.state() : 'web';
     const dot = p.querySelector('.coco-state');
     /* mention sous la zone de saisie : où répond AlixoAI — en ligne quand js/aicloud.js est actif (et pas en repli sur le
-       moteur local), sur cet ordinateur dans la version PC, sinon (web, téléphone) dans l'application pour Windows et Mac */
+       moteur local), sur cet ordinateur dans la version PC, sinon (web, téléphone) dans l'application pour Windows et Mac.
+       Partout où Coco répond (en ligne comme sur l'ordinateur), l'avertissement de fiabilité suit : MAY_ERR */
     const pv = p.querySelector('.coco-privacy');
     if (pv && pv.firstChild && pv.firstChild.nodeType === 3) {
       const E = window.AlixoEngine; const noLocal = !E || !E.local || !E.local();
-      const t = (aiOnline() ? AlixoCloudAI.TEXTS.privacy : noLocal ? ((E && E.MSG && E.MSG.web) || 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.') : 'AlixoAI répond sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA.') + ' ';
+      const t = (aiOnline() ? AlixoCloudAI.TEXTS.privacy + ' ' + MAY_ERR : noLocal ? ((E && E.MSG && E.MSG.web) || 'AlixoAI fonctionne dans l’application Alixo pour Windows et Mac.') : 'AlixoAI répond sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA. ' + MAY_ERR) + ' ';
       if (pv.firstChild.textContent !== t) pv.firstChild.textContent = t;
     }
     if (dot) { const lab = st === 'ready' ? 'AlixoAI prête' : st === 'busy' || st === 'loading' ? 'AlixoAI travaille…' : st === 'web' ? 'AlixoAI : application Windows / Mac' : st === 'off' ? 'AlixoAI désactivée' : st === 'nomodel' ? 'AlixoAI à installer' : st === 'downloading' ? 'AlixoAI en cours de téléchargement' : 'AlixoAI indisponible'; dot.dataset.state = st; dot.title = lab; dot.setAttribute('aria-label', lab); }
   }
-  /* les cartes Fiche / Quiz (hors du fil, toujours visibles) : compactes dès que le fil dépasse deux messages */
+  /* les boutons Fiche / Quiz : un seul jeu, déplacé selon l'étape — sous le champ dans l'état de départ, au-dessus du fil
+     (hors du fil, toujours visibles) pendant la conversation ; seulement sur un document qui a du contenu (dans l'état de
+     départ d'un document presque vide, ils restent visibles mais désactivés) */
+  const CARD_TITLES = { fiche: 'Une fiche de révision colorée, à insérer dans la séance ou à imprimer', quiz: 'Un quiz corrigé sur place, à partir du document' };
   function renderCards(s, step) {
-    const c = cardsEl(); if (!c) return;
-    c.hidden = step !== 'chat';
-    if (step !== 'chat') { c.innerHTML = ''; return; }
-    if (!c.firstElementChild) c.innerHTML = `<button type="button" class="coco-card" data-coco="fiche" title="Une fiche de révision colorée, à insérer dans la séance ou à imprimer"><span class="coco-cico">${I.sheet}</span><span><b>Fiche de révision</b><small>Une fiche colorée : à retenir, grandes idées, définitions, dates, pièges</small></span></button>
-          <button type="button" class="coco-card" data-coco="quiz" title="Un quiz corrigé sur place, à partir du document"><span class="coco-cico">${I.quiz}</span><span><b>Quiz</b><small>QCM, vrai / faux, réponses courtes, corrigés sur place</small></span></button>`;
-    c.classList.toggle('compact', s.messages.length > 2);
+    const c = cardsEl(), p = panel(); if (!c) return;
+    const form = p.querySelector('.coco-composer');
+    const show = step === 'start' || (step === 'chat' && s.nWords >= 30);
+    const home = step === 'start' ? form : p;
+    if (c.parentNode !== home) { if (home === form) form.insertBefore(c, form.querySelector('.coco-under')); else p.insertBefore(c, bodyEl()); }
+    c.hidden = !show;
+    if (!show) { c.innerHTML = ''; return; }
+    if (!c.firstElementChild) c.innerHTML = `<button type="button" class="coco-card" data-coco="fiche"><span class="coco-cico">${I.sheet}</span><b>Fiche de révision</b></button><button type="button" class="coco-card" data-coco="quiz"><span class="coco-cico">${I.quiz}</span><b>Quiz</b></button>`;
+    const off = s.nWords < 30;
+    for (const b of c.querySelectorAll('.coco-card')) { b.disabled = off; b.title = off ? 'Disponible dès que le document contient quelques paragraphes' : CARD_TITLES[b.dataset.coco] || ''; }
   }
-  const syncCards = s => { if (cur === s) { const c = cardsEl(); if (c && !c.hidden) c.classList.toggle('compact', s.messages.length > 2); } };
+  const MAY_ERR = 'L’IA peut se tromper : vérifie ses réponses.';   // même phrase dans index.html (#cocopanel .coco-privacy)
+  const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   function render() {
     const s = cur; const p = panel(); if (!s || !p) return;
     s.aiKey = aiKey();
     renderHead(s);
     const b = bodyEl();
-    /* 1.55 : un document vide passe au fil dès qu'une conversation existe (création en cours, demande de remplissage) */
-    const step = s.aiKey !== 'ok' ? 'noai' : s.nWords < 30 && !s.gen && !s.messages.some(m => !m.sys) ? 'empty' : 'chat';
-    b.dataset.step = step;
-    renderCards(s, s.nWords < 30 ? 'empty' : step);   // fiche et quiz : seulement sur un document qui a du contenu
+    const form = p.querySelector('.coco-composer');
+    const editable = editableDoc(s);
+    /* 1.64 — étapes, par priorité : noai (AlixoAI indisponible : l'écran d'état prime toujours), chat (conversation
+       entamée), empty (document presque vide que Coco ne peut pas écrire), start (état de départ : le champ au milieu) */
+    const step = s.aiKey !== 'ok' ? 'noai' : started(s) ? 'chat' : s.nWords < 30 && !editable ? 'empty' : 'start';
+    const prev = p.dataset.step;
+    const flip = prev === 'start' && step === 'chat' && !p.hidden && typeof form.animate === 'function' && !reducedMotion();
+    const y0 = flip ? form.getBoundingClientRect().top : 0;
+    p.dataset.step = b.dataset.step = step;
+    renderCards(s, step);
+    const hello = p.querySelector('.coco-hello');
+    if (hello) { hello.hidden = step !== 'start'; hello.textContent = step === 'start' ? helloText(s) : ''; }   // vide hors de l'état de départ : il décrit le champ (aria-describedby)
     if (step === 'noai') b.innerHTML = noAiHTML();
     else if (step === 'empty') b.innerHTML = emptyHTML(s);
-    else b.innerHTML = `<div class="coco-thread" aria-live="polite">${s.messages.map(messageHTML).join('')}</div>`;
+    else {
+      /* le fil (région aria-live) existe dès l'état de départ, vide et replié : la première question et la première
+         réponse s'ajoutent à une région déjà connue des lecteurs d'écran, qui les annoncent. Ailleurs (autre document,
+         retour d'un écran d'état), le fil est reconstruit d'un bloc, sans annonce. */
+      let th = b.firstElementChild && b.firstElementChild.classList.contains('coco-thread') && b.children.length === 1 ? b.firstElementChild : null;
+      if (!th || th.firstElementChild || prev !== 'start' || threadOf !== s) { b.innerHTML = '<div class="coco-thread" aria-live="polite"></div>'; th = b.firstElementChild; }
+      threadOf = s;
+      if (step === 'chat') th.insertAdjacentHTML('beforeend', s.messages.map(messageHTML).join(''));
+    }
     const inp = inputEl(), send = sendEl();
-    const editable = !!(window.AlixoCocoTools && AlixoCocoTools.facadeOf(s.d));
-    const can = step === 'chat' || (step === 'empty' && editable);   // 1.55 : un document vide peut être rempli par Coco
+    const can = step === 'chat' || step === 'start';
     inp.disabled = !can; send.disabled = !can;
-    inp.placeholder = step === 'chat' ? (editable ? (s.nWords < 30 ? 'Demande-moi d’écrire ce document…' : 'Pose une question ou demande une modification…') : 'Pose une question sur le cours…') : step === 'empty' ? (editable ? 'Demande-moi d’écrire ce document…' : 'Écris d’abord quelques lignes dans le document') : 'Indisponible pour le moment';
+    /* textes indicatifs courts : ils tiennent sur une ligne dans un panneau de 320 px */
+    inp.placeholder = can ? (editable ? (s.nWords < 30 ? 'Que dois-je écrire ?' : 'Question ou modification…') : 'Pose ta question…') : step === 'empty' ? 'Écris d’abord quelques lignes' : 'Indisponible pour le moment';
     p.classList.toggle('busy', !!s.gen);
     syncSend(s); syncMascot();
     scrollBottom(true);
+    /* état de départ → conversation : le champ glisse du milieu vers le bas (FLIP ; margin: auto ne s'anime pas en CSS) */
+    if (flip) { const dy = y0 - form.getBoundingClientRect().top; if (Math.abs(dy) > 1) form.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' }); }
   }
   const aiOnline = () => !!(window.AlixoAI && AlixoAI.online && AlixoAI.online() && window.AlixoCloudAI);
   /* 1.44 : AlixoAI tourne sur l'ordinateur — modèle à installer, version web (lien vers l'application), désactivée ou en pause.
@@ -233,10 +276,8 @@ window.AlixoCoco = (() => {
     if (st === 'nomodel' || st === 'downloading') return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${st === 'downloading' ? 'AlixoAI est en cours de téléchargement.' : 'AlixoAI n’est pas encore installée sur cet ordinateur.'}</b><p>${st === 'downloading' ? 'Coco sera disponible dès la fin du téléchargement (Paramètres › IA pour suivre la progression).' : 'Un seul téléchargement suffit : ensuite, tout se passe sur l’ordinateur ; dans ce mode, rien n’est envoyé à un service d’IA et il n’y a pas de limite d’utilisation.'}</p><div class="coco-eacts"><button type="button" class="cta small" data-aq="install">${ICON}<span>${st === 'downloading' ? 'Voir le téléchargement' : 'Installer AlixoAI' + size}</span></button>${settings}</div></div>`;
     return `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>AlixoAI n’est pas disponible pour le moment.</b><p>${esc((window.AlixoAI && !AlixoAI.enabled()) ? 'Elle a été désactivée dans les Paramètres › IA (Activer).' : (window.AlixoAI ? AlixoAI.available().reason : ''))}</p>${settings}</div>`;
   }
-  const emptyHTML = s => (window.AlixoCocoTools && AlixoCocoTools.facadeOf(s.d)
-    /* 1.55 : Coco peut écrire le document à partir d'une simple demande */
-    ? `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>${esc(cap(kindWord(s.d)))} est presque vide.</b><p>Décris-moi ce que tu veux, juste en dessous : je l’écris pour toi (et tu pourras tout annuler d’un clic). Pour poser des questions, faire un quiz ou une fiche, il faut d’abord un peu de contenu.</p></div>`
-    : `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>Le document est presque vide.</b><p>Écris d’abord quelques paragraphes (une trentaine de mots) : je ne m’appuie que sur ce que contient ${kindWord(s.d)}, pour répondre comme pour le quiz et la fiche.</p></div>`);
+  /* document presque vide que Coco ne peut pas écrire (lecture seule) — 1.64 : un document modifiable passe par l'état de départ */
+  const emptyHTML = s => `<div class="coco-empty"><img src="img/coco.png" alt="" width="720" height="449"><b>Le document est presque vide.</b><p>Écris d’abord quelques paragraphes (une trentaine de mots) : je ne m’appuie que sur ce que contient ${kindWord(s.d)}, pour répondre comme pour le quiz et la fiche.</p></div>`;
 
   function messageHTML(m) {
     const acts = (m.actions || []).map((a, k) => { const def = actions.get(a.name); if (!def) return ''; return `<button type="button" class="coco-act${def.cls ? ' ' + def.cls : ''}" data-coco-action="${esc(a.name)}" data-i="${k}">${def.icon || ''}<span>${esc(a.label || def.label)}</span></button>`; }).join('');
@@ -254,7 +295,6 @@ window.AlixoCoco = (() => {
     const th = bodyEl().querySelector('.coco-thread'); if (!th) return;
     const atBottom = nearBottom();
     th.insertAdjacentHTML('beforeend', messageHTML(m));
-    syncCards(s);
     scrollBottom(atBottom || m.role === 'user');
   }
   function patchMessage(s, m) {
@@ -285,7 +325,7 @@ window.AlixoCoco = (() => {
     text = S(text); if (!text) return;
     if (s.aiKey !== 'ok') { if (s === cur) render(); return; }
     refreshText(s);
-    const wasEmpty = bodyEl() && bodyEl().dataset.step === 'empty' && s === cur;
+    const fresh = s === cur && bodyEl() && bodyEl().dataset.step !== 'chat';   // 1.64 : première question depuis l'état de départ → le fil s'installe
     const um = { id: uid(), role: 'user', text };
     const cm = { id: uid(), role: 'coco', text: '', streaming: true };
     const history = historyOf(s).slice(-8);
@@ -295,15 +335,16 @@ window.AlixoCoco = (() => {
     if (cr) {
       cm.streaming = false;
       cm.text = `D’accord : je crée ${CREATE_WORDS[cr.as] || 'un document'}${cr.subject ? ` sur ${'« ' + cr.subject + ' »'}` : cr.fromCurrent ? ` à partir de ${kindWord(s.d)}` : ''}. Je l’ouvre et je l’écris sous tes yeux.`;
-      if (wasEmpty) render(); else { appendMessage(s, um); appendMessage(s, cm); }
+      if (fresh) render(); else { appendMessage(s, um); appendMessage(s, cm); }
       try {
         const res = await AlixoCocoCreate.start({ as: cr.as, prompt: cr.subject || text, sourceId: cr.fromCurrent ? s.d.id : '', from: 'chat' });
         if (res && res.error) { cm.text = res.error; rerenderMessage(s, cm); }
       } catch (e) { console.error(e); cm.text = (e && e.message) || 'Je n’ai pas pu créer ce document.'; rerenderMessage(s, cm); }
       return;
     }
-    if (wasEmpty) render(); else { appendMessage(s, um); appendMessage(s, cm); }
+    if (!fresh) { appendMessage(s, um); appendMessage(s, cm); }
     const gen = { token: AlixoAI.newToken(), msgId: cm.id }; s.gen = gen;
+    if (fresh) render();   // après s.gen : le fil s'affiche avec la réponse en cours
     setBusy(s, true);
     try {
       /* 1.52 : la phrase ressemble à une demande d'action → Coco décide d'abord s'il répond ou s'il modifie le document */
@@ -368,7 +409,8 @@ window.AlixoCoco = (() => {
     const s = cur;
     if (s.aiKey !== 'ok') return false;   // l'écran d'état (modèle à installer…) est affiché
     if (s.gen) stop(s);
-    const m0 = s.messages[0]; if (m0 && m0.sys) m0.text = `C’est parti : j’écris ${CREATE_WORDS[opts.as] || 'ce document'} à partir de ta demande. Tu peux m’arrêter à tout moment (Stop ou Échap) ; ce qui est écrit pourra être annulé d’un clic.`;
+    /* 1.64 : l'annonce ouvre le fil (message sys : hors de l'historique envoyé au modèle) ; « Réessayer » ne la répète pas */
+    if (!s.messages.some(m => m.sys && m.intro)) s.messages.push({ id: uid(), role: 'coco', sys: true, intro: true, text: `C’est parti : j’écris ${CREATE_WORDS[opts.as] || 'ce document'} à partir de ta demande. Tu peux m’arrêter à tout moment (Stop ou Échap) ; ce qui est écrit pourra être annulé d’un clic.` });
     const um = { id: uid(), role: 'user', text: S(opts.label || opts.prompt) };
     const cm = { id: uid(), role: 'coco', text: '', streaming: true };
     s.messages.push(um, cm);
@@ -443,14 +485,16 @@ window.AlixoCoco = (() => {
   function post(message, s) {
     s = s || cur; if (!s || !message) return null;
     const m = Object.assign({ id: uid(), role: 'note', text: '' }, message);
-    s.messages.push(m); appendMessage(s, m);
+    s.messages.push(m);
+    /* 1.64 : note envoyée depuis l'état de départ (« Fiche prête », « Quiz terminé ») → le fil s'installe */
+    if (s === cur && bodyEl() && bodyEl().dataset.step !== 'chat') render(); else appendMessage(s, m);
     return m;
   }
   /* retire un message du fil (une note « Quiz en pause » quand le quiz reprend, par exemple) */
   function unpost(m, s) {
     s = s || cur; if (!s || !m) return;
     s.messages = s.messages.filter(x => x !== m);
-    if (cur === s) { const el = bodyEl().querySelector(`.coco-msg[data-id="${CSS.escape(m.id)}"]`); if (el) el.remove(); syncCards(s); }
+    if (cur === s) { const el = bodyEl().querySelector(`.coco-msg[data-id="${CSS.escape(m.id)}"]`); if (el) el.remove(); }
   }
   function registerAction(name, def) { if (name && def && typeof def.run === 'function') actions.set(name, Object.assign({ label: name, icon: '', cls: '' }, def)); }   // 1.52 : cls ('danger')
   const autosize = inp => { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; };
@@ -467,6 +511,7 @@ window.AlixoCoco = (() => {
     });
     inp.addEventListener('input', () => { autosize(inp); syncMascot(); });
     inp.addEventListener('focus', syncMascot); inp.addEventListener('blur', syncMascot);
+    p.addEventListener('pointerenter', freshen); inp.addEventListener('focus', freshen);
     p.addEventListener('click', e => {
       const s = cur; if (!s) return;
       const card = e.target.closest('.coco-card[data-coco]');
@@ -515,7 +560,7 @@ window.AlixoCoco = (() => {
   registerAction('coco-create-retry', { label: 'Réessayer', icon: I.replay, run(s, payload, m) {
     if (m) { s.messages = s.messages.filter(x => x !== m); }
     const d = typeof doc === 'function' ? doc() : null;
-    if (!d || d.id !== s.d.id) { toast('Ouvrez d’abord ce document'); return; }
+    if (!d || d.id !== s.d.id) { toast('Ouvre d’abord ce document'); return; }
     const prev = s.messages[s.messages.length - 1]; if (prev && prev.role === 'user') s.messages.pop();
     create(d, payload);
   } });
@@ -538,7 +583,7 @@ window.AlixoCoco = (() => {
     rerenderMessage(s, m);
   } });
 
-  const buttonHTML = (attr, cls = '') => `<button type="button" ${attr} class="${cls}" title="Alixo AI (F8) : Coco répond à vos questions sur ce document, quiz et fiche de révision générés par l’IA (Alixo+)">${ICON}<span>Alixo AI</span></button>`;
+  const buttonHTML = (attr, cls = '') => `<button type="button" ${attr} class="${cls}" title="Alixo AI (F8) : Coco répond à tes questions sur ce document, et crée quiz et fiches de révision (Alixo+)">${ICON}<span>Alixo AI</span></button>`;
 
   if (document.getElementById('cocopanel')) bind();
 

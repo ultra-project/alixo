@@ -48,7 +48,7 @@ window.AlixoBlockPicker = (() => {
       return ctxTop() + `<div class="bp-callout"><div class="bp-ch">${c.ico ? AlixoIcons.svg(c.ico) : ''}<b>${esc(c.name || it.name)}</b></div>${L(90, .5)}${L(76, .8)}${id === 'c-bilan' || id === 'c-objectifs' ? L(60, 1.1, 'dash') + L(52, 1.3, 'dash') : L(48, 1.1)}</div>`;
     }
     if (id === 'juris' || id.startsWith('f-')) {
-      const f = id === 'juris' ? { name: 'Fiche d’arrêt', color: '#33658a', head: 'Cass. civ. 1re, 12 mars 2025', fields: [['', 'Faits'], ['', 'Problème de droit'], ['', 'Solution'], ['', 'Portée']] } : (AlixoMed.FICHES[id.slice(2)] || { name: it.name, fields: [] });
+      const f = id === 'juris' ? { name: 'Fiche d’arrêt', color: '#8c4351', head: 'Cass. civ. 1re, 12 juill. 2023', fields: [['', 'Faits'], ['', 'Problème'], ['', 'Solution'], ['', 'Portée']] } : (AlixoMed.FICHES[id.slice(2)] || { name: it.name, fields: [] });   // 1.64.0 : couleur et parties de la fiche d'arrêt telles qu'insérées
       return `<div class="bp-fiche" style="--fc:${esc(f.color || acc || 'var(--tint)')}"><div class="bp-fh">${it.icon ? AlixoIcons.svg(it.icon) : ''}<b>${esc(f.name)}</b><span>${esc(f.head || '')}</span></div>${(f.fields || []).slice(0, 5).map((x, k) => `<div class="bp-ff" style="--d:${.3 + k * .3}s"><em>${esc(x[1])}</em>${L(40 + (k * 17) % 45, .45 + k * .3)}</div>`).join('')}</div>`;
     }
     if (id === 'chart') return `<div class="bp-chart">${[45, 70, 35, 88, 60, 75].map((h, k) => `<b style="--h:${h}%;--d:${.2 + k * .15}s"></b>`).join('')}</div><div class="bp-axis"></div>` + L(60, 1.4);
@@ -69,7 +69,7 @@ window.AlixoBlockPicker = (() => {
     if (id === 'linkbtn') return ctxTop() + `<div class="bp-lbtn-wrap"><span class="bp-lbtn">${AlixoIcons.svg('link')} Ouvrir le chapitre 2 ›<i class="bp-dref-ptr"></i></span></div>` + L(80, 1.2) + L(56, 1.35);   // 1.52 : bouton de lien
     if (id === 'pb') return `<div class="bp-pb"><div>${L(80)}${L(60)}</div><span>nouvelle page</span><div>${L(70, .8)}${L(50, .9)}</div></div>`;
     if (id === 'score' || id === 'mcalc') return `<div class="bp-score"><div class="bp-sh"><b>${id === 'score' ? 'Glasgow' : 'IMC'}</b></div>${[0, 1, 2].map(k => `<div class="bp-sr" style="--d:${.2 + k * .3}s"><em></em><span class="bp-pill ${k === 1 ? 'on' : ''}"></span></div>`).join('')}<div class="bp-res" style="--d:1.3s">= <b>${id === 'score' ? '13 / 15' : '22,4'}</b></div></div>`;
-    if (it.inline) return `<div class="bp-inline">${L(30, 0, 'ctx inl')}<span class="bp-chip" style="--d:.4s">${id === 'refart' ? 'art. 1240 C. civ.' : id === 'item' ? 'Item 221' : id === 'rangA' ? 'Rang A' : id === 'rangB' ? 'Rang B' : esc(it.sym || it.name)}</span>${L(36, 0, 'ctx inl')}</div>` + L(84, 0, 'ctx') + L(66, 0, 'ctx');
+    if (it.inline) return `<div class="bp-inline">${L(30, 0, 'ctx inl')}<span class="bp-chip${id === 'icon' ? ' bp-chip-ico' : ''}" style="--d:.4s">${id === 'icon' ? AlixoIcons.svg('star') : id === 'refart' ? 'art. 1240 C. civ.' : id === 'item' ? 'Item 221' : id === 'rangA' ? 'Rang A' : id === 'rangB' ? 'Rang B' : esc(it.sym || it.name)}</span>${L(36, 0, 'ctx inl')}</div>` + L(84, 0, 'ctx') + L(66, 0, 'ctx');
     return ctxTop() + `<div class="bp-gen">${ico(it)}</div>`;
   }
 

@@ -60,7 +60,7 @@ window.AlixoTimeline = (() => {
   const safeEvents = b => eventsOf(b).map(e => ({ d: safe(e.d), t: safe(e.t), x: safe(e.x), c: e.c }));
   const safeTitle = b => safe(b && b.title);
   const textOf = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&nbsp;|[​ ]/g, ' ').trim();
-  const isBlankHTML = h => !textOf(h) && !/<img|refart|calc-res|class="lnk"|rtag/.test(String(h || ''));
+  const isBlankHTML = h => !textOf(h) && !/<img|refart|calc-res|class="lnk"|rtag|class="aico"/.test(String(h || ''));   // 1.64.0 : + icône en ligne
   const isEmptyEvent = e => isBlankHTML(e.d) && isBlankHTML(e.t) && isBlankHTML(e.x);
 
   const ICO = {
@@ -127,7 +127,7 @@ window.AlixoTimeline = (() => {
     if (!scope) return;
     if (typeof syncBlank === 'function') { try { syncBlank(scope); return; } catch { /* repli ci-dessous */ } }
     const list = scope.matches && scope.matches('[data-ph]') ? [scope] : [...scope.querySelectorAll('.tml-title, .tml-d, .tml-t, .tml-x')];
-    list.forEach(f => f.classList.toggle('is-blank', !(f.textContent || '').replace(/[​ \s]/g, '') && !f.querySelector('img, .refart, .calc-res, .lnk, .rtag, .nb')));
+    list.forEach(f => f.classList.toggle('is-blank', !(f.textContent || '').replace(/[​ \s]/g, '') && !f.querySelector('img, .refart, .calc-res, .lnk, .rtag, .aico, .nb')));
   }
 
   function act(bid, a, i, anchor) {

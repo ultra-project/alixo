@@ -80,7 +80,6 @@ body.mobile #planpanel { position: fixed; left: 0; top: calc(var(--topbar-h) + v
 body.mobile #view-editor.plan-open #docwrap { padding-left: 10px; }
 body.mobile #docwrap { padding: calc(var(--topbar-h) + var(--toolbar-h) + var(--tabbar-h) + 10px) 8px 80px; }
 body.mobile #doc { padding: 18px 14px 40px; min-height: 0; border-radius: 6px; }
-body.mobile #doc-meta { flex-wrap: wrap; }
 body.mobile #toolbar { overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; padding: 0 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 body.mobile #toolbar::-webkit-scrollbar { display: none; }
 body.mobile #toolbar > * { flex: none; }
@@ -90,7 +89,11 @@ body.mobile .rpanel, body.mobile #mathpanel, body.mobile #viewpanel, body.mobile
 }
 body.mobile #view-editor.math-open #docwrap, body.mobile #view-editor.calc-open #docwrap, body.mobile #view-editor.view-open #docwrap, body.mobile #view-editor.coco-open #docwrap { padding-right: 8px; }
 body.mobile .coco-mascot-wrap { width: 56px; right: 18px; } body.mobile .coco-composer { margin-top: 30px; }
-body.mobile .coco-act { height: 36px; } body.mobile .coco-send { height: 40px; }
+body.mobile .coco-act { min-height: 36px; } body.mobile .coco-send { height: 40px; }
+/* 1.64 : 16 px dans le champ (en dessous, iOS zoome à la prise de focus) ; état de départ : Coco centrée, un peu plus grande */
+body.mobile .coco-input { font-size: 16px; }
+body.mobile #cocopanel[data-step="start"] .coco-mascot-wrap { width: 72px; right: calc(50% - 36px); }
+body.mobile #cocopanel[data-step="start"] .coco-composer { margin-top: 52px; }
 body.mobile .coco-keys { display: none; }
 body.mobile #pp-pill { left: 8px; bottom: 16px; top: auto; }
 body.mobile #imgbar { flex-wrap: wrap; max-width: 96vw; }

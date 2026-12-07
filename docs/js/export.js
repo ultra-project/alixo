@@ -105,6 +105,15 @@
     if (typeof ficheDef === 'function') return ficheDef(b);
     return { name: 'Fiche d’arrêt', color: JURIS_COLOR, fields: JURIS_FIELDS, head: '' };
   }
+  /* 1.64.0 : parties d'une fiche à plat, [{ k, lab }] (app.js › ficheRows : parties renommées ou ajoutées, majeure et mineure du
+     cas pratique) ; sans app.js, les champs de la définition */
+  function ficheRowsOf(b) {
+    let rows = null;
+    try { if (typeof ficheRows === 'function') rows = ficheRows(b); } catch { rows = null; }
+    return Array.isArray(rows) ? rows : (ficheOf(b).fields || []).map(([k, lab]) => ({ k, lab }));
+  }
+  /* un champ HTML contient-il quelque chose d'imprimable (texte, ou image / atome) ? */
+  const filled = h => typeof h === 'string' && (!!h.replace(/<[^>]*>/g, '').replace(/&nbsp;|[\s\u200B\uFEFF]/g, '') || /<img\b/i.test(h));
   /* score clinique et calculateur : lignes de texte pour l'export */
   function scoreLines(b) {
     const sc = window.AlixoMed && Object.prototype.hasOwnProperty.call(AlixoMed.SCORES, b.sk) && AlixoMed.SCORES[b.sk]; if (!sc) return { title: 'Score', rows: [], total: '' };
@@ -398,8 +407,7 @@
     drawFails = 0;
     const pdf = new Pdf();
     const numMap = computeNumbers(d.blocks);
-    layoutRuns(pdf, [{ text: d.titre || 'Sans titre', b: true }], { size: 20, x: pdf.M, width: pdf.cw, lineH: 26 });
-    pdf.y += 4; pdf.rect(pdf.M, pdf.y, pdf.cw, 0.8, HAIR); pdf.y += 16;
+    /* 1.64 : plus de titre de la séance en tête (ni de filet) — le fichier ne porte que ce que l'utilisateur a écrit */
 
     for (const b of d.blocks) {
       switch (b.type) {
@@ -525,17 +533,20 @@
           const top = pdf.y;
           pdf.rect(pdf.M, top, pdf.cw, 24, blend(cc, 0.12));
           pdf.y = top + 5;
-          const head = (b.type === 'fiche' ? [{ text: def.name.toUpperCase() + '   ', b: true, color: cc, px: 11 }] : []).concat(htmlRuns(f.ref || (b.type === 'fiche' ? def.head : 'Référence de l’arrêt')));
+          /* 1.64.0 : rien que l'utilisateur n'ait écrit — sur-titre du type de fiche, puis la référence SI elle est saisie (plus de
+             « Référence de l’arrêt » ni d'aide-mémoire) ; parties de la fiche (ficheRows : renommages, parties ajoutées, majeure et
+             mineure du cas pratique), une partie vide n'est pas imprimée (plus de « … ») */
+          const head = [{ text: String(def.name || '').toUpperCase() + '   ', b: true, color: cc, px: 11 }].concat(filled(f.ref) ? htmlRuns(f.ref) : []);
           layoutRuns(pdf, head, { size: 11.5, x: pdf.M + 10, width: pdf.cw - 20, bold: true, color: blend(cc, 0.85), lineH: 14 });
           pdf.y = Math.max(pdf.y, top + 24) + 5;
-          const labW = b.type === 'fiche' ? 130 : 96;
-          for (const [k, lab] of def.fields) {
-            if (b.type === 'fiche' && !(f[k] || '').trim()) continue;   // fiches Santé : les champs vides ne sont pas imprimés
+          const labW = 130;
+          for (const { k, lab } of ficheRowsOf(b)) {
+            if (!filled(f[k])) continue;
             pdf.ensure(30);
             const y0 = pdf.y;
-            layoutRuns(pdf, [{ text: toCp1252(lab.toUpperCase()), b: true, color: cc }], { size: 7.5, x: pdf.M + 10, width: labW - 16, lineH: 10 });
+            layoutRuns(pdf, [{ text: toCp1252(String(lab || '').toUpperCase()), b: true, color: cc }], { size: 7.5, x: pdf.M + 10, width: labW - 16, lineH: 10 });
             const y1 = pdf.y; pdf.y = y0;
-            layoutRuns(pdf, htmlRuns(f[k] || '…'), { size: 10.5, x: pdf.M + labW, width: pdf.cw - labW - 10 });
+            layoutRuns(pdf, htmlRuns(f[k]), { size: 10.5, x: pdf.M + labW, width: pdf.cw - labW - 10 });
             pdf.y = Math.max(pdf.y, y1);
             pdf.y += 3; pdf.rect(pdf.M, pdf.y, pdf.cw, 0.5, blend(cc, 0.25)); pdf.y += 5;
           }
@@ -734,7 +745,7 @@
         pdf.op(`q 0.24 0.42 0.71 RG 1.2 w ${n2(fx - 30)} ${n2(fy + 2.2)} m ${n2(fx - 8)} ${n2(fy + 2.2)} l S Q`);
         pdf.text(fx, fy, f, 6.5, true, false, [120, 124, 130]);
       }
-      const s = toCp1252(`${d.titre || 'Sans titre'}  ·  ${i + 1} / ${n}`);
+      const s = toCp1252(`${i + 1} / ${n}`);   // 1.64 : numérotation seule, sans le titre de la séance
       pdf.text(pdf.W / 2 - textWidth(s, 8.5) / 2, pdf.H - 30, s, 8.5, false, false, INK3);
     });
     return buildPdf(pdf);
@@ -809,12 +820,13 @@
     const f = b.fields || {}, def = ficheOf(b), cc = parseColor(def.color || JURIS_COLOR), bc = hex(blend(cc, 0.3));
     const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${bc}"/>`).join('');
     const cell = (inner, w, fill, span) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span ? `<w:gridSpan w:val="${span}"/>` : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:tcPr>${inner}</w:tc>`;
-    const headRuns = (b.type === 'fiche' ? runXml({ text: def.name.toUpperCase() + '   ' }, { b: true, caps: true, sz: 16, color: hex(cc) }) : '') + runsXml(htmlRuns(f.ref || (b.type === 'fiche' ? def.head : 'Référence de l’arrêt')), { b: true, color: hex(blend(cc, 0.85)) });
+    /* 1.64.0 : sur-titre du type de fiche, référence seulement si elle est saisie, parties de la fiche (ficheRows), parties vides omises */
+    const headRuns = runXml({ text: String(def.name || '').toUpperCase() + '   ' }, { b: true, caps: true, sz: 16, color: hex(cc) }) + (filled(f.ref) ? runsXml(htmlRuns(f.ref), { b: true, color: hex(blend(cc, 0.85)) }) : '');
     let rows = `<w:tr>${cell(para(headRuns), 9000, hex(blend(cc, 0.12)), 2)}</w:tr>`;
-    const lw = b.type === 'fiche' ? 2400 : 1800;
-    for (const [k, lab] of def.fields) {
-      if (b.type === 'fiche' && !(f[k] || '').trim()) continue;
-      rows += `<w:tr>${cell(para(runXml({ text: lab }, { b: true, caps: true, sz: 16, color: hex(cc) })), lw, hex(blend(cc, 0.05)))}${cell(para(runsXml(htmlRuns(f[k] || ''))), 9000 - lw)}</w:tr>`;
+    const lw = 2400;
+    for (const { k, lab } of ficheRowsOf(b)) {
+      if (!filled(f[k])) continue;
+      rows += `<w:tr>${cell(para(runXml({ text: String(lab || '') }, { b: true, caps: true, sz: 16, color: hex(cc) })), lw, hex(blend(cc, 0.05)))}${cell(para(runsXml(htmlRuns(f[k]))), 9000 - lw)}</w:tr>`;
     }
     return `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblCellMar><w:left w:w="110" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${lw}"/><w:gridCol w:w="${9000 - lw}"/></w:tblGrid>${rows}</w:tbl>${para('')}`;
   }
@@ -904,7 +916,7 @@ ${[1, 2, 3, 4].map(l => `<w:style w:type="paragraph" w:styleId="Heading${l}"><w:
     drawFails = 0;
     const numMap = computeNumbers(d.blocks);
     const images = [];
-    let body = para(runXml({ text: d.titre || 'Sans titre' }), '<w:pStyle w:val="Title"/>');
+    let body = '';   // 1.64 : plus de titre de la séance en tête du document Word (seul le nom du fichier le porte)
     for (const [bi, b] of d.blocks.entries()) {
       switch (b.type) {
         case 'scan': {   // 1.56.0 : document scanné — saut de page avant l'image, et après elle s'il reste des blocs

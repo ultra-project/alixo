@@ -11,9 +11,32 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.63.0 (ou nouveautes.html?v=1.63.0 en page seule).
+   Aperçu : index.html?nouveautes=1.64.0 (ou nouveautes.html?v=1.64.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.64 : fiches d’arrêt redessinées et cas pratique, icônes dans le texte, Coco allégé, séances sans rien d’ajouté, pastilles de fenêtre */
+AlixoWhatsNew.register('1.64.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Fiches, icônes,<br>et un Coco <em>plus simple</em>', text: 'Le cas pratique pour le droit, et des séances sans rien d’ajouté.', dur: 5000 },
+    { title: 'Voici le <em>cas pratique</em>', text: 'Les fiches de droit sont redessinées, et le syllogisme a enfin son bloc.',
+      bullets: ['<b>Menu « / »</b> › Cas pratique, pour le droit', '<b>Raisonnement</b> : deux cartes, Majeure et Mineure', '<b>Fiche d’arrêt</b> redessinée : libellés à gauche', '<b>Double-clic</b> sur une partie pour la renommer'],
+      art: 'fiche', accent: '#4a5fc1', accent2: '#8c4351', dur: 8500 },
+    { title: 'Des <em>icônes</em> dans le texte', text: 'Une petite icône devant ou derrière un mot, pour repérer l’essentiel d’un coup d’œil.',
+      bullets: ['<b>« /icon »</b> : l’icône se pose là où vous écrivez', '<b>Un clic</b> : couleur, fond, forme (carré, arrondi, rond)', '<b>PDF</b> : noire par défaut, votre couleur est conservée'],
+      art: 'inlineicon', accent: '#c04343', accent2: '#b3762a', dur: 8000 },
+    { title: 'Coco, <em>plus simple</em>', text: 'Sur le côté, tant que vous n’avez rien demandé, le panneau ne montre que l’essentiel.',
+      bullets: ['<b>La barre d’écriture</b> au milieu, rien d’autre à lire', '<b>Deux boutons</b> : « Fiche de révision » et « Quiz »', '<b>Au premier message</b>, le fil apparaît', '<b>Toutes les largeurs</b>, jusqu’au téléphone'],
+      art: 'coco', accent: '#8a4b9c', accent2: '#3d6bb5', dur: 8000 },
+    { title: 'Rien que <em>votre texte</em>', text: 'La feuille et le PDF d’une séance ne portent plus que votre contenu.',
+      bullets: ['<b>Professeur, onglet, sommaire</b> : plus rien d’ajouté', '<b>Pied de page</b> : seulement le numéro de page', '<b>Frises verticales</b> entières dans le PDF', '<b>Le professeur</b> se règle dans « Modifier le dossier »'],
+      art: 'text', accent: '#2e8b6a', accent2: '#33658a', dur: 8500 },
+    { kicker: 'Et aussi', title: 'Une <em>pastille</em> par fenêtre', text: 'Sur Windows, avec « Une fenêtre par document », la barre des tâches dit qui est qui.',
+      bullets: ['<b>Maison</b> pour l’accueil, icône de fichier Alixo ailleurs', '<b>Séance, tableur, quiz…</b> : à chacun la sienne', '<b>Lien partagé</b> en échec : le message dit pourquoi'],
+      art: 'badges', accent: '#33658a', accent2: '#b3762a', dur: 8000 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
 
 /* 1.63 : synchronisation fiabilisée (bannières, dossiers, séances retrouvées), questionnaire de bienvenue, retrait d’Apple */
 AlixoWhatsNew.register('1.63.0', {
@@ -49,25 +72,5 @@ AlixoWhatsNew.register('1.62.0', {
       bullets: ['<b>Un clic ou une touche</b> : tout s’affiche d’un coup', '<b>Aucune IA en plus</b> : l’animation se joue sur votre appareil', '<b>Paramètres › IA</b> : « Montrer Coco au travail » pour les couper'],
       art: 'list', accent: '#7c3aed', accent2: '#2e8b6a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Demandez quelque chose à Coco et regardez-le faire. Le détail est sur alixoapp.com/versions.', dur: 6000 }
-  ]
-});
-
-/* 1.61 : AlixoAI en ligne en préparation (Alixo+, facultatif, sur accord, quota), départ d’une entreprise, clé d’activation */
-AlixoWhatsNew.register('1.61.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'AlixoAI <em>en ligne</em>,<br>en préparation', text: 'Un mode facultatif qui ouvrira progressivement aux abonnés Alixo+, et vos licences mieux tenues.', dur: 5000 },
-    { kicker: 'Bientôt pour Alixo+', title: 'AlixoAI <em>en ligne</em>, si vous voulez', text: 'Un mode facultatif pour les abonnés Alixo+ majeurs, qui ouvrira progressivement.',
-      bullets: ['<b>En ligne</b> : vos demandes passent par l’API Claude d’Anthropic', '<b>Partout</b> : aussi dans la version web et sur téléphone', '<b>D’ici là</b>, rien ne change : AlixoAI reste sur votre ordinateur'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.4 4.4 0 0 0 7 18z"/></svg>' }, accent: '#3d6bb5', accent2: '#33658a', dur: 8500 },
-    { kicker: 'Bientôt pour Alixo+', title: 'Votre <em>accord</em> d’abord', text: 'Rien ne part en ligne sans votre accord : une fenêtre explique tout au premier usage.',
-      bullets: ['<b>Tout est dit</b> : ce qui est envoyé, à qui, combien de temps', '<b>Rester sur cet ordinateur</b> : rien ne change', '<b>Changer d’avis</b> à tout moment dans Paramètres › IA'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>' }, accent: '#2e8b6a', accent2: '#33658a', dur: 8000 },
-    { kicker: 'Bientôt pour Alixo+', title: 'Un <em>quota</em>, et l’ordinateur en relais', text: 'L’usage en ligne a un quota par compte ; sur l’ordinateur, AlixoAI reste sans limite.',
-      bullets: ['<b>Paramètres › IA</b> : quota restant et heure de recharge', '<b>Quota utilisé</b> : AlixoAI repart sur l’ordinateur, si elle y est installée'],
-      art: { svg: '<svg viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/><path d="M6.5 17h-1M18.5 17h-1M7 10.5l.8.6M12 6.5v1M17 10.5l-.8.6"/></svg>' }, accent: '#b3762a', accent2: '#2e8b6a', dur: 7500 },
-    { kicker: 'Corrections', title: 'Licences et clés <em>fiabilisées</em>', text: 'Votre abonnement suit exactement ce que vous faites.',
-      bullets: ['<b>Quitter une entreprise</b> retire la licence Alixo+ qu’elle vous avait donnée', '<b>Clé d’activation</b> appliquée en une seule opération, valable une fois', '<b>Licence</b> du logiciel en version 1.7, mentions tierces à jour'],
-      art: 'list', accent: '#8a4b9c', accent2: '#c04343', dur: 8500 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

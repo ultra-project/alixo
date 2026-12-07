@@ -18,9 +18,11 @@
 .tml-ev { position: relative; padding: 0 0 16px 28px; --tc: var(--tint); }
 .tml-ev:last-child { padding-bottom: 0; }   /* 1.53 : plus d'espace résiduel sous la frise */
 /* rail : un segment par événement, de sa pastille à la suivante */
-.tml-ev::before { content: ""; position: absolute; left: 4px; top: 14px; bottom: -6px; width: 2px; border-radius: 1px; background: var(--tml-rail); }
+.tml-ev::before { content: ""; position: absolute; left: 7px; top: 14px; bottom: -6px; width: 2px; border-radius: 1px; background: var(--tml-rail); }
 .tml-ev:last-child::before { display: none; }
-.tml-dot { position: absolute; left: 0; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 18%, transparent); }
+/* 1.64 : pastille et rail rentrés de 3 px — le halo (3 px) ne dépasse plus à gauche du bloc, où le PDF le rognait (la feuille
+   imprimée n'a pas de marge intérieure) ; le texte reste à 28 px, hauteurs et pagination inchangées */
+.tml-dot { position: absolute; left: 3px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 18%, transparent); }
 html[data-theme="dark"] .tml-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 28%, transparent); }   /* halo plus visible sur fond sombre */
 .tml-body { min-width: 0; }
 .tml-d { font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; letter-spacing: .02em; text-transform: none; color: var(--tc); line-height: 1.6; }   /* casse saisie respectée : « v. 1450 », « IIIe s. av. J.-C. » */
@@ -58,12 +60,12 @@ html[data-theme="dark"] .tml-d { color: var(--tcd, color-mix(in srgb, var(--tc) 
   body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-ev { flex: 1 0 180px; max-width: 280px; padding: 24px 20px 4px 0; }
   body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-ev::before { display: block; left: 0; right: 0; top: 10px; bottom: auto; width: auto; height: 2px; }
   body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-ev:last-child::before { right: 20px; background: linear-gradient(to right, var(--tml-rail), transparent); }
-  body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-dot { top: 6px; background: var(--tc); box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px color-mix(in srgb, var(--tc) 30%, transparent); }
+  body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-dot { left: 4px; top: 6px; background: var(--tc); box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px color-mix(in srgb, var(--tc) 30%, transparent); }
   body:not(.printing):not(.pg-probe) .block.timeline.tml-h .tml-evtools { top: 22px; right: 20px; }
 }
 
 /* ---------- lecture seule, impression, page web exportée : ni outils ni champs vides ---------- */
-body.readonly .block.timeline .is-blank, body.printing .block.timeline .is-blank, .exp-title + #blocks .block.timeline .is-blank { display: none !important; }
+body.readonly .block.timeline .is-blank, body.printing .block.timeline .is-blank, body.alx-export .block.timeline .is-blank { display: none !important; }
 body.printing .tml-tools, body.printing .tml-evtools, .bd-bbody .tml-tools, .bd-bbody .tml-evtools { display: none !important; }
 body.printing .block.timeline .tml-scroll { overflow: visible; }
 /* 1.57.1 : body.pg-probe = mesure de la vue par pages (app.js › paginate) — la frise telle qu'elle sera imprimée (verticale, sans champs vides) */

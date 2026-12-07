@@ -13,6 +13,9 @@ body.guest #btn-share, body.guest #btn-export, body.guest #access-chips, body.gu
 .shv-card { max-width: 460px; width: 100%; text-align: center; padding: 28px 26px; border: 1px solid var(--border); border-radius: var(--r); background: var(--paper); box-shadow: 0 8px 28px rgba(0, 0, 0, .06); }
 .shv-card h3 { font-size: 18px; font-weight: 700; margin: 0 0 8px; color: var(--ink); }
 .shv-card p { font-size: 13.5px; line-height: 1.55; color: var(--ink-2); margin: 0 0 18px; }
+/* 1.64.0 : code de l'erreur inconnue, pour l'assistance — discret (mêmes variables en clair et en sombre) */
+.shv-errcode { margin: -10px 0 18px; font-size: 11.5px; line-height: 1.4; color: var(--ink-3, var(--ink-2)); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.shv-actions .cta[disabled] { opacity: .6; cursor: default; }
 .shv-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 /* pied d'information du visiteur (identifiant anonyme, responsabilité, confidentialité, signalement) */
 .shv-legal { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-3, var(--ink-2)); }

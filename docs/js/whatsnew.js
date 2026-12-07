@@ -16,7 +16,7 @@
        title: 'Un <em>quiz</em> refondu',     // HTML léger autorisé : <em> = mot en couleur, <br>
        text: 'Une phrase…',                   // paragraphe (facultatif)
        bullets: ['<b>Thèmes</b> : …', '…'],   // puces (facultatif, 2 à 4)
-       art: 'cards' | 'chart' | 'board' | 'quiz' | 'text' | 'palette' | 'list' | 'spell' | 'grid' | 'storage' | { icon: '🎯' } | { svg: '<svg…>' } | { image: 'url' },
+       art: 'cards' | 'chart' | 'board' | 'quiz' | 'text' | 'palette' | 'list' | 'spell' | 'grid' | 'storage' | 'fiche' | 'inlineicon' | 'coco' | 'badges' | { icon: '🎯' } | { svg: '<svg…>' } | { image: 'url' },
        accent: '#33658a', accent2: '#b3762a', // couleurs des halos et de l'accent (facultatif)
        dur: 6000 }                            // durée en ms avant le passage automatique (défaut 6000 ; intro 4500 ; outro 7000)
    ============================================================ */
@@ -67,6 +67,24 @@ window.AlixoWhatsNew = (() => {
       case 'storage': {
         const seg = [['#33658a', 32], ['#b3762a', 20], ['#2e8b6a', 14], ['#8a4b9c', 10], ['#c04343', 7]];
         return `<div class="wn-art storage">${frame(`<div class="tb"><span></span><span></span><span class="nw">Chapitre 3<i></i></span></div><div class="sb">${seg.map(([c, w], i) => `<b style="--i:${i}; width:${w}%; background:${c}"></b>`).join('')}</div><div class="lg">${seg.slice(0, 4).map(([c], i) => `<div style="--i:${i}"><i style="background:${c}"></i><s></s></div>`).join('')}</div><div class="bg">${seg.slice(0, 2).map(([c], i) => `<div style="--i:${i}"><i style="background:${c}"></i><s></s><u></u></div>`).join('')}</div>`)}</div>`;
+      }
+      /* 1.64 : fiche structurée (en-tête teinté, libellés à gauche, contenu à droite, majeure / mineure en deux cartes) */
+      case 'fiche': {
+        const row = (lab, i, n) => `<div class="fw" style="--i:${i}"><b>${lab}</b><span>${'<s></s>'.repeat(n)}</span></div>`;
+        return `<div class="wn-art fst"><div class="fc"><div class="fh"><i></i>Cas pratique</div><div class="fb">${row('Faits', 0, 2)}${row('Problème', 1, 1)}<div class="fd" style="--i:2">${['Majeure', 'Mineure'].map(l => `<div><b>${l}</b><s></s><s></s></div>`).join('')}</div>${row('Conclusion', 3, 1)}</div></div></div>`;
+      }
+      /* 1.64 : icônes dans le texte (une feuille, trois icônes dans les lignes, les réglages couleur / forme du fond) */
+      case 'inlineicon': {
+        const ic = (cls, d) => `<span class="ic ${cls}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></span>`;
+        const star = 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z', bolt = 'M13 3L5 14h6l-1 7 8-11h-6z', ok = 'M5 12.5l4.5 4.5L19 7.5';
+        return `<div class="wn-art text inl"><div class="in">${lines(['t'], 1)}<div class="il" style="--i:0">${ic('', star)}<s></s><s class="m"></s></div><div class="il" style="--i:1"><s class="m"></s>${ic('col rd', bolt)}<s></s></div><div class="il" style="--i:2">${ic('col sq', ok)}<s class="m"></s><s class="x"></s></div><div class="ip">${['#33658a', '#c04343', '#2e8b6a', '#b3762a'].map((c, i) => `<i class="${i === 1 ? 'on' : ''}" style="background:${c}"></i>`).join('')}<u></u><b class="sq"></b><b class="mi"></b><b class="rd on"></b></div></div></div>`;
+      }
+      /* 1.64 : Coco sur le côté, état de départ (la barre d'écriture au milieu, deux boutons dessous) */
+      case 'coco': return `<div class="wn-art coco"><div class="cp"><img class="cm" src="img/coco.png" alt=""><div class="cf"><s></s><i></i><b></b></div><div class="cb"><span style="--i:0">Fiche de révision</span><span style="--i:1">Quiz</span></div></div></div>`;
+      /* 1.64 : barre des tâches, une pastille par fenêtre Alixo — maison pour l'accueil, puis l'icône de fichier Alixo du document (séance, tableur) */
+      case 'badges': {
+        const badge = ['<span><svg viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.5M6.5 10v8.5h11V10"/></svg></span>', '<img class="fi" src="img/fileicons/docs.png" alt="">', '<img class="fi" src="img/fileicons/sheet.png" alt="">'];
+        return `<div class="wn-art badges"><div class="tk">${badge.map((h, i) => `<div class="ta ${i === 1 ? 'on' : ''}" style="--i:${i}"><img src="logo.png" alt="">${h}</div>`).join('')}</div></div>`;
       }
       case 'list': return `<div class="wn-art list">${frame([1, 1, 1, 0].map((on, i) => `<div class="ck ${on ? 'on' : ''}" style="--i:${i}"><i></i><s></s></div>`).join(''))}</div>`;
       default: return `<div class="wn-art">${frame(lines(['t', 's', 'm', 's', 'x'], 5))}</div>`;

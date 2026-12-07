@@ -140,7 +140,7 @@ window.AlixoFolderEdit = (() => {
       <div class="fe-preview" id="fe-prev" aria-hidden="true"></div>
       <div class="fe-row2">
         <div class="fe-field"><label for="fe-name">Nom du cours</label><input id="fe-name" autocomplete="off" placeholder="Ex. Droit administratif" maxlength="120" value="${esc(st.nom)}" aria-describedby="fe-err"><span class="fe-err" id="fe-err" hidden>Donnez un nom au dossier.</span></div>
-        <div class="fe-field"><label for="fe-prof">Professeur</label><input id="fe-prof" list="profs-list" autocomplete="off" placeholder="Ex. Mme Martin" maxlength="120" value="${esc(st.prof)}" aria-describedby="fe-prof-h"><small id="fe-prof-h">Repris sur les séances du dossier.</small></div>
+        <div class="fe-field"><label for="fe-prof">Professeur</label><input id="fe-prof" list="profs-list" autocomplete="off" placeholder="Ex. Mme Martin" maxlength="120" value="${esc(st.prof)}" aria-describedby="fe-prof-h"><small id="fe-prof-h">Affiché sur la carte du dossier et sur les lignes de ses séances, et retrouvé par la recherche.</small></div>
       </div>
       <div class="fe-label" id="fe-bl">Bannière</div>
       <div class="fe-seg" role="tablist" aria-labelledby="fe-bl">${TABS.map(([k, n]) => `<button type="button" role="tab" id="fe-tab-${k}" data-tab="${k}" aria-controls="fe-bpanel" aria-selected="${k === st.tab}" tabindex="${k === st.tab ? 0 : -1}" class="${k === st.tab ? 'on' : ''}">${n}</button>`).join('')}</div>
