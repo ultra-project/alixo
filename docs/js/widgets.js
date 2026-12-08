@@ -87,7 +87,7 @@ window.AlixoWidgets = (() => {
     if (diff < 7) return d.toLocaleDateString('fr-FR', { weekday: 'long' });
     return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   }
-  const occLine = (o, now) => ({ id: o.ev.id, title: o.ev.title || 'Événement', start: `${pad2(o.start.getHours())}:${pad2(o.start.getMinutes())}`, end: `${pad2(o.end.getHours())}:${pad2(o.end.getMinutes())}`, color: o.ev.color || '', place: o.ev.lieu || '', state: o.end <= now ? 'past' : o.start <= now ? 'now' : 'next' });
+  const occLine = (o, now) => ({ id: o.ev.id, title: o.ev.title || 'Événement', start: `${pad2(o.start.getHours())}:${pad2(o.start.getMinutes())}`, end: `${pad2(o.end.getHours())}:${pad2(o.end.getMinutes())}`, color: (window.AlixoSanitize && typeof o.ev.color === 'string' && AlixoSanitize.color(o.ev.color)) || '', place: o.ev.lieu || '', state: o.end <= now ? 'past' : o.start <= now ? 'now' : 'next' });
 
   function jourJ(opts) {
     const now = new Date(); const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -125,7 +125,7 @@ window.AlixoWidgets = (() => {
     const tom = new Date(now); tom.setDate(tom.getDate() + 1);
     const tomorrow = occurrencesOn(tom).map(o => occLine(o, now));
     const st = calStatus(now);
-    out.agenda = { today, tomorrow, status: st ? { kind: st.kind, title: st.o.ev.title || 'Événement', left: st.left, start: `${pad2(st.o.start.getHours())}:${pad2(st.o.start.getMinutes())}`, end: `${pad2(st.o.end.getHours())}:${pad2(st.o.end.getMinutes())}`, place: st.o.ev.lieu || '', color: st.o.ev.color || '' } : null };
+    out.agenda = { today, tomorrow, status: st ? { kind: st.kind, title: st.o.ev.title || 'Événement', left: st.left, start: `${pad2(st.o.start.getHours())}:${pad2(st.o.start.getMinutes())}`, end: `${pad2(st.o.end.getHours())}:${pad2(st.o.end.getMinutes())}`, place: st.o.ev.lieu || '', color: (window.AlixoSanitize && typeof st.o.ev.color === 'string' && AlixoSanitize.color(st.o.ev.color)) || '' } : null };
     /* minuteur : l'état brut, le widget calcule le temps restant lui-même */
     out.minuteur = { on: !!tp.cd.on, total: tp.cd.total, base: tp.cd.base, t0: tp.cd.t0, over: !!tp.cd.over, label: tp.cd.label || '' };
     /* jour J : par widget (date choisie) sinon le prochain examen de l'agenda */

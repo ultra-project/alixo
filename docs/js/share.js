@@ -161,7 +161,7 @@ window.AlixoShare = (() => {
     return out.buffer;
   }
 
-  const OFF = { enabled: false, docById: () => null, sharedDocs: () => [], canWrite: () => false, infoFor: () => null, onLocalSave() {}, invites: () => [], tintFor: () => null, labelFor: () => '', renderSharedHome() {}, openShareFor() {}, openShareDialog() {}, openInfo() {}, setPseudo() {}, pseudo: () => '', pendingCount: () => 0, leaveEvent() {}, fetchImage: async () => null, eventDeleted() {}, accessFor: () => null, sharedFolders: () => [], sharedFolderView: () => null, setPresence() {}, peersFor: () => [], syncStatus: () => null, colorFor: () => '#33658a', sharedFilesIn: () => [], sharedFileById: () => null, shareMeta: () => null, fetchFile: async () => null, openSharedFile() {}, ensurePseudo: async () => '', randomPseudo, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
+  const OFF = { enabled: false, hasEventShares: () => false, docById: () => null, sharedDocs: () => [], canWrite: () => false, infoFor: () => null, onLocalSave() {}, invites: () => [], tintFor: () => null, labelFor: () => '', renderSharedHome() {}, openShareFor() {}, openShareDialog() {}, openInfo() {}, setPseudo() {}, pseudo: () => '', pendingCount: () => 0, leaveEvent() {}, fetchImage: async () => null, eventDeleted() {}, accessFor: () => null, sharedFolders: () => [], sharedFolderView: () => null, setPresence() {}, peersFor: () => [], syncStatus: () => null, colorFor: () => '#33658a', sharedFilesIn: () => [], sharedFileById: () => null, shareMeta: () => null, fetchFile: async () => null, openSharedFile() {}, ensurePseudo: async () => '', randomPseudo, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
     /* 1.59.0 : sans compte, un lien ?join=<code> ou alixo://join/<code> s'ouvre en lecture par js/shareview.js (connexion anonyme) */
     joinByCode: async code => (window.AlixoShareView && AlixoShareView.available() ? AlixoShareView.open(code) : false),
     /* 1.59.0 : fonctions pures partagées avec js/shareview.js */
@@ -347,7 +347,7 @@ window.AlixoShare = (() => {
   function colorOf(sh) {
     if (sh.kind === 'doc') { const d = state.docs.find(x => x.id === sh.target); return d ? folderTint(d.folderId) : (sh.color || DEFAULT_TINT); }
     if (sh.kind === 'folder') return folderTint(sh.target);
-    if (sh.kind === 'event') { const ev = (state.events || []).find(x => x.id === sh.target); return (ev && ev.color) || sh.color || DEFAULT_TINT; }
+    if (sh.kind === 'event') { const ev = (state.events || []).find(x => x.id === sh.target); return (ev && window.AlixoSanitize && typeof ev.color === 'string' && AlixoSanitize.color(ev.color)) || sh.color || DEFAULT_TINT; }
     if (sh.kind === 'file') { const f = sharedFileSource(sh.target); return f ? folderTint(f.folderId) : (sh.color || DEFAULT_TINT); }
     return sh.color || DEFAULT_TINT;
   }
@@ -1221,7 +1221,12 @@ window.AlixoShare = (() => {
   /* ---------------- événements partagés (copie dans l'agenda du membre) ---------------- */
   function adoptEvent(sh) {
     const evs = state.events || (state.events = []);
-    const copy = Object.assign({}, sh.event, { id: 'sh_' + sh.id, shared: sh.id, ownerName: sh.ownerName || '' });
+    /* 1.65.0 (sécurité) : l'événement reçu passe par la même normalisation que la synchronisation (normRemoteEvent : clés
+       connues, couleur validée, date / heures au bon format) — avant, une couleur forgée entrait telle quelle dans un style */
+    const norm = window.AlixoApp && AlixoApp.normRemoteEvent;
+    const sid = typeof sh.id === 'string' && /^[\w-]{1,37}$/.test(sh.id) ? sh.id : '';
+    const copy = norm && sid ? norm(Object.assign({}, sh.event, { id: 'sh_' + sid, shared: sid, ownerName: sh.ownerName || '' })) : null;
+    if (!copy) return;
     delete copy.folderId; delete copy.docId;
     const i = evs.findIndex(e => e.shared === sh.id);
     const j = JSON.stringify(copy);
@@ -1500,6 +1505,8 @@ window.AlixoShare = (() => {
   }
   function leaveEvent(sid) { leave(sid); }
   /* l'événement partagé vient d'être supprimé de mon agenda (propriétaire) → le partage s'arrête */
+  /* 1.65.0 : l'événement est-il partagé par moi ? (la suppression demande alors confirmation et coupe le partage) */
+  function hasEventShares(evId) { return mySharesOf('event', evId).length > 0; }
   function eventDeleted(evId) { for (const sh of mySharesOf('event', evId)) deleteShare(sh.id, true); }
   async function copyToLibrary(id) {
     const d = docById(id); if (!d) return;
@@ -1975,7 +1982,7 @@ window.AlixoShare = (() => {
     setTimeout(push, 2500);
   })();
 
-  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, noteOpened, leaveEvent, mySharesOf, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
+  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, noteOpened, leaveEvent, mySharesOf, hasEventShares, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
     sharedFilesIn, sharedFileById, shareMeta, fetchFile, openSharedFile,
     /* 1.53 : lien de partage, pseudo aléatoire, rendu pur de la boîte (tests) */
     setLink, joinByCode, randomPseudo, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },

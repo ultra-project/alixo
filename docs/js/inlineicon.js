@@ -12,6 +12,10 @@
      sinon l'icône claire du thème sombre sortirait noire sur un fond foncé dans le PDF ;
    - forme canonique unique : toute création ou modification passe par AlixoSanitize.atoms, et l'élément est REMPLACÉ
      (jamais « el.style.x = … » : le navigateur réécrirait l'attribut autrement, la co-édition n'aurait plus de point fixe).
+   1.65.0 — sélection : une icône comprise dans une sélection de texte (glisser, Maj+clic, Ctrl+A, double ou triple clic) est
+   surlignée comme le texte (classe « in-sel », posée sur selectionchange et jamais enregistrée : unmark() avant toute lecture
+   du HTML, cleanHTML la retire aussi) ; Maj+clic sur une icône étend la sélection ; les réglages ne s'ouvrent que sur un clic
+   simple, sans glisser.
    Chargé APRÈS app.js (showPopover, insertHTMLAtCtx, syncAllFromDom, touch, TEXT_COLORS, HILITE_COLORS, contrastInk…).
    ============================================================ */
 'use strict';
@@ -76,7 +80,7 @@ window.AlixoInlineIcon = (() => {
   }
   function remove(el) {
     if (isRO() || !el || !el.isConnected) return;
-    const f = el.closest('[data-ph], .btxt, .jval, .jref, .tcell, .qcite');
+    const f = el.closest('[data-ph], ' + (typeof FIELD_SEL === 'string' ? FIELD_SEL : '.btxt, .jval, .jref, .tcell, .qcite'));   // 1.65.0 : tous les champs de texte
     const r = document.createRange(); r.setStartBefore(el); r.collapse(true);
     /* l'espace insécable posée avec l'icône à l'insertion part avec elle */
     const nx = el.nextSibling;
@@ -199,6 +203,46 @@ window.AlixoInlineIcon = (() => {
       return [...root.querySelectorAll('.aico')].find(el => s.containsNode(el, false)) || null;
     } catch { return null; }
   }
+  /* ---------------- 1.65.0 : icônes comprises dans la sélection ----------------
+     Le navigateur ne surligne pas le dessin d'un atome non éditable : la classe in-sel le fait (fond de la couleur de sélection ;
+     contour pour une icône qui a son propre fond). Seules les icônes du champ (ou des blocs) que la sélection recouvre sont
+     examinées, une fois par image (requestAnimationFrame). */
+  let marked = [], raf = 0;
+  function unmark() {
+    if (!marked.length) return;
+    for (const el of marked) el.classList.remove('in-sel');
+    marked = [];
+    if (!raf) raf = requestAnimationFrame(paint);   // remis à la prochaine image (lecture du HTML faite entre-temps)
+  }
+  function paint() {
+    raf = 0;
+    const keep = [];
+    const root = typeof blocksEl !== 'undefined' ? blocksEl : null;
+    const s = getSelection();
+    if (root && s && s.rangeCount && !s.isCollapsed && !document.body.classList.contains('printing')) {
+      const r = s.getRangeAt(0);
+      let scope = r.commonAncestorContainer; if (scope && scope.nodeType !== 1) scope = scope.parentElement;
+      if (scope && (scope === root || root.contains(scope))) {
+        const host = scope.closest('.aico') ? scope.closest('.aico').parentElement : (typeof FIELD_SEL === 'string' && scope.closest(FIELD_SEL)) || scope;
+        for (const el of host.querySelectorAll('.aico')) if (s.containsNode(el, false)) keep.push(el);
+      }
+    }
+    for (const el of marked) if (!keep.includes(el)) el.classList.remove('in-sel');
+    for (const el of keep) if (!el.classList.contains('in-sel')) el.classList.add('in-sel');
+    marked = keep;
+  }
+  document.addEventListener('selectionchange', () => { if (!raf) raf = requestAnimationFrame(paint); });
+  /* Maj+clic : la sélection s'étend jusqu'à l'icône, de l'autre côté de l'ancre (l'icône est donc comprise) */
+  function extendTo(el) {
+    const s = getSelection(), p = el.parentNode; if (!p) return;
+    const i = [...p.childNodes].indexOf(el);
+    if (!s.rangeCount || !s.anchorNode) { select(el); return; }
+    const r = document.createRange(); r.selectNode(el);
+    let before = true;
+    try { before = r.comparePoint(s.anchorNode, s.anchorOffset) <= 0; } catch { before = true; }
+    try { s.extend(p, before ? i + 1 : i); } catch { select(el); }
+  }
+
   /* clic gauche sur une icône du cours : elle est sélectionnée (Suppr la retire) et ses réglages s'ouvrent ; au clavier, Entrée
      ou Espace sur l'icône sélectionnée les ouvre aussi (en capture : avant l'éditeur, qui couperait le paragraphe) */
   function init(root) {
@@ -210,15 +254,26 @@ window.AlixoInlineIcon = (() => {
       e.preventDefault(); e.stopPropagation();
       openEditor(el, { kbd: true });
     }, true);
+    /* 1.65.0 : appui sur une icône — Maj : la sélection s'étend ; suivi d'un glisser (plus de 4 px) : pas de réglages au relâcher
+       (glisser depuis le texte à travers l'icône, puis relâcher dessus) ; sinon un clic simple ouvre toujours les réglages */
+    let down = null;
+    root.addEventListener('mousedown', e => {
+      down = null;
+      const el = e.target.closest && e.target.closest('.aico'); if (!el || !root.contains(el) || e.button !== 0) return;
+      down = { el, x: e.clientX, y: e.clientY, ext: e.shiftKey };
+      if (e.shiftKey && !isRO()) { e.preventDefault(); extendTo(el); }
+    }, true);
     root.addEventListener('click', e => {
       const el = e.target.closest && e.target.closest('.aico'); if (!el || !root.contains(el)) return;
       e.preventDefault();
+      const d = down; down = null;
       if (isRO()) return;
+      if (e.shiftKey || (d && (d.ext || d.el !== el || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4))) return;
       select(el);
       openEditor(el);
     });
   }
   if (typeof blocksEl !== 'undefined' && blocksEl) init(blocksEl);
 
-  return { html, openPicker, openEditor, init, stateOf };
+  return { html, openPicker, openEditor, init, stateOf, unmark };
 })();

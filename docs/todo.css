@@ -25,7 +25,8 @@ html[data-theme="dark"] #lib-todo {
 #lib-todo :is(button, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* la grille déborde des marges de #lib-main (refonte : 22 px en haut, 36 px à gauche) pour que la colonne aille
-   jusqu'au bord ; le bouton #ln-toggle (barre latérale) reste dans la gouttière de 36 px de la colonne */
+   jusqu'au bord ; 1.65.0 : barre latérale masquée, le bouton #ln-toggle (refonte.css, en haut à gauche, 8 → 36 px) reste
+   dans la gouttière gauche de 50 px de la colonne, au-dessus du premier bouton (y = 20 px) sans le toucher */
 .td-wrap { flex: 1; min-height: 0; display: flex; align-items: stretch; margin: -22px 0 0 -36px; }
 
 /* ---------------- colonne de gauche : vues et catégories ---------------- */
@@ -194,8 +195,15 @@ body.mobile .td-wrap { margin: 0; }
 body.mobile .td-nav { padding-left: 14px; }
 @media (max-width: 900px) {
   .td-wrap { flex-direction: column; gap: 10px; margin: 0; }
-  .td-nav { width: auto; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; gap: 6px; padding: 2px 0 6px; background: transparent; border-right: 0; scrollbar-width: none; }
+  /* 1.65.0 : rangée défilante (overflow) : 6 px de marge intérieure tout autour pour que l'anneau de focus (2 px à 2 px du
+     bouton) et la bordure de la pastille active ne soient pas rognés, compensés par des marges négatives (même mise en page) ;
+     #lib-todo (overflow: hidden, qui rogne au bord de sa boîte de remplissage) s'élargit d'autant dans la marge de #lib-main */
+  #lib-todo { margin: -6px -6px 0; padding: 6px 6px 0; }
+  .td-nav, body.mobile .td-nav { width: auto; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; gap: 6px; padding: 6px; margin: -4px -6px 0; background: transparent; border-right: 0; scrollbar-width: none; }
   .td-nav::-webkit-scrollbar { display: none; }
+  /* barre latérale masquée : le bouton qui la ré-affiche (#ln-toggle, 8 → 36 px en haut à gauche) est à la hauteur de la
+     rangée ; on la décale de 8 px pour que la première pastille et son anneau de focus ne le touchent pas */
+  body:not(.mobile) #view-library.nav-hidden .td-nav { padding-left: 14px; }
   .td-nav-btn { width: auto; flex: none; height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); font-size: 13px; }
   .td-nav-btn.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
   .td-nav-btn > svg { width: 15px; height: 15px; }

@@ -86,6 +86,13 @@ window.AlixoWhatsNew = (() => {
         const badge = ['<span><svg viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.5M6.5 10v8.5h11V10"/></svg></span>', '<img class="fi" src="img/fileicons/docs.png" alt="">', '<img class="fi" src="img/fileicons/sheet.png" alt="">'];
         return `<div class="wn-art badges"><div class="tk">${badge.map((h, i) => `<div class="ta ${i === 1 ? 'on' : ''}" style="--i:${i}"><img src="logo.png" alt="">${h}</div>`).join('')}</div></div>`;
       }
+      /* 1.65 : agenda — sélecteur Jour / Semaine / Mois / Année, semaine en grille horaire, un cours une semaine sur deux */
+      case 'agenda': {
+        const ev = [[0, 1, 2, 'a'], [1, 3, 2, 'b'], [2, 0, 3, 'a'], [3, 4, 2, 'c'], [4, 1, 2, 'b']];
+        return `<div class="wn-art agenda">${frame(`<div class="av">${['Jour', 'Semaine', 'Mois', 'Année'].map((l, i) => `<span class="${i === 1 ? 'on' : ''}">${l}</span>`).join('')}</div><div class="ag">${[0, 1, 2, 3, 4].map(c => `<div class="co">${ev.filter(e => e[0] === c).map(e => `<b class="${e[3]}" style="--i:${c}; top:${e[1] * 16}%; height:${e[2] * 15}%"></b>`).join('')}</div>`).join('')}<i class="nw"></i></div>`)}</div>`;
+      }
+      /* 1.65 : barre latérale qu'on élargit ou réduit à la poignée ; l'icône ne revient qu'une fois la barre fermée */
+      case 'sidebar': return `<div class="wn-art sidebar">${frame('<div class="sd"><s></s><s></s><s></s><s class="m"></s><s></s></div><div class="hd"></div><div class="mn"><s></s><s class="m"></s><s></s></div>')}</div>`;
       case 'list': return `<div class="wn-art list">${frame([1, 1, 1, 0].map((on, i) => `<div class="ck ${on ? 'on' : ''}" style="--i:${i}"><i></i><s></s></div>`).join(''))}</div>`;
       default: return `<div class="wn-art">${frame(lines(['t', 's', 'm', 's', 'x'], 5))}</div>`;
     }

@@ -91,7 +91,7 @@ body.has-tabs { --tabbar-h: 41px; }
    Bibliothèque — disposition : barre latérale bordée, contenu sur le fond de page
    ============================================================ */
 #view-library { padding: 0; gap: 0; }
-#libnav { width: 250px; padding: 14px 12px; gap: 2px; border-right: 1px solid var(--border); }
+#libnav { width: var(--libnav-w, 250px); padding: 14px 12px; gap: 2px; border-right: 1px solid var(--border); }
 #lib-main { background: none; border: none; border-radius: 0; padding: 26px 36px 0; }
 
 /* lignes de navigation (Agenda, Partagés avec moi, Tâches) : 40px, rayon 10 */
@@ -137,15 +137,36 @@ html[data-theme] .tree-row.root .tree-label .home-ico path, html[data-theme] .tn
 /* entête de la bibliothèque : fil d'Ariane 13px, H1 30px, actions 44px */
 .lib-head { padding: 0 0 22px; align-items: flex-start; flex-wrap: wrap; row-gap: 12px; }   /* place insuffisante : la barre d'actions passe sous le titre au lieu de le casser */
 .lib-head > div:first-of-type { padding-top: 2px; flex: 1 1 auto; min-width: 0; }
-/* 1.50 : bouton « masquer / afficher la barre latérale », dans la marge gauche de la bibliothèque (le contenu reste aligné) ;
-   enfant direct de #lib-main : présent dans tous les modes (documents, agenda, tâches, partagés). Sur téléphone la barre est un tiroir (bouton ☰). */
+/* 1.50 : bouton « afficher la barre latérale », enfant direct de #lib-main : présent dans tous les modes (documents, agenda,
+   tâches, partagés, workspace, artéfacts). 1.65.0 : il n'apparaît que barre masquée, tout en haut à gauche (dans la marge
+   de 26 px / 36 px de #lib-main : il ne recouvre ni le fil d'Ariane ni le titre) ; barre affichée, c'est la poignée
+   #ln-resizer qui règle sa largeur et la masque. Sur téléphone la barre est un tiroir (bouton ☰) : ni l'un ni l'autre. */
 #lib-main { position: relative; }
-.ln-toggle { position: absolute; left: 4px; top: 66px; z-index: 2; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2); }
-#view-library:not(.nav-hidden) .ln-toggle { background: var(--hover); }   /* barre affichée : bouton « enfoncé » */
+.ln-toggle { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; width: 28px; height: 28px; border-radius: 8px; place-items: center; color: var(--ink-2); }
+body:not(.mobile) #view-library.nav-hidden .ln-toggle { display: grid; }
 .ln-toggle:hover { background: var(--hover); color: var(--ink); }
 .ln-toggle:focus-visible { outline: 2px solid var(--tint); outline-offset: 1px; }
 .ln-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 body:not(.mobile) #view-library.nav-hidden #libnav { display: none; }
+/* 1.65.0 : poignée de largeur, à cheval sur la bordure droite de #libnav (marges négatives : ne prend pas de place) ;
+   trait discret au survol, teinté pendant le glisser ou au focus clavier (comme .vw-resizer) */
+.ln-resizer { flex: none; position: relative; z-index: 3; width: 7px; margin: 0 -4px 0 -3px; cursor: col-resize; touch-action: none; outline: none; }
+.ln-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 3px; border-radius: 2px; background: transparent; transition: background .12s; }
+.ln-resizer:hover::after { background: color-mix(in srgb, var(--tint) 35%, transparent); }
+.ln-resizer.on::after, .ln-resizer:focus-visible::after { background: var(--tint); }
+body.mobile .ln-resizer, #view-library.nav-hidden .ln-resizer { display: none; }
+body.ln-resizing, body.ln-resizing * { cursor: col-resize !important; user-select: none !important; }
+/* pendant le glisser, sous le seuil de fermeture : la barre s'atténue et se réduit — la relâcher ici la masque */
+#view-library.nav-closing #libnav { opacity: .35; width: 120px; overflow: hidden; transition: opacity .12s, width .12s; }
+#view-library.nav-closing #libnav * { white-space: nowrap; }   /* revue UX M1 : rien ne passe à la ligne ni ne déborde */
+#view-library.nav-closing .ln-resizer::after { background: var(--ink-3); }
+#view-library.nav-closing .ln-resizer::before { content: "Relâcher pour masquer"; position: absolute; right: 12px; top: 96px; width: 84px; padding: 6px 7px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); color: var(--ink); font: 600 12px/1.3 var(--font-ui); text-align: center; pointer-events: none; }
+/* revue UX M2 : entrées de la barre sur une ligne, libellé coupé par « … » quand la barre est étroite */
+#libnav .ln-agenda { min-width: 0; white-space: nowrap; }
+#libnav .ln-agenda > span:not(.ln-cal):not(.ln-next) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* raccourci affiché dans le menu contextuel de la poignée */
+#ctxmenu .ln-kbd { margin-left: 16px; font: 500 11.5px var(--font-ui); color: var(--ink-3); }
 .lib-head .lib-actions { margin-left: auto; flex: 0 1 auto; min-width: 0; max-width: 100%; }   /* peut rétrécir : ses boutons passent à la ligne (styles.css, ≤ 1100px) au lieu de déborder */
 .lib-path { font-size: 13px; color: var(--ink-3); margin-bottom: 14px; }
 .lib-path:has(> :only-child) { visibility: hidden; }   /* à la racine, le fil d'Ariane ne répète pas « Mes cours » (la hauteur est gardée) */

@@ -3,8 +3,8 @@
    ============================================================ */
 #lib-artefacts { flex: 1; min-height: 0; overflow: auto; }
 .art-wrap { max-width: 1120px; margin: 0 auto; padding: 4px 2px 40px; }
-/* 1.55 : titre à la même hauteur que celui de « Mes cours » (sous la place du fil d'Ariane) : le bouton qui masque la barre
-   latérale (#ln-toggle, refonte.css, top: 66px) se retrouve à gauche du titre, centré sur lui */
+/* 1.55 : titre à la même hauteur que celui de « Mes cours » (sous la place du fil d'Ariane) ; 1.65.0 : le bouton qui ré-affiche
+   la barre latérale masquée (#ln-toggle, refonte.css) est désormais en haut à gauche de #lib-main, au-dessus de ce retrait */
 body:not(.mobile) .art-wrap { padding-top: 43px; }
 .art-top { display: flex; align-items: center; gap: 16px; padding: 0 2px 16px; }
 .art-top-l { flex: 1; min-width: 0; }

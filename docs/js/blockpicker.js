@@ -8,7 +8,7 @@
 'use strict';
 
 window.AlixoBlockPicker = (() => {
-  let ov = null, ctxBlock = null, query = '', sel = 0, flat = [], replay = 0, hoverTm = 0;
+  let ov = null, ctxBlock = null, ctxInline = null, query = '', sel = 0, flat = [], replay = 0, hoverTm = 0;
 
   const ico = it => it.icon ? AlixoIcons.svg(it.icon) : esc(it.ico || '');
   /* même filtre que le menu « / » (hors blocs imbriqués : on insère un nouveau paragraphe) */
@@ -105,9 +105,19 @@ window.AlixoBlockPicker = (() => {
     showPreview();
   }
   function pick(i) {
-    const it = flat[i]; const bid = ctxBlock;
+    const it = flat[i]; const bid = ctxBlock, inl = ctxInline;
     close(false);
     if (!it || !bid || !getBlock(bid)) return;
+    if (inl) {
+      /* 1.65.0 : ouverte depuis une case de tableau ou un champ de fiche — icône, symbole… au curseur ; un bloc : dans un
+         nouveau paragraphe sous le bloc courant */
+      if (insertSlashInField(it.id, inl)) return;
+      const d = doc(), k = blockIndex(bid); if (!d || k < 0) return;
+      const nb = { id: uid(), type: 'p', text: '' };
+      d.blocks.splice(k + 1, 0, nb); touch(); renderBlocks(nb.id, 'start');
+      insertSlashItem(it.id, nb.id);
+      return;
+    }
     insertSlashItem(it.id, bid);
   }
   function close(refocus = true) {
@@ -115,12 +125,14 @@ window.AlixoBlockPicker = (() => {
     if (!ov) return;
     ov.remove(); ov = null;
     document.body.classList.remove('has-dlg');
-    if (refocus && ctxBlock && getBlock(ctxBlock)) focusBlock(ctxBlock, 'start');
+    if (refocus && ctxInline && ctxInline.field && ctxInline.field.isConnected && typeof restoreSlashCaret === 'function') restoreSlashCaret({ inline: ctxInline });   // 1.65.0 : retour au curseur du champ
+    else if (refocus && ctxBlock && getBlock(ctxBlock)) focusBlock(ctxBlock, 'start');
   }
-  /* blockId : le paragraphe vide qui recevra le bloc (préparé par le bouton du volet) */
-  function open(blockId) {
+  /* blockId : le paragraphe vide qui recevra le bloc (préparé par le bouton du volet) ; 1.65.0 : inline = { field, range },
+     curseur dans une case de tableau ou un champ de fiche (blockId est alors le bloc qui le contient) */
+  function open(blockId, inline) {
     close(false);
-    ctxBlock = blockId; query = ''; sel = 0;
+    ctxBlock = blockId; ctxInline = inline && inline.field && inline.range ? inline : null; query = ''; sel = 0;
     ov = document.createElement('div');
     ov.id = 'bkpick'; ov.className = 'dlgov';
     ov.innerHTML = `<div class="bp-card" role="dialog" aria-label="Insérer un bloc">

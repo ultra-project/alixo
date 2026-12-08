@@ -89,9 +89,12 @@
     </div>
     <div id="folder-tree"></div>
   </aside>
+  <!-- 1.65.0 : poignée de largeur de la barre latérale (réglage libNavW) ; la relâcher tout à gauche masque la barre (libNavHidden) -->
+  <div id="ln-resizer" class="ln-resizer" role="separator" aria-orientation="vertical" aria-controls="libnav" aria-label="Largeur de la barre latérale" aria-valuemin="200" aria-valuemax="420" aria-valuenow="250" aria-keyshortcuts="Control+Backslash Meta+Backslash" tabindex="0" title="Glisser pour régler la largeur · tout à gauche ou Ctrl+\ : masquer · double-clic : largeur par défaut"></div>
   <div id="lib-main">
-    <!-- 1.50 : masque / affiche la barre latérale (réglage libNavHidden) — hors de l'en-tête : présent aussi dans l'agenda, les tâches et les partages -->
-    <button id="ln-toggle" type="button" class="ln-toggle" aria-controls="libnav" aria-expanded="true" title="Masquer la barre latérale" aria-label="Masquer la barre latérale"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
+    <!-- 1.50 : ré-affiche la barre latérale (réglage libNavHidden) — 1.65.0 : visible seulement quand la barre est masquée, en haut à gauche ;
+         hors de l'en-tête : présent aussi dans l'agenda, les tâches et les partages -->
+    <button id="ln-toggle" type="button" class="ln-toggle" aria-controls="libnav" aria-expanded="false" aria-keyshortcuts="Control+Backslash Meta+Backslash" title="Afficher la barre latérale (Ctrl+\)" aria-label="Afficher la barre latérale"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
     <div class="lib-head">
       <div>
         <nav id="lib-path" class="lib-path"></nav>

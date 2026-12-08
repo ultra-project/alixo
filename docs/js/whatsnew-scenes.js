@@ -11,9 +11,29 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.64.0 (ou nouveautes.html?v=1.64.0 en page seule).
+   Aperçu : index.html?nouveautes=1.65.0 (ou nouveautes.html?v=1.65.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.65 : agenda à quatre vues et cours une semaine sur deux, barre latérale redimensionnable, icônes partout dans le texte */
+AlixoWhatsNew.register('1.65.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Un agenda <em>à votre mesure</em>', text: 'Quatre vues, les cours une semaine sur deux, une barre latérale à la bonne largeur.', dur: 5000 },
+    { title: 'Jour, semaine, mois, <em>année</em>', text: 'L’agenda de la bibliothèque change de vue d’un clic, en haut à droite.',
+      bullets: ['<b>Semaine et jour</b> : vos cours rangés heure par heure', '<b>Année</b> : douze mois d’un coup d’œil', '<b>Double-clic</b> sur un créneau libre pour y ajouter un cours', '<b>Plus de surlignage bleu</b> quand on clique dans la grille'],
+      art: 'agenda', accent: '#3d6bb5', accent2: '#b3762a', dur: 8500 },
+    { title: 'Une semaine <em>sur deux</em>', text: 'Les TD en alternance se notent enfin en une fois.',
+      bullets: ['<b>Nouvelle case</b> sous « Se répète chaque semaine »', '<b>Une seule série</b> : la supprimer retire toutes ses dates', '<b>Annuler</b> dans le message la rétablit tout entière'],
+      art: 'list', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 7500 },
+    { title: 'Une barre latérale <em>ajustable</em>', text: 'Plus de bouton à côté : on attrape le bord de la barre, comme pour une fenêtre.',
+      bullets: ['<b>Glisser le bord</b> pour l’élargir ou la réduire', '<b>Jusqu’au bout</b> ou Ctrl+\\ : elle se ferme', '<b>L’icône</b> revient en haut à gauche pour la rouvrir'],
+      art: 'sidebar', accent: '#8a4b9c', accent2: '#33658a', dur: 7500 },
+    { title: 'Des icônes <em>partout</em>', text: 'La commande « /icon » marche maintenant dans tous les blocs où l’on écrit.',
+      bullets: ['<b>Tableaux, fiches, citations</b> : « / » puis « icon »', '<b>Sélection</b> : les icônes se surlignent avec le texte', '<b>Copier-coller</b> les garde, couleur comprise'],
+      art: 'inlineicon', accent: '#c04343', accent2: '#b3762a', dur: 7500 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
+  ]
+});
 
 /* 1.64 : fiches d’arrêt redessinées et cas pratique, icônes dans le texte, Coco allégé, séances sans rien d’ajouté, pastilles de fenêtre */
 AlixoWhatsNew.register('1.64.0', {
@@ -55,22 +75,5 @@ AlixoWhatsNew.register('1.63.0', {
       bullets: ['<b>Niveau, classe, matières</b> : des cartes à choisir', '<b>Connexion</b> : le formulaire ne change pas', '<b>Apple</b> n’est plus proposé : utilisez « Mot de passe oublié ? »'],
       art: 'palette', accent: '#3d6bb5', accent2: '#b3762a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.62 : Coco au travail — curseurs animés quand l’IA crée ou modifie un document */
-AlixoWhatsNew.register('1.62.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Regardez <em>Coco</em><br>travailler', text: 'Quand Coco crée ou modifie un document, vous le voyez faire, en direct.', dur: 5000 },
-    { title: 'Des <em>curseurs</em> qui s’activent', text: 'Plusieurs curseurs colorés se répartissent le travail et vont droit à ce qui change.',
-      bullets: ['<b>Rédaction</b> : le texte ajouté apparaît sous le curseur', '<b>Mise en page</b> et <b>correction</b> : chaque curseur a son rôle et sa couleur', '<b>Un clic</b> à chaque modification : rien ne passe inaperçu'],
-      art: 'text', accent: '#b4490a', accent2: '#7c3aed', dur: 8000 },
-    { title: 'Partout où Coco <em>écrit</em>', text: 'Séances, présentations, tableurs, planches et quiz : même spectacle.',
-      bullets: ['<b>Tableur</b> : les cases se remplissent une à une', '<b>Présentation</b> : les nouvelles diapositives se dessinent', '<b>Création</b> : la séance se construit pendant que Coco l’écrit'],
-      art: 'grid', accent: '#15803d', accent2: '#b4490a', dur: 8000 },
-    { kicker: 'À votre main', title: 'Jamais <em>gênant</em>', text: 'Les curseurs ne prennent pas la main : vous gardez la vôtre à tout moment.',
-      bullets: ['<b>Un clic ou une touche</b> : tout s’affiche d’un coup', '<b>Aucune IA en plus</b> : l’animation se joue sur votre appareil', '<b>Paramètres › IA</b> : « Montrer Coco au travail » pour les couper'],
-      art: 'list', accent: '#7c3aed', accent2: '#2e8b6a', dur: 8000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Demandez quelque chose à Coco et regardez-le faire. Le détail est sur alixoapp.com/versions.', dur: 6000 }
   ]
 });

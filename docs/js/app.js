@@ -34,7 +34,7 @@ const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.64.0';
+const ALIXO_VERSION = '1.65.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -1273,16 +1273,123 @@ function treeHTML(pid, depth) {
   }).join('');
 }
 
-/* 1.50 : barre latérale de l'accueil masquable (bouton dans la marge de la bibliothèque) — réglage state.settings.libNavHidden.
-   Sur téléphone, la barre est un tiroir : le réglage est ignoré (CSS). */
-function applyLibNav() {
-  const hidden = !!state.settings.libNavHidden;   // le bouton est dans tous les modes (agenda, tâches, partagés compris) : on n'y est jamais coincé
-  $('#view-library').classList.toggle('nav-hidden', hidden);
-  const b = $('#ln-toggle'); if (!b) return;
-  const label = hidden ? 'Afficher la barre latérale' : 'Masquer la barre latérale';
-  b.setAttribute('aria-expanded', String(!hidden)); b.title = label; b.setAttribute('aria-label', label);
+/* 1.50 : barre latérale de l'accueil masquable — réglage state.settings.libNavHidden.
+   1.65.0 : barre affichée, sa largeur se règle avec la poignée #ln-resizer (réglage state.settings.libNavW, 180 à 420 px) ;
+   la relâcher sous LIBNAV_CLOSE px la masque (la dernière largeur valable est gardée) ; le bouton #ln-toggle, seul visible
+   quand la barre est masquée (en haut à gauche de #lib-main, dans tous les modes : on n'y est jamais coincé), la ré-affiche.
+   Sur téléphone, la barre est un tiroir : réglage, poignée et bouton sont ignorés (CSS). */
+const LIBNAV_MIN = 200, LIBNAV_MAX = 420, LIBNAV_DEF = 250, LIBNAV_CLOSE = 110, LIBNAV_STEP = 16;
+const libNavW = () => { const w = Math.round(+state.settings.libNavW); return w >= LIBNAV_MIN && w <= LIBNAV_MAX ? w : LIBNAV_DEF; };
+function setLibNavW(w) {   // largeur en direct (variable CSS) + valeur annoncée par la poignée — sans enregistrer
+  w = Math.max(LIBNAV_MIN, Math.min(LIBNAV_MAX, Math.round(w)));
+  $('#view-library').style.setProperty('--libnav-w', w + 'px');
+  const rz = $('#ln-resizer'); if (rz) { rz.setAttribute('aria-valuenow', String(w)); rz.setAttribute('aria-valuetext', w + ' pixels'); }
+  return w;
 }
-{ const b = $('#ln-toggle'); if (b) b.addEventListener('click', () => { state.settings.libNavHidden = !state.settings.libNavHidden; save(); renderLibrary(); }); }
+function applyLibNav() {
+  const hidden = !!state.settings.libNavHidden;
+  $('#view-library').classList.toggle('nav-hidden', hidden);
+  setLibNavW(libNavW());
+  const b = $('#ln-toggle'); if (b) b.setAttribute('aria-expanded', String(!hidden));
+}
+/* masque / ré-affiche la barre. Focus : moveFocus === true → le bouton (barre masquée) ou la poignée (barre ré-affichée) ;
+   sinon, si le focus était dans la barre, sur la poignée ou sur le bouton (qui vont disparaître), il est reporté de même
+   (revue UX I5) — moveFocus === 'quiet' (glisser à la souris) : sans anneau de focus imposé là où le navigateur le permet */
+function setLibNavHidden(hidden, moveFocus) {
+  const a = document.activeElement;
+  const lost = !!(a && a.closest && a.closest('#libnav, #ln-resizer, #ln-toggle'));
+  state.settings.libNavHidden = !!hidden; save(); renderLibrary();
+  if ((moveFocus || lost) && !document.body.classList.contains('mobile')) {
+    const t = $(hidden ? '#ln-toggle' : '#ln-resizer'); if (t) t.focus(moveFocus === 'quiet' ? { focusVisible: false } : undefined);
+  }
+}
+{ const b = $('#ln-toggle'); if (b) b.addEventListener('click', () => setLibNavHidden(false, document.activeElement === b)); }
+/* poignée : glisser (pointeur capturé), double-clic = largeur par défaut ; clavier : ← → ±16 px (Maj : ±64), Origine / Fin =
+   minimum / maximum, ← au minimum ou Entrée = masquer la barre ; Échap pendant un glisser = l'annuler */
+{
+  const rz = $('#ln-resizer');
+  if (rz) {
+    let drag = null;
+    const end = commit => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      rz.classList.remove('on'); document.body.classList.remove('ln-resizing'); $('#view-library').classList.remove('nav-closing');
+      try { rz.releasePointerCapture(d.id); } catch { /* capture déjà relâchée */ }
+      if (!commit) { setLibNavW(d.w0); return; }
+      if (d.closing) { setLibNavW(libNavW()); setLibNavHidden(true, 'quiet'); return; }   // garde la dernière largeur enregistrée ; souris : pas d'anneau de focus imposé sur le bouton
+      state.settings.libNavW = d.w; save();
+    };
+    rz.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || document.body.classList.contains('mobile')) return;
+      e.preventDefault();
+      const w0 = $('#libnav').getBoundingClientRect().width;
+      drag = { id: e.pointerId, x: e.clientX, w0, w: libNavW(), closing: false };
+      rz.setPointerCapture(e.pointerId); rz.classList.add('on'); document.body.classList.add('ln-resizing');
+    });
+    rz.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const raw = drag.w0 + (e.clientX - drag.x);
+      drag.closing = raw < LIBNAV_CLOSE;
+      $('#view-library').classList.toggle('nav-closing', drag.closing);
+      if (!drag.closing) drag.w = setLibNavW(raw);
+    });
+    rz.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) end(true); });
+    rz.addEventListener('pointercancel', () => end(false));
+    rz.addEventListener('lostpointercapture', () => end(true));
+    rz.addEventListener('dblclick', () => { state.settings.libNavW = setLibNavW(LIBNAV_DEF); save(); });
+    /* revue UX I5 (WCAG 2.5.7, alternative au glisser) : clic droit → menu contextuel « Masquer » / « Largeur par défaut » */
+    rz.addEventListener('contextmenu', e => {
+      if (document.body.classList.contains('mobile')) return;
+      e.preventDefault();
+      const menu = $('#ctxmenu');
+      closeCtxMenu();
+      menu.innerHTML = `
+        <button data-lncm="hide"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg><span style="flex:1">Masquer la barre latérale</span><kbd class="ln-kbd">${LIBNAV_KEY}</kbd></button>
+        <button data-lncm="reset"><svg viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>Largeur par défaut</button>`;
+      menu.dataset.fid = ''; menu.dataset.did = ''; menu.dataset.tbl = ''; menu.dataset.img = '';
+      menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Barre latérale');
+      menu.querySelectorAll('button').forEach(x => x.setAttribute('role', 'menuitem'));
+      const r = rz.getBoundingClientRect();
+      placeCtxMenu(menu, e.clientX || r.right + 4, e.clientY || r.top + 80);
+      if (!e.clientX) { const f = menu.querySelector('button'); if (f) f.focus(); }   // ouvert au clavier (touche Menu, Maj+F10)
+    });
+    $('#ctxmenu').addEventListener('click', e => {
+      const btn = e.target.closest('[data-lncm]'); if (!btn) return;
+      const fromKbd = e.detail === 0;
+      closeCtxMenu();
+      if (btn.dataset.lncm === 'hide') setLibNavHidden(true, fromKbd ? true : 'quiet');
+      else { state.settings.libNavW = setLibNavW(LIBNAV_DEF); save(); if (fromKbd) rz.focus(); }
+    });
+    rz.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); end(false); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const cur = libNavW(), step = e.shiftKey ? LIBNAV_STEP * 4 : LIBNAV_STEP;
+      let w;
+      if (e.key === 'ArrowLeft') { if (cur <= LIBNAV_MIN) { e.preventDefault(); setLibNavHidden(true, true); return; } w = cur - step; }
+      else if (e.key === 'ArrowRight') w = cur + step;
+      else if (e.key === 'Home') w = LIBNAV_MIN;
+      else if (e.key === 'End') w = LIBNAV_MAX;
+      else if (e.key === 'Enter') { e.preventDefault(); setLibNavHidden(true, true); return; }
+      else return;
+      e.preventDefault();
+      state.settings.libNavW = setLibNavW(w); save();
+    });
+  }
+}
+/* revue UX I5 : Ctrl+\ (Cmd+\ sur Mac) masque / ré-affiche la barre, depuis la bibliothèque seulement (dans l'éditeur,
+   Ctrl+\ efface la mise en forme) ; ignoré dans les champs de saisie, les fenêtres et sur téléphone. AltGr (= Ctrl+Alt sous
+   Windows) est accepté : sur un clavier AZERTY, « \ » se tape AltGr+8. */
+const LIBNAV_KEY = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘\\' : 'Ctrl+\\';
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.key !== '\\' || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+  const B = document.body.classList;
+  if (B.contains('mobile') || ['mode-editor', 'mode-slides', 'mode-sheet', 'mode-board', 'mode-quiz', 'mode-vtab'].some(c => B.contains(c))) return;
+  const lib = $('#view-library'); if (!lib || getComputedStyle(lib).display === 'none') return;
+  const t = e.target; if (t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .dlgov')) return;
+  if ($('.dlgov') || ($('#authov') && $('#authov').hidden === false)) return;
+  e.preventDefault();
+  setLibNavHidden(!state.settings.libNavHidden);
+});
 function renderLibrary() {
   applyLibNav();
   syncLibTools();   // 1.51 : barre de recherche et de tri du dossier
@@ -5848,8 +5955,11 @@ function blockElType(el) {
   return 'p';
 }
 const levelOfEl = el => { const m = el.className.match(/\bl([1-6])\b/); return m ? +m[1] : 1; };
+/* 1.65.0 : icône comprise dans une sélection de texte, surlignée par js/inlineicon.js (classe in-sel) : la classe n'est jamais
+   enregistrée (seule forme possible : posée par classList.add sur un atome canonique, class="aico") */
+const AICO_SEL_RE = /<span class="aico in-sel"/g;
 function cleanHTML(h) {
-  let t = (h || '').replace(/\u200B/g, '').replace(/(<br\s*\/?>)+\s*$/i, '');
+  let t = (h || '').replace(/\u200B/g, '').replace(/(<br\s*\/?>)+\s*$/i, '').replace(AICO_SEL_RE, '<span class="aico"');
   for (let k = 0; k < 4 && /<(span|font|b|i|u|s|sup|sub)[^>]*><\/\1>/.test(t); k++) t = t.replace(/<(span|font|b|i|u|s|sup|sub)[^>]*><\/\1>/g, '');
   return stripCorr(t);
 }
@@ -5934,6 +6044,7 @@ function normalizeDom() {
 /* reconstruit d.blocks d'après l'écran (les propriétés des blocs connus sont conservées) */
 function syncAllFromDom() {
   const d = doc(); if (!d) return false;
+  if (window.AlixoInlineIcon) AlixoInlineIcon.unmark();   // 1.65.0 : surlignage de sélection des icônes, jamais lu dans le cours
   normalizeDom();
   const old = new Map(d.blocks.map(b => [b.id, b]));
   const out = [];
@@ -6233,6 +6344,7 @@ blocksEl.addEventListener('input', e => {
     const bl = t.closest('.block'); const b = getBlock(bl.dataset.id); if (!b) return;
     const r = +t.dataset.r, c = +t.dataset.c;
     if (!cellListBusy) detectCellList(t);   // « - », « * », « 1. » en début de ligne → liste dans la case
+    if (window.AlixoInlineIcon) AlixoInlineIcon.unmark();   // 1.65.0 : surlignage de sélection des icônes, jamais enregistré
     if (b.rows && b.rows[r]) { b.rows[r][c] = t.innerHTML.replace(/\u200B/g, ''); touch({ typing: true, blockId: b.id + ':' + r + ':' + c }); }
     return;
   }
@@ -7170,6 +7282,17 @@ function pasteLines(html, text, styles) {
   return lines;
 }
 function insertPastedHTML(field, html) {
+  /* 1.65.0 : Chrome retire d'un execCommand('insertHTML') les atomes non éditables (icône, référence d'article, lien…) : un
+     collage qui en contient (HTML déjà assaini par l'appelant) est inséré directement au curseur, puis le modèle est relu */
+  const f0 = field && field.isConnected ? field : activeField();
+  const s0 = getSelection();
+  if (f0 && /contenteditable="false"/.test(html) && s0.rangeCount && f0.contains(s0.getRangeAt(0).commonAncestorContainer)) {
+    domInsertHTML(s0.getRangeAt(0), f0.matches('.btxt, .tcell') ? AlixoSanitize.rich(html) : AlixoSanitize.atoms(html));   // verrou : repassé par l'assainisseur au niveau du champ (idempotent)
+    const bl = f0.closest('#blocks > .block'), b = bl && getBlock(bl.dataset.id);
+    if (b) { syncFieldToModel(b, f0); touch(); }
+    syncBlank(bl || f0);
+    return;
+  }
   document.execCommand('insertHTML', false, html);
   const f = field && field.isConnected ? field : activeField();
   if (f && f.querySelector('[style*="font-family"]')) {
@@ -7237,11 +7360,19 @@ blocksEl.addEventListener('paste', e => {
     if (replaceCross()) { field = activeField(); if (!field) { settle(); return; } }
   }
   /* insertion proprement dite ; settle() ensuite : si elle s'est arrêtée sans rien enregistrer, la suppression l'est seule */
+  /* 1.65.0 : une ligne copiée dans Alixo (champ de fiche, case, passage d'un paragraphe) avec des atomes (icône, référence,
+     lien…) : relue au niveau des champs (AlixoSanitize.atoms) — htmlToLines ne garde que le texte et sa mise en forme */
+  const atomLine = () => {
+    if (!fromAlixo || !/contenteditable="false"/.test(html || '')) return '';
+    const one = AlixoSanitize.atoms(html).replace(/^(?:<br>)+|(?:<br>)+$/g, '');
+    return one && !one.includes('<br>') ? one : '';
+  };
   const insert = () => {
     if (window.AlixoNest && AlixoNest.handlePaste(field, { alx, html, text })) return;
     if (field.classList.contains('btxt') && asLink) { openLinkPopover({ url }); return; }
     // champs simples (fiche, case, légende) : texte seul — 1.51 : mise en forme conservée (assainie) quand la source est Alixo
     if (!field.classList.contains('btxt')) {
+      { const one = atomLine(); if (one) { insertPastedHTML(field, one); return; } }   // 1.65.0
       const lines = pasteLines(html, text, fromAlixo);
       if (!lines.length) return;
       if (fromAlixo && (lines.length === 1 || field.classList.contains('tcell'))) insertPastedHTML(field, lines.map(l => AlixoSanitize.inline(l)).join('<br>'));
@@ -7263,6 +7394,7 @@ blocksEl.addEventListener('paste', e => {
       }
     }
     const bl = field.closest('#blocks > .block'); const b = getBlock(bl.dataset.id); if (!b) return;
+    { const one = atomLine(); if (one) { insertPastedHTML(field, one); return; } }   // 1.65.0
     const lines = pasteLines(html, text, fromAlixo);
     if (!lines.length) return;
     if (lines.length === 1 || !isTextBlock(b) || b.type !== 'p') {
@@ -9391,6 +9523,7 @@ function insertSlashItem(sid, bid) {
 function insertSlashFromToolbar(sid) {
   if (!doc() || document.body.classList.contains('readonly')) return;
   const ic = captureInsertCtx();
+  if (insertSlashInField(sid, ic)) return;   // 1.65.0 : icône, symbole… depuis une case de tableau ou un champ de fiche
   const bl = ic.field && ic.field.matches('.btxt') ? ic.field.closest('.block') : null;
   const b = bl ? getBlock(bl.dataset.id) : null;
   if (b && ic.range) {
@@ -9400,7 +9533,27 @@ function insertSlashFromToolbar(sid) {
   }
   const t = slashTargetBlock(); if (t) insertSlashItem(sid, t.id);
 }
+/* 1.65.0 : insertion en ligne (icône, symbole ; rangs dans une case) au curseur d'un champ qui n'est pas un paragraphe — case de
+   tableau, champ de fiche, source d'une citation, légende, cartes, arbre, frise. false : rien fait (autre bloc, autre champ) */
+function insertSlashInField(sid, ic) {
+  const f = ic && ic.field && ic.range && ic.field.isConnected ? ic.field : null;
+  if (!f || f.classList.contains('btxt')) return false;
+  const nest = f.classList.contains('tcell') ? 'cell' : f.matches(SLASH_FIELD_SEL) ? 'field' : null;
+  const it = SLASH_ITEMS.find(x => x.id === sid);
+  if (!nest || !slashInlineOk(it, nest)) return false;
+  const bl = f.closest('#blocks > .block'); if (!bl || !getBlock(bl.dataset.id)) return false;
+  slashCtx = { blockId: bl.dataset.id, query: '', sel: 0, inline: ic, nest };
+  applySlash(sid);
+  return true;
+}
 $('#pp-slash').addEventListener('click', () => {
+  // 1.65.0 : curseur dans une case de tableau ou un champ de fiche : la bibliothèque s'ouvre sans créer de paragraphe — une
+  // icône ou un symbole s'insère au curseur, un bloc sous le bloc courant
+  const ic = captureInsertCtx();
+  if (window.AlixoBlockPicker && ic.field && ic.range && !ic.field.classList.contains('btxt')) {
+    const bl = ic.field.closest('#blocks > .block');
+    if (bl && getBlock(bl.dataset.id)) { AlixoBlockPicker.open(bl.dataset.id, ic); return; }
+  }
   // menu « / » sur le paragraphe courant s'il est vide, sinon sur un nouveau paragraphe inséré après
   const b = slashTargetBlock(); if (!b) return;
   // 1.33 : la bibliothèque des blocs (recherche + aperçu animé) ; le « / » tapé dans le texte garde le menu compact
@@ -9584,15 +9737,36 @@ function openSlashMenu(blockEl, inline) {
     const b = getBlock(blockEl.dataset.id); if (b) { b.text = ''; touch(); }
   }
   syncBlank(blockEl);
-  slashCtx = { blockId: blockEl.dataset.id, query: '', sel: 0, inline: inline || null, nest: window.AlixoNest ? AlixoNest.nestKindAt(blockEl, inline) : null };
+  let nest = window.AlixoNest ? AlixoNest.nestKindAt(blockEl, inline) : null;
+  if (!nest && inline && inline.field && inline.field.matches(SLASH_FIELD_SEL)) nest = 'field';   // 1.65.0 : champ de fiche, source, légende… : icône et symboles
+  slashCtx = { blockId: blockEl.dataset.id, query: '', sel: 0, inline: inline || null, nest };
   const r = inline && inline.field ? (caretRect(inline.field) || blockEl.getBoundingClientRect()) : blockEl.getBoundingClientRect();
   const menu = $('#slashmenu');
   menu.hidden = false;
   const top = Math.min(r.bottom + 6, innerHeight - 400);
-  menu.style.top = top + 'px';
+  menu.style.top = top + 'px'; menu.style.bottom = '';
+  /* 1.65.0 : menu d'un champ (nest 'field') : jamais par-dessus la ligne du curseur — 6 px sous le curseur, ou, faute de place
+     en dessous (380 px, hauteur maximale du menu), 6 px au-dessus, ancré par le bas (il grandit vers le haut quand on tape) */
+  if (nest === 'field' && top < r.bottom + 6) { menu.style.top = 'auto'; menu.style.bottom = Math.max(8, innerHeight - r.top + 6) + 'px'; }
   menu.style.left = Math.min((inline ? r.left : r.left + 40), innerWidth - 320) + 'px';
   renderSlash();
 }
+
+/* 1.65.0 : « / » dans un champ de texte qui n'est ni un paragraphe ni une case de tableau (SLASH_FIELD_SEL : champs d'une fiche,
+   source d'une citation, légende, cartes, arbre, frise) : menu « / » en ligne réduit à l'icône et aux symboles (nest 'field').
+   Même règle qu'ailleurs : en début de champ ou après une espace ; Espace juste après « / » écrit « / ». En capture : avant
+   les gestionnaires propres à ces champs (Entrée, Tab…). */
+blocksEl.addEventListener('keydown', e => {
+  if (e.key !== '/' || slashCtx || readOnly || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return;
+  const f = fieldOfNode(sel.anchorNode);
+  if (!f || !f.isContentEditable || !f.matches(SLASH_FIELD_SEL)) return;
+  const bl = f.closest('#blocks > .block'); if (!bl || !getBlock(bl.dataset.id)) return;
+  const before = textBeforeCaret(f);
+  if (before === null || !/(^|\s)$/.test(before.replace(/\u200B/g, ''))) return;
+  e.preventDefault(); e.stopPropagation();
+  openSlashMenu(bl, { field: f, range: sel.getRangeAt(0).cloneRange() });
+}, true);
 
 /* 1.20 : les blocs les plus utilisés remontent — section « Les plus utilisés » sans recherche, tri par usage
    quand on tape (compteur par bloc, dans les réglages du compte) */
@@ -9603,15 +9777,25 @@ function noteSlashUse(id) {
   state.settings.blockUse[id] = (state.settings.blockUse[id] || 0) + 1;
   save();
 }
+/* 1.65.0 : ce qui s'insère au curseur dans une case de tableau (nest 'cell' : + rangs) ou dans un autre champ de texte (nest
+   'field' : champs d'une fiche, source d'une citation, légende, cartes, arbre, frise) — l'icône et les symboles */
+const SLASH_FIELD_SEL = '.jref, .jval, .qcite, figcaption, .cd-t, .cd-x, .tr-t, .tml-title, .tml-d, .tml-t, .tml-x';
+function slashInlineOk(it, nest) {
+  if (!it || it.sect) return false;
+  if (it.id === 'icon' || it.sym) return true;
+  return nest === 'cell' && (it.id === 'rangA' || it.id === 'rangB');
+}
 function renderSlash() {
   const q = norm(slashCtx.query);
-  const nest = slashCtx.nest;   // 'box' (encadré, citation) | 'cell' (case de tableau : blocs imbriqués et symboles seulement) | null
+  const nest = slashCtx.nest;   // 'box' (encadré, citation) | 'cell' (case de tableau : blocs imbriqués, icône, rangs et symboles) | 'field' (1.65.0 : autre champ — icône et symboles) | null
   for (const it of SLASH_ITEMS) if (it.plan) { it.name = `${planName(it.plan)} (niveau ${planSample(it.plan)})`; it.ico = planSample(it.plan); }
   const items = SLASH_ITEMS.filter(it => {
     if (it.plan && it.plan > planDepth()) return false;
     if (it.desk && document.body.classList.contains('mobile')) return false;   // 1.56.0 : entrée réservée à l'ordinateur (le QR code se scanne avec le téléphone)
-    if (it.nest && !nest) return false;
-    if (nest === 'cell' && !it.nest && it.spec !== 'sym') return false;
+    if (it.nest && nest !== 'box' && nest !== 'cell') return false;
+    if (nest === 'field' && it.sect) return false;   // 1.65.0 : liste courte, sans titres de section
+    if (nest === 'cell' && !it.nest && !it.sect && !slashInlineOk(it, nest)) return false;
+    if (nest === 'field' && !slashInlineOk(it, nest)) return false;   // les titres de section vides tombent plus bas
     return it.sect ? slashSpecOk(it, q) : (slashSpecOk(it, q) && (!q || norm(it.name + ' ' + (it.kw || '')).includes(q)));
   });
   let out = [];
@@ -9623,14 +9807,14 @@ function renderSlash() {
         if (items[i + 1] && !items[i + 1].sect) out.push(items[i]);
       } else out.push(items[i]);
     }
-    const top = items.filter(it => !it.sect && !it.nest && slashUse(it.id) > 0).sort((a, b) => slashUse(b.id) - slashUse(a.id)).slice(0, 5);
+    const top = nest === 'cell' || nest === 'field' ? [] : items.filter(it => !it.sect && !it.nest && slashUse(it.id) > 0).sort((a, b) => slashUse(b.id) - slashUse(a.id)).slice(0, 5);   // 1.65.0 : liste courte d'une case ou d'un champ : pas de doublon
     if (top.length) out = [{ sect: 'Les plus utilisés' }].concat(top, out);
   }
   const flat = out.filter(it => !it.sect);
   if (slashCtx.sel >= flat.length) slashCtx.sel = Math.max(0, flat.length - 1);
   let fi = -1;
   slashAnnounce(slashCtx.query ? (flat.length ? `${flat.length} résultat${flat.length > 1 ? 's' : ''}` : 'Aucun résultat') : '');
-  $('#slashmenu').innerHTML = (slashCtx.query ? `<div class="sm-query"><span class="sm-q-slash">/</span>${esc(slashCtx.query)}<span class="sm-q-caret"></span></div>` : (slashCtx.inline ? `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>` : '')) +
+  $('#slashmenu').innerHTML = (slashCtx.query ? `<div class="sm-query"><span class="sm-q-slash">/</span>${esc(slashCtx.query)}<span class="sm-q-caret"></span></div>` : (slashCtx.inline ? (nest === 'field' ? '<div class="sm-sect sm-head-field">Icône — ou tapez un symbole (alpha, flèche…)</div>' : `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>`) : '')) +
     out.map(it => {
       if (it.sect) return `<div class="sm-sect">${it.sect}</div>`;
       fi++;
@@ -10145,11 +10329,13 @@ function insertHTMLAtCtx(ctx, html, fallbackBid) {
   if (!ok) { sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(field); r.collapse(false); sel.addRange(r); }
   domInsertHTML(sel.getRangeAt(0), html);
   syncFieldToModel(b, field); touch();
+  syncBlank(bl);   // 1.65.0 : champ vide jusque-là (champ de fiche, frise…) : son texte d'aide ne reste pas par-dessus l'insertion
 }
-/* position du curseur à mémoriser avant d'ouvrir un pop-over d'insertion */
+/* position du curseur à mémoriser avant d'ouvrir un pop-over d'insertion — 1.65.0 : tous les champs de texte (FIELD_SEL :
+   + légendes, cartes, arbre, frise), que syncFieldToModel sait enregistrer */
 function captureInsertCtx() {
   const af = activeField();
-  const field = af && af.tagName !== 'INPUT' && af.matches('.btxt, .jval, .jref, .tcell, .qcite') ? af : null;
+  const field = af && af.tagName !== 'INPUT' && af.matches(FIELD_SEL) && af.isContentEditable ? af : null;
   const sel = getSelection();
   return { field, range: field && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
 }
@@ -10273,10 +10459,17 @@ function openLinkPopover({ url = '', label = '', el = null } = {}) {
 }
 /* écrit le contenu d'un champ dans le modèle du bloc (texte, fiche, case de tableau) */
 function syncFieldToModel(b, f) {
+  if (window.AlixoInlineIcon) AlixoInlineIcon.unmark();   // 1.65.0 : surlignage de sélection des icônes, jamais enregistré
   if (f.classList.contains('btxt')) b.text = f.innerHTML;
   else if (f.classList.contains('tcell')) { if (b.rows && b.rows[+f.dataset.r]) b.rows[+f.dataset.r][+f.dataset.c] = f.innerHTML; }
   else if (f.classList.contains('cd-t') || f.classList.contains('cd-x')) { const i = [...f.closest('.cards-grid').children].indexOf(f.closest('.card-item')); b.cards = cardsOf(b); if (b.cards[i]) b.cards[i][f.classList.contains('cd-t') ? 't' : 'x'] = f.innerHTML; }
-  else if (AlixoFicheBlock.fieldKey(f.dataset.f)) { b.fields = b.fields || {}; b.fields[f.dataset.f] = f.innerHTML; }   // clé contrôlée, comme AlixoFicheBlock.pull
+  /* 1.65.0 : source d'une citation, légende, nœud d'arbre, champs de la frise — « /icon » et les symboles s'y insèrent aussi ; avant,
+     leur data-f (« cite », « cap », « d0 »…) pouvait être pris pour une clé de fiche et écrit dans b.fields d'un bloc qui n'en a pas */
+  else if (f.classList.contains('qcite')) { if (b.type === 'quote') { const c = cleanHTML(f.innerHTML); if (c) b.cite = c; else delete b.cite; } }
+  else if (f.tagName === 'FIGCAPTION') { if (b.type === 'img') b.cap = cleanHTML(f.innerHTML); }
+  else if (f.classList.contains('tr-t')) { if (b.type === 'tree') { const n = treeNodeAt(treeRoot(b), f.dataset.path); if (n) n.t = cleanHTML(f.innerHTML); } }
+  else if (f.matches('.tml-title, .tml-d, .tml-t, .tml-x')) { const el = f.closest('#blocks > .block'); if (b.type === 'timeline' && el && window.AlixoTimeline) AlixoTimeline.syncFromDom(b, el, cleanHTML); }
+  else if (isFiche(b) && AlixoFicheBlock.fieldKey(f.dataset.f)) { b.fields = b.fields || {}; b.fields[f.dataset.f] = f.innerHTML; }   // clé contrôlée, comme AlixoFicheBlock.pull
 }
 function insertLinkAtCtx(url, label) {
   const ctx = linkCtx; linkCtx = null;
@@ -10629,12 +10822,18 @@ function parseTime(s) {
 }
 const fmtTime = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 function events() { if (!Array.isArray(state.events)) state.events = []; return state.events; }
+/* 1.65.0 : répétition « une semaine sur deux » — repeat:'weekly' + every:2 (clé absente : chaque semaine, anciennes données comprises) */
+const evEvery = ev => (ev && ev.repeat === 'weekly' && ev.every === 2 ? 2 : 1);
+/* 1.65.0 (sécurité) : couleur d'un événement, toujours validée avant d'entrer dans un style (--ec, background) */
+const evColor = ev => (ev && typeof ev.color === 'string' && window.AlixoSanitize && AlixoSanitize.color(ev.color)) || EV_COLORS[0];
+const evRepLabel = ev => (ev && ev.repeat === 'weekly' ? (evEvery(ev) === 2 ? 'Une semaine sur deux' : 'Chaque semaine') : '');
 /* occurrences d'un événement entre deux dates (répétition hebdomadaire possible) */
 function occurrences(ev, from, to) {
   const out = [];
   const first = parseYmd(ev.date);
   const until = ev.repeat === 'weekly' ? (ev.until ? parseYmd(ev.until) : new Date(first.getFullYear() + 1, first.getMonth(), first.getDate())) : first;
-  for (let d = new Date(first); d <= until && d <= to; d.setDate(d.getDate() + (ev.repeat === 'weekly' ? 7 : 1))) {
+  const step = ev.repeat === 'weekly' ? 7 * evEvery(ev) : 1;
+  for (let d = new Date(first); d <= until && d <= to; d.setDate(d.getDate() + step)) {
     if (d >= from) {
       const s = new Date(d); s.setHours(0, minutesOf(ev.start), 0, 0);
       const e = new Date(d); e.setHours(0, Math.max(minutesOf(ev.end), minutesOf(ev.start) + 5), 0, 0);
@@ -10747,11 +10946,7 @@ $('#cal-body').addEventListener('click', e => {
   const nd = e.target.closest('[data-newdoc]'); if (nd) { createDocIn(nd.dataset.newdoc); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openEventPopover(events().find(x => x.id === ed.dataset.edit)); return; }
   const del = e.target.closest('[data-del]');
-  if (del) {
-    const ev = events().find(x => x.id === del.dataset.del); if (!ev) return;
-    removeEvent(ev); saveEvents();
-    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { if (!events().includes(ev)) events().push(ev); untomb('events', ev.id); saveEvents(); } });
-  }
+  if (del) deleteEventFlow(events().find(x => x.id === del.dataset.del));
 });
 $('#cal-add').addEventListener('click', () => openEventPopover(null));
 /* 1.52 : ← / → changent de semaine quand le focus est dans le panneau Agenda (hors champs de saisie) */
@@ -10763,6 +10958,29 @@ function saveEvents() { save(); renderCal(); renderCalNow(); if (!currentDocId &
 /* 1.63.0 : suppression d'un événement, avec sa pierre tombale (sinon un autre appareil le faisait réapparaître) ; la copie
    d'un événement partagé avec moi n'en reçoit pas : js/share.js la pose et la retire lui-même, sous le même identifiant */
 function removeEvent(ev) { state.events = events().filter(x => x !== ev); if (ev && ev.id && !ev.shared) tombstone('events', ev.id, ev.updatedAt); }
+/* 1.65.0 : un événement répété est UN seul objet (ses dates sont calculées par occurrences()) : le supprimer retire toute la
+   série, et le message le dit. Corbeilles du panneau Agenda et de l'agenda de la bibliothèque, avec « Annuler » */
+const evDeletedMsg = ev => (ev.repeat === 'weekly' ? `Série « ${ev.title || 'Événement'} » supprimée (toutes les dates)` : `« ${ev.title || 'Événement'} » supprimé`);
+function deleteEventUndoable(ev) {
+  if (!ev) return;
+  removeEvent(ev); saveEvents();
+  toast(evDeletedMsg(ev), { action: 'Annuler', onAction: () => { if (!events().includes(ev)) events().push(ev); untomb('events', ev.id); saveEvents(); } });
+}
+/* 1.65.0 : point d'entrée unique de la suppression (corbeilles et fiche). Un événement que j'ai partagé : confirmation, puis
+   suppression définitive et fin du partage (les membres le perdent aussi) — pas d'« Annuler », le partage ne se rétablirait pas.
+   Sinon : suppression immédiate avec « Annuler ». La copie d'un événement partagé AVEC moi garde « Retirer de mon agenda » */
+async function deleteEventFlow(ev) {
+  if (!ev) return false;
+  const sharedByMe = !ev.shared && window.AlixoShare && AlixoShare.enabled && typeof AlixoShare.hasEventShares === 'function' && AlixoShare.hasEventShares(ev.id);
+  if (!sharedByMe) { deleteEventUndoable(ev); return true; }
+  const series = ev.repeat === 'weekly';
+  const ok = await confirmDialog({ title: series ? 'Supprimer toute la série ?' : 'Supprimer l’événement ?', text: `« ${ev.title || 'Événement'} » et toutes ses dates seront retirés de votre agenda et de celui des personnes avec qui vous l’avez partagé. Cette action est définitive.`, ok: series ? 'Supprimer la série' : 'Supprimer', cancel: 'Annuler', danger: true });
+  if (!ok || !events().includes(ev)) return false;
+  removeEvent(ev); saveEvents();
+  AlixoShare.eventDeleted(ev.id);
+  toast(evDeletedMsg(ev));
+  return true;
+}
 /* dossier (cours) lié à un événement — les anciens événements liés à une séance retrouvent son dossier */
 function eventFolderId(ev) {
   if (!ev) return '';
@@ -10822,6 +11040,7 @@ function normRemoteEvent(e) {
   o.start = typeof e.start === 'string' && HM.test(e.start) ? e.start : '08:00';
   o.end = typeof e.end === 'string' && HM.test(e.end) ? e.end : o.start;
   o.repeat = e.repeat === 'weekly' ? 'weekly' : '';
+  if (o.repeat === 'weekly' && e.every === 2) o.every = 2;   // 1.65.0 : une semaine sur deux (sinon la clé est absente)
   o.until = typeof e.until === 'string' && YMD.test(e.until) ? e.until : '';
   o.folderId = typeof e.folderId === 'string' && ID.test(e.folderId) ? e.folderId : '';
   if (e.docId !== undefined) { if (typeof e.docId === 'string' && ID.test(e.docId)) o.docId = e.docId; else delete o.docId; }
@@ -10843,15 +11062,15 @@ function calEvHTML(o, now) {
   /* 1.52 : colonne heure + barre de couleur du dossier, badge « En cours · reste… » / « Dans 20 min », actions en icônes SVG */
   const title = o.ev.title || 'Événement';
   const badge = isNow ? `<span class="cal-badge">En cours · reste ${fmtLeft(Math.ceil((o.end - now) / 60000))}</span>` : soon ? `<span class="cal-badge">Dans ${fmtLeft(Math.ceil((o.start - now) / 60000))}</span>` : '';
-  const color = esc(o.ev.color || EV_COLORS[0]);
+  const color = esc(evColor(o.ev));
   return `<div class="cal-ev ${isNow ? 'is-now' : ''} ${past ? 'is-past' : ''} ${soon ? 'is-soon' : ''}" role="listitem" style="--ec:${color}">
     <div class="cal-time"><b>${hm(o.start)}</b><span>${hm(o.end)}</span></div><div class="cal-rail" aria-hidden="true"></div>
     <div class="cal-main"><div class="cal-title">${esc(title)}</div>
-      <div class="cal-sub"><span class="cal-dur">${fmtLeft(dur)}</span>${o.ev.lieu ? `<span class="cal-lieu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>${esc(o.ev.lieu)}</span>` : ''}${o.ev.repeat === 'weekly' ? '<span class="cal-rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 8M20 4v4h-4M20 12a8 8 0 0 1-14 5.3L4 16M4 20v-4h4"/></svg>Chaque semaine</span>' : ''}${f ? `<button type="button" class="cal-folder" data-openfolder="${esc(f.id)}" title="Ouvrir le dossier dans la bibliothèque"><i class="cal-fdot" style="background:${color}"></i>${esc(f.nom)}</button>` : ''}</div>${badge}</div>
-    <div class="cal-acts">${f ? `<button type="button" data-newdoc="${esc(f.id)}" aria-label="Nouvelle séance dans ${esc(f.nom)}" title="Nouvelle séance dans ce dossier">${AlixoIcons.svg('file-text')}</button>` : ''}<button type="button" data-edit="${esc(o.ev.id)}" aria-label="Modifier ${esc(title)}" title="Modifier">${AlixoIcons.svg('pencil')}</button><button type="button" data-del="${esc(o.ev.id)}" class="del" aria-label="Supprimer ${esc(title)}" title="Supprimer">${AlixoIcons.svg('trash')}</button></div></div>`;
+      <div class="cal-sub"><span class="cal-dur">${fmtLeft(dur)}</span>${o.ev.lieu ? `<span class="cal-lieu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>${esc(o.ev.lieu)}</span>` : ''}${o.ev.repeat === 'weekly' ? `<span class="cal-rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 8M20 4v4h-4M20 12a8 8 0 0 1-14 5.3L4 16M4 20v-4h4"/></svg>${evRepLabel(o.ev)}</span>` : ''}${f ? `<button type="button" class="cal-folder" data-openfolder="${esc(f.id)}" title="Ouvrir le dossier dans la bibliothèque"><i class="cal-fdot" style="background:${color}"></i>${esc(f.nom)}</button>` : ''}</div>${badge}</div>
+    <div class="cal-acts">${f ? `<button type="button" data-newdoc="${esc(f.id)}" aria-label="Nouvelle séance dans ${esc(f.nom)}" title="Nouvelle séance dans ce dossier">${AlixoIcons.svg('file-text')}</button>` : ''}<button type="button" data-edit="${esc(o.ev.id)}" aria-label="Modifier ${esc(title)}" title="Modifier">${AlixoIcons.svg('pencil')}</button><button type="button" data-del="${esc(o.ev.id)}" class="del" aria-label="${o.ev.repeat === 'weekly' ? `Supprimer la série « ${esc(title)} »` : `Supprimer ${esc(title)}`}" title="${o.ev.repeat === 'weekly' ? 'Supprimer la série' : 'Supprimer'}">${AlixoIcons.svg('trash')}</button></div></div>`;
 }
 
-/* ---------------- agenda : vue mois dans la bibliothèque (inspirée du Calendrier Apple) ---------------- */
+/* ---------------- agenda : vues jour, semaine, mois, année dans la bibliothèque (inspirées du Calendrier Apple) ---------------- */
 let libMode = 'docs';      // 'docs' | 'agenda'
 let agMonth = null;        // premier jour du mois affiché
 let agSelDay = null;       // jour sélectionné (aaaa-mm-jj)
@@ -10871,11 +11090,48 @@ function renderAgendaNav() {
   const st = calStatus(now);
   b.innerHTML = `<span class="ln-cal"><b>${esc(now.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''))}</b><span>${now.getDate()}</span></span><span>Agenda</span>${st ? `<span class="ln-next ${st.kind === 'now' ? 'live' : ''}" title="${esc(st.o.ev.title)}">${st.kind === 'now' ? 'en cours' : pad2(st.o.start.getHours()) + ':' + pad2(st.o.start.getMinutes())}</span>` : ''}`;
 }
-function renderAgendaHome() {
-  const root = $('#lib-agenda'); if (!root) return;
-  const now = new Date(), today = ymd(now);
-  if (!agMonth) agMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  if (!agSelDay) agSelDay = today;
+/* 1.65.0 : vues Jour · Semaine · Mois · Année (state.settings.agView, « month » par défaut). La vue mois est celle d'avant ;
+   jour et semaine : grille horaire (7 h – 21 h, élargie pour contenir les événements affichés) ; année : 12 mini-calendriers.
+   ‹ › avancent d'un jour, d'une semaine, d'un mois ou d'un an ; agSelDay porte le jour des vues jour / semaine, agMonth le
+   mois (ou l'année) des vues mois / année */
+const AG_VIEWS = [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']];
+const AG_STEP = { day: ['Jour précédent', 'Jour suivant'], week: ['Semaine précédente', 'Semaine suivante'], month: ['Mois précédent', 'Mois suivant'], year: ['Année précédente', 'Année suivante'] };
+const MONTHS_SHORT_FR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const AG_HOUR_PX = 44;     // hauteur minimale d'une heure dans la grille horaire (elle s'étire pour remplir la hauteur)
+function agView() { const v = state.settings && state.settings.agView; return v === 'day' || v === 'week' || v === 'year' ? v : 'month'; }
+function agStoreView(v) { if (!state.settings) state.settings = {}; if (v === 'month') delete state.settings.agView; else state.settings.agView = v; save(); }
+const agDn = d => (d.getDate() === 1 ? '1er' : String(d.getDate()));
+function agSetView(v) {
+  const prev = agView(); if (v === prev || !AG_VIEWS.some(x => x[0] === v)) return;
+  /* en quittant la vue mois (ou année) : le jour sélectionné rejoint la période affichée (aujourd'hui s'il en fait partie) */
+  if ((prev === 'month' || prev === 'year') && agMonth) {
+    const inView = d => d.getFullYear() === agMonth.getFullYear() && (prev === 'year' || d.getMonth() === agMonth.getMonth());
+    const n = new Date();
+    if (!agSelDay || !inView(parseYmd(agSelDay))) agSelDay = ymd(inView(n) ? n : new Date(agMonth.getFullYear(), prev === 'year' ? 0 : agMonth.getMonth(), 1));
+  }
+  const sd = parseYmd(agSelDay || ymd(new Date())); agMonth = new Date(sd.getFullYear(), sd.getMonth(), 1);
+  agStoreView(v); renderAgendaHome();
+}
+function agStep(dir) {
+  const v = agView();
+  if (v === 'month') agMonth = new Date(agMonth.getFullYear(), agMonth.getMonth() + dir, 1);
+  else if (v === 'year') agMonth = new Date(agMonth.getFullYear() + dir, agMonth.getMonth(), 1);
+  else { const d = parseYmd(agSelDay); d.setDate(d.getDate() + dir * (v === 'week' ? 7 : 1)); agSelDay = ymd(d); agMonth = new Date(d.getFullYear(), d.getMonth(), 1); }
+  renderAgendaHome();
+}
+function agTitleHTML(v) {
+  if (v === 'month') return `${cap(MONTHS_FR[agMonth.getMonth()])} <b>${agMonth.getFullYear()}</b>`;
+  if (v === 'year') return `<b>${agMonth.getFullYear()}</b>`;
+  const d = parseYmd(agSelDay);
+  if (v === 'day') return `${agDn(d)} ${MONTHS_FR[d.getMonth()]} <b>${d.getFullYear()}</b>`;
+  const a = mondayOf(d), b = new Date(a); b.setDate(b.getDate() + 6);
+  if (a.getMonth() === b.getMonth()) return `${agDn(a)} – ${b.getDate()} ${MONTHS_FR[b.getMonth()]} <b>${b.getFullYear()}</b>`;
+  if (a.getFullYear() === b.getFullYear()) return `${agDn(a)} ${MONTHS_SHORT_FR[a.getMonth()]} – ${agDn(b)} ${MONTHS_SHORT_FR[b.getMonth()]} <b>${b.getFullYear()}</b>`;
+  return `${agDn(a)} ${MONTHS_SHORT_FR[a.getMonth()]} ${a.getFullYear()} – ${agDn(b)} ${MONTHS_SHORT_FR[b.getMonth()]} <b>${b.getFullYear()}</b>`;
+}
+const agHm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+/* vue mois (inchangée) */
+function agMonthHTML(now, today) {
   const gridStart = mondayOf(agMonth);
   const gridEnd = new Date(gridStart); gridEnd.setDate(gridEnd.getDate() + 42); gridEnd.setMilliseconds(-1);
   const byDay = {};
@@ -10883,10 +11139,9 @@ function renderAgendaHome() {
   Object.values(byDay).forEach(l => l.sort((a, b) => a.start - b.start));
   const daysInMonth = new Date(agMonth.getFullYear(), agMonth.getMonth() + 1, 0).getDate();
   const nWeeks = Math.ceil((daysInMonth + ((agMonth.getDay() + 6) % 7)) / 7);
-  const hm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   const chip = o => {
     const isNow = o.start <= now && now < o.end, past = o.end < now;
-    return `<button class="ag-ev ${isNow ? 'now' : ''} ${past ? 'past' : ''}" data-ev="${esc(o.ev.id)}" type="button" style="--ec:${esc(o.ev.color || EV_COLORS[0])}" title="${esc(o.ev.title)} · ${hm(o.start)}–${hm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}"><span class="ag-dot"></span><span class="ag-t">${hm(o.start)}</span><span class="ag-title">${esc(o.ev.title || 'Événement')}</span></button>`;
+    return `<button class="ag-ev ${isNow ? 'now' : ''} ${past ? 'past' : ''}" data-ev="${esc(o.ev.id)}" type="button" style="--ec:${esc(evColor(o.ev))}" title="${esc(o.ev.title)} · ${agHm(o.start)}–${agHm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}"><span class="ag-dot"></span><span class="ag-t">${agHm(o.start)}</span><span class="ag-title">${esc(o.ev.title || 'Événement')}</span></button>`;
   };
   let cells = '';
   for (let i = 0; i < nWeeks * 7; i++) {
@@ -10897,27 +11152,135 @@ function renderAgendaHome() {
     cells += `<div class="${cls}" data-day="${key}"><div class="ag-dnum">${day.getDate()}</div>${occ.slice(0, max).map(chip).join('')}${occ.length > max ? `<div class="ag-more">+ ${occ.length - max}</div>` : ''}</div>`;
   }
   const dows = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(d => `<div class="ag-dow">${d}</div>`).join('');
+  return `<div class="ag-grid">${dows}${cells}</div>`;
+}
+/* vues jour et semaine : grille horaire. Les événements qui se chevauchent se partagent la largeur (colonnes par groupe) */
+function agTimeGridHTML(days, now, today) {
+  const from = days[0], to = new Date(days[days.length - 1]); to.setHours(23, 59, 59, 999);
+  const byDay = {};
+  events().flatMap(ev => occurrences(ev, from, to)).forEach(o => { (byDay[o.key] = byDay[o.key] || []).push(o); });
+  const minOf = d => d.getHours() * 60 + d.getMinutes();
+  const endMin = o => Math.min(1440, minOf(o.start) + Math.round((o.end - o.start) / 60000));
+  let h0 = 7, h1 = 21;
+  Object.values(byDay).forEach(l => l.forEach(o => { h0 = Math.min(h0, o.start.getHours()); h1 = Math.max(h1, Math.ceil(endMin(o) / 60)); }));
+  h1 = Math.min(24, h1);
+  const nh = h1 - h0, span = nh * 60;
+  const pct = m => (((m - h0 * 60) / span) * 100).toFixed(3) + '%';
+  const layout = list => {
+    list.sort((a, b) => a.start - b.start || b.end - a.end);
+    let cluster = [], cols = [], clEnd = 0;
+    const flush = () => { cluster.forEach(x => { x.n = cols.length; }); cluster = []; cols = []; clEnd = 0; };
+    for (const o of list) {
+      if (cluster.length && o.start >= clEnd) flush();
+      let c = cols.findIndex(end => end <= o.start); if (c < 0) { c = cols.length; cols.push(0); }
+      cols[c] = o.end; o.col = c; cluster.push(o); clEnd = Math.max(clEnd, +o.end);
+    }
+    flush();
+    return list;
+  };
+  const block = o => {
+    const sm = minOf(o.start), em = Math.max(sm + 15, endMin(o));
+    const isNow = o.start <= now && now < o.end, past = o.end < now, short = em - sm < 50;
+    const title = o.ev.title || 'Événement';
+    const rep = o.ev.repeat === 'weekly' ? ' · ' + evRepLabel(o.ev).toLowerCase() : '';
+    return `<button type="button" class="ag-tev ${isNow ? 'now' : ''} ${past ? 'past' : ''} ${short ? 'short' : ''}" data-ev="${esc(o.ev.id)}" style="--ec:${esc(evColor(o.ev))};top:${pct(sm)};height:calc(${(((em - sm) / span) * 100).toFixed(3)}% - 2px);left:calc(${((o.col / o.n) * 100).toFixed(3)}% + 2px);width:calc(${(100 / o.n).toFixed(3)}% - 4px)" title="${esc(title)} · ${agHm(o.start)}–${agHm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}${esc(rep)}">${short ? '' : `<span class="ag-tev-t">${agHm(o.start)}–${agHm(o.end)}</span>`}<b>${esc(title)}</b>${o.ev.lieu && !short ? `<span class="ag-tev-l">${esc(o.ev.lieu)}</span>` : ''}</button>`;
+  };
+  const nowMin = minOf(now);
+  const head = days.map(d => {
+    const key = ymd(d), we = d.getDay() === 0 || d.getDay() === 6;
+    const cls = ['ag-tg-dh', key === today ? 'today' : '', key === agSelDay && days.length > 1 ? 'sel' : '', we ? 'we' : ''].filter(Boolean).join(' ');
+    return `<button type="button" class="${cls}" data-tgday="${key}" ${key === today ? 'aria-current="date"' : ''} aria-label="${esc(cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })))}"><span>${esc(d.toLocaleDateString('fr-FR', { weekday: days.length > 1 ? 'short' : 'long' }))}</span><b class="ag-tg-num">${d.getDate()}</b></button>`;
+  }).join('');
+  let hours = '';
+  for (let h = h0 + 1; h < h1; h++) hours += `<span style="top:${pct(h * 60)}">${pad2(h)}:00</span>`;
+  const cols = days.map(d => {
+    const key = ymd(d), we = d.getDay() === 0 || d.getDay() === 6;
+    const line = key === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="ag-tg-now" style="top:${pct(nowMin)}" aria-hidden="true"></div>` : '';
+    return `<div class="ag-tg-col ${key === today ? 'today' : ''} ${we ? 'we' : ''}" data-tgcol="${key}">${layout(byDay[key] || []).map(block).join('')}${line}</div>`;
+  }).join('');
+  return `<div class="ag-tg ${days.length === 1 ? 'ag-tg-1' : ''}" style="--n:${days.length};--nh:${nh};--hpx:${AG_HOUR_PX}px" data-h0="${h0}" data-nh="${nh}">
+    <div class="ag-tg-head"><div class="ag-tg-corner"></div>${head}</div>
+    <div class="ag-tg-body"><div class="ag-tg-hours" aria-hidden="true">${hours}</div>${cols}</div></div>`;
+}
+/* vue année : 12 mini-calendriers ; un jour avec un événement porte une pastille teintée de la couleur du premier */
+function agYearHTML(now, today) {
+  const y = agMonth.getFullYear();
+  const from = new Date(y, 0, 1), to = new Date(y, 11, 31, 23, 59, 59, 999);
+  const has = {};
+  events().flatMap(ev => occurrences(ev, from, to)).sort((a, b) => a.start - b.start).forEach(o => { (has[o.key] = has[o.key] || []).push(o); });
+  const dows = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="ag-ydow" aria-hidden="true">${d}</span>`).join('');
+  /* 1.65.0 : un seul jour dans l'ordre de tabulation (le sélectionné, sinon aujourd'hui, sinon le 1er janvier) ; ← → ↑ ↓ ensuite */
+  const focusKey = agSelDay && agSelDay.startsWith(y + '-') ? agSelDay : today.startsWith(y + '-') ? today : ymd(from);
+  let html = '';
+  for (let m = 0; m < 12; m++) {
+    const first = new Date(y, m, 1), off = (first.getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate();
+    let cells = '<span></span>'.repeat(off);
+    for (let d = 1; d <= dim; d++) {
+      const day = new Date(y, m, d), key = ymd(day), occ = has[key] || [];
+      const cls = ['ag-yd', key === today ? 'today' : '', key === agSelDay ? 'sel' : '', occ.length ? 'has' : '', (day.getDay() === 0 || day.getDay() === 6) ? 'we' : ''].filter(Boolean).join(' ');
+      const lab = `${agDn(day)} ${MONTHS_FR[m]}${occ.length ? ` · ${occ.length} événement${occ.length > 1 ? 's' : ''}` : ''}`;
+      cells += `<button type="button" class="${cls}" data-yday="${key}" tabindex="${key === focusKey ? 0 : -1}" ${key === today ? 'aria-current="date"' : ''} ${occ.length ? `style="--ec:${esc(evColor(occ[0].ev))}"` : ''} title="${esc(lab + (occ.length ? ' : ' + occ.slice(0, 3).map(o => o.ev.title || 'Événement').join(', ') + (occ.length > 3 ? '…' : '') : ''))}" aria-label="${esc(lab)}">${d}</button>`;
+    }
+    cells += '<span></span>'.repeat(42 - off - dim);
+    const cur = y === now.getFullYear() && m === now.getMonth();
+    html += `<section class="ag-ym ${cur ? 'cur' : ''}"><button type="button" class="ag-ymn" data-agmonth="${m}" title="Afficher ${esc(MONTHS_FR[m])} ${y}">${cap(MONTHS_FR[m])}</button><div class="ag-ygrid">${dows}${cells}</div></section>`;
+  }
+  return `<div class="ag-year"><div class="ag-yrs">${html}</div></div>`;
+}
+function renderAgendaHome() {
+  const root = $('#lib-agenda'); if (!root) return;
+  const now = new Date(), today = ymd(now);
+  if (!agMonth) agMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!agSelDay) agSelDay = today;
+  const v = agView();
+  /* la grille horaire garde sa position de défilement d'un rendu à l'autre (sélection d'un jour, enregistrement) */
+  const oldTg = root.querySelector('.ag-tg'), keepTop = oldTg && root.dataset.view === v ? oldTg.scrollTop : null;
+  let main;
+  if (v === 'day') main = agTimeGridHTML([parseYmd(agSelDay)], now, today);
+  else if (v === 'week') { const mon = mondayOf(parseYmd(agSelDay)); main = agTimeGridHTML(Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return d; }), now, today); }
+  else if (v === 'year') main = agYearHTML(now, today);
+  else main = agMonthHTML(now, today);
+  const hm = agHm;
   const sd = parseYmd(agSelDay);
   const sOcc = occurrencesOn(sd);
   const upFrom = new Date(sd); upFrom.setDate(upFrom.getDate() + 1);
   const upTo = new Date(sd); upTo.setDate(upTo.getDate() + 30);
   const up = events().flatMap(ev => occurrences(ev, upFrom, upTo)).sort((a, b) => a.start - b.start).slice(0, 6);
-  root.innerHTML = `<div class="ag-head"><div class="ag-month">${cap(MONTHS_FR[agMonth.getMonth()])} <b>${agMonth.getFullYear()}</b></div>
-      <div class="ag-nav"><button data-ag="prev" title="Mois précédent">‹</button><button data-ag="today">Aujourd’hui</button><button data-ag="next" title="Mois suivant">›</button></div>
-      <button class="cta" data-ag="add" type="button">＋ Événement</button></div>
-    <div class="ag-body"><div class="ag-grid">${dows}${cells}</div>
+  const [tPrev, tNext] = AG_STEP[v];
+  root.dataset.view = v;
+  root.innerHTML = `<div class="ag-head"><div class="ag-month">${agTitleHTML(v)}</div>
+      <div class="ag-nav"><button data-ag="prev" title="${tPrev}" aria-label="${tPrev}">‹</button><button data-ag="today">Aujourd’hui</button><button data-ag="next" title="${tNext}" aria-label="${tNext}">›</button></div>
+      <div class="ag-views" role="group" aria-label="Affichage de l’agenda">${AG_VIEWS.map(([k, l]) => `<button type="button" data-agview="${k}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>
+      <button class="cta" data-ag="add" type="button" title="Nouvel événement" aria-label="Nouvel événement">＋<span class="ag-addlab"> Événement</span></button></div>
+    <div class="ag-body">${main}
       <aside class="ag-side"><div class="ag-sdate ${agSelDay === today ? 'today' : ''}">${esc(sd.toLocaleDateString('fr-FR', { weekday: 'long' }))}${agSelDay === today ? ' · aujourd’hui' : ''}<b>${sd.getDate()} ${MONTHS_FR[sd.getMonth()]}${sd.getFullYear() !== now.getFullYear() ? ' ' + sd.getFullYear() : ''}</b></div>
         ${sOcc.length ? sOcc.map(o => calEvHTML(o, now)).join('') : `<div class="cal-empty">Rien de prévu ce jour.</div>`}
         <button class="cta ghost small ag-add" data-ag="add" type="button">＋ Événement ce jour</button>
-        ${up.length ? `<div class="ag-stitle">À venir</div>` + up.map(o => `<div class="ag-up" data-goday="${o.key}" style="--ec:${esc(o.ev.color || EV_COLORS[0])}"><span class="ag-ud">${esc(o.start.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</span><span class="ag-dot"></span><span>${hm(o.start)} ${esc(o.ev.title)}</span></div>`).join('') : ''}
-        ${!events().length ? `<div class="dict-empty" style="margin-top:12px">Ajoutez vos cours avec « ＋ Événement » (répétition chaque semaine possible, cours lié). Double-clic sur un jour pour y ajouter un événement. L’événement en cours et le temps restant s’affichent en haut de l’écran, dans tous les cours.</div>` : ''}
+        ${up.length ? `<div class="ag-stitle">À venir</div>` + up.map(o => `<div class="ag-up" data-goday="${o.key}" style="--ec:${esc(evColor(o.ev))}"><span class="ag-ud">${esc(o.start.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</span><span class="ag-dot"></span><span>${hm(o.start)} ${esc(o.ev.title)}</span></div>`).join('') : ''}
+        ${!events().length ? `<div class="dict-empty" style="margin-top:12px">Ajoutez vos cours avec « ＋ Événement » (répétition chaque semaine ou une semaine sur deux, cours lié). Double-clic sur un jour ou sur un créneau pour y ajouter un événement. L’événement en cours et le temps restant s’affichent en haut de l’écran, dans tous les cours.</div>` : ''}
       </aside></div>`;
+  if (keepTop !== null) { const tg = root.querySelector('.ag-tg'); if (tg) tg.scrollTop = keepTop; }
 }
+/* 1.65.0 : la ligne « maintenant » de la grille horaire avance toute seule (sans redessiner la vue) */
+function agTickNow() {
+  const tg = !currentDocId && libMode === 'agenda' ? $('#lib-agenda .ag-tg') : null; if (!tg) return;
+  const now = new Date(), col = tg.querySelector(`[data-tgcol="${ymd(now)}"]`);
+  let line = tg.querySelector('.ag-tg-now');
+  if (line && (!col || line.parentNode !== col)) { renderAgendaHome(); return; }   // le jour a changé : on redessine
+  if (!col) return;
+  const h0 = +tg.dataset.h0, nh = +tg.dataset.nh, m = now.getHours() * 60 + now.getMinutes();
+  if (m < h0 * 60 || m > (h0 + nh) * 60) { if (line) line.remove(); return; }
+  if (!line) { line = document.createElement('div'); line.className = 'ag-tg-now'; line.setAttribute('aria-hidden', 'true'); col.appendChild(line); }
+  line.style.top = (((m - h0 * 60) / (nh * 60)) * 100).toFixed(3) + '%';
+}
+setInterval(agTickNow, 30000);
 $('#lib-agenda').addEventListener('click', e => {
+  if (e.detail === 2 && agDblCreate(e)) return;
+  const vb = e.target.closest('[data-agview]'); if (vb) { agSetView(vb.dataset.agview); return; }
   const nav = e.target.closest('[data-ag]');
   if (nav) {
     const k = nav.dataset.ag;
-    if (k === 'prev' || k === 'next') { agMonth = new Date(agMonth.getFullYear(), agMonth.getMonth() + (k === 'next' ? 1 : -1), 1); renderAgendaHome(); }
+    if (k === 'prev' || k === 'next') agStep(k === 'next' ? 1 : -1);
     else if (k === 'today') { const n = new Date(); agMonth = new Date(n.getFullYear(), n.getMonth(), 1); agSelDay = ymd(n); renderAgendaHome(); }
     else if (k === 'add') openEventPopover(null, { date: agSelDay });
     return;
@@ -10927,21 +11290,51 @@ $('#lib-agenda').addEventListener('click', e => {
   const nd = e.target.closest('[data-newdoc]'); if (nd) { createDocIn(nd.dataset.newdoc); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openEventPopover(events().find(x => x.id === ed.dataset.edit)); return; }
   const del = e.target.closest('[data-del]');
-  if (del) {
-    const ev = events().find(x => x.id === del.dataset.del); if (!ev) return;
-    removeEvent(ev); saveEvents();
-    toast(`« ${ev.title} » supprimé`, { action: 'Annuler', onAction: () => { if (!events().includes(ev)) events().push(ev); untomb('events', ev.id); saveEvents(); } });
-    return;
-  }
+  if (del) { deleteEventFlow(events().find(x => x.id === del.dataset.del)); return; }
   const gd = e.target.closest('[data-goday]');
   if (gd) { agSelDay = gd.dataset.goday; const d = parseYmd(agSelDay); agMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderAgendaHome(); return; }
+  /* vue année : nom du mois → vue mois ; jour → vue jour */
+  const ym = e.target.closest('[data-agmonth]');
+  if (ym) { agMonth = new Date(agMonth.getFullYear(), +ym.dataset.agmonth, 1); agStoreView('month'); renderAgendaHome(); return; }
+  const yd = e.target.closest('[data-yday]');
+  if (yd) { agSelDay = yd.dataset.yday; const d = parseYmd(agSelDay); agMonth = new Date(d.getFullYear(), d.getMonth(), 1); agStoreView('day'); renderAgendaHome(); return; }
+  /* vues jour / semaine : en-tête de colonne ou créneau vide → sélection du jour (volet latéral) */
+  const tg = e.target.closest('[data-tgday], [data-tgcol]');
+  if (tg) { const k = tg.dataset.tgday || tg.dataset.tgcol; if (k !== agSelDay) { agSelDay = k; const d = parseYmd(k); agMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderAgendaHome(); } return; }
   const cell = e.target.closest('.ag-cell');
   if (cell) { agSelDay = cell.dataset.day; if (cell.classList.contains('other')) { const d = parseYmd(agSelDay); agMonth = new Date(d.getFullYear(), d.getMonth(), 1); } renderAgendaHome(); }
 });
-$('#lib-agenda').addEventListener('dblclick', e => {
-  const cell = e.target.closest('.ag-cell'); if (!cell || e.target.closest('.ag-ev')) return;
+/* 1.65.0 : double-clic → nouvel événement : sur un jour (vue mois) ou sur un créneau vide de la grille horaire (une heure).
+   Lu sur le 2ᵉ « click » (e.detail === 2) et non sur « dblclick » : le 1er clic redessine la vue (sélection du jour), et le
+   navigateur n'émet pas « dblclick » quand l'élément cliqué a été remplacé entre les deux clics */
+function agDblCreate(e) {
+  if (e.target.closest('button, .ag-more')) return false;
+  const col = e.target.closest('[data-tgcol]');
+  if (col) {
+    const tg = col.closest('.ag-tg'), r = col.getBoundingClientRect();
+    const h0 = +tg.dataset.h0, nh = +tg.dataset.nh;
+    const h = Math.max(0, Math.min(23, h0 + Math.floor(((e.clientY - r.top) / r.height) * nh)));
+    openEventPopover(null, { date: col.dataset.tgcol, start: pad2(h) + ':00', end: h >= 23 ? '23:59' : pad2(h + 1) + ':00' });
+    return true;
+  }
+  const cell = e.target.closest('.ag-cell'); if (!cell) return false;
   openEventPopover(null, { date: cell.dataset.day });
+  return true;
+}
+/* 1.65.0 : vue année au clavier — ← → jour, ↑ ↓ semaine (la sélection suit), Entrée ou Espace → vue jour (clic du bouton) */
+$('#lib-agenda').addEventListener('keydown', e => {
+  const b = e.target.closest('[data-yday]'); if (!b || e.altKey || e.ctrlKey || e.metaKey) return;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const d = parseYmd(b.dataset.yday); d.setDate(d.getDate() + step);
+  agSelDay = ymd(d); agMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  renderAgendaHome();
+  const nb = $(`#lib-agenda [data-yday="${agSelDay}"]`); if (nb) nb.focus();
 });
+/* 1.65.0 : pas de surlignage bleu du texte au double-clic (ou triple-clic) dans l'agenda — les champs restent sélectionnables */
+const agNoDblSelect = e => { if (e.detail > 1 && !e.target.closest('input, textarea, select, [contenteditable="true"]')) e.preventDefault(); };
+$('#lib-agenda').addEventListener('mousedown', agNoDblSelect);
+$('#cal-body').addEventListener('mousedown', agNoDblSelect);
 $('#ln-agenda').addEventListener('click', () => openAgendaHome());
 function openSharedHome() { libMode = 'shared'; if (currentDocId) showLibrary(); else renderLibrary(); }
 function openTodoHome() { if (!requirePlus('taches')) return; libMode = 'todo'; if (currentDocId) showLibrary(); else renderLibrary(); }
@@ -10973,13 +11366,14 @@ function openEventPopover(ev, preset) {
   const v = Object.assign({ title: isNew && defF ? defF.nom : '', date: ymd(now), start: pad2(Math.min(22, now.getHours() + 1)) + ':00', end: pad2(Math.min(23, now.getHours() + 2)) + ':00', folderId: defFolder || '', repeat: '', until: '', color: (defF && defF.couleur) || EV_COLORS[0], lieu: '' }, ev || {}, preset || {});
   const vFolder = eventFolderId(v);
   const shared = !!(ev && ev.shared);
+  const isSeries = !isNew && ev.repeat === 'weekly';   // 1.65.0 : modifier / supprimer vaut pour toute la série
   const swatches = (color, fc) => (fc && !EV_COLORS.includes(fc) ? `<button data-c="${esc(safeTint(fc))}" class="fcol ${fc === color ? 'sel' : ''}" style="background:${esc(safeTint(fc))}" type="button" title="Couleur du cours"></button>` : '') +
     EV_COLORS.map(c => `<button data-c="${c}" class="${c === color ? 'sel' : ''}" style="background:${c}" type="button"></button>`).join('');
   const timeOpts = (() => { let s = ''; for (let m = 6 * 60; m < 24 * 60; m += 15) s += `<option value="${pad2(Math.floor(m / 60))}:${pad2(m % 60)}">`; return s; })();
   const dayLabel = d => { const x = parseYmd(d); return x && !isNaN(x) ? x.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '—'; };
   const foot = shared
     ? `<button class="cta ghost" id="ev-leave" type="button">Retirer de mon agenda</button><button class="cta" type="button" data-dlg-close>Fermer</button>`
-    : `${isNew ? '' : '<button class="cta ghost ev-danger" id="ev-del" type="button">Supprimer</button><button class="cta ghost" id="ev-share" type="button" title="Partager cet événement : les membres le reçoivent dans leur agenda">Partager…</button>'}<span class="dlg-spacer"></span><button class="cta ghost" type="button" data-dlg-close>Annuler</button><button class="cta" id="ev-ok" type="button">${isNew ? 'Ajouter à l’agenda' : 'Enregistrer'}</button>`;
+    : `${isNew ? '' : `<button class="cta ghost ev-danger" id="ev-del" type="button">${isSeries ? 'Supprimer la série' : 'Supprimer'}</button><button class="cta ghost" id="ev-share" type="button" title="Partager cet événement : les membres le reçoivent dans leur agenda">Partager…</button>`}<span class="dlg-spacer"></span><button class="cta ghost" type="button" data-dlg-close>Annuler</button><button class="cta" id="ev-ok" type="button">${isNew ? 'Ajouter à l’agenda' : 'Enregistrer'}</button>`;
   openDialog({
     id: 'evov', cls: 'ev-dlg', eyebrow: 'Agenda',
     title: isNew ? 'Nouvel événement' : 'Modifier l’événement',
@@ -10994,20 +11388,22 @@ function openEventPopover(ev, preset) {
           <datalist id="ev-times">${timeOpts}</datalist>
         </div>
         <div class="ev-grid2">
-          <label class="ev-check"><input id="ev-weekly" type="checkbox" ${v.repeat === 'weekly' ? 'checked' : ''}> <span><b>Chaque semaine</b><small>Même jour, même heure, jusqu’à la date de fin</small></span></label>
-          <label class="ev-field"><span>Jusqu’au</span><input id="ev-until" type="date" value="${esc(v.until || '')}" ${v.repeat === 'weekly' ? '' : 'disabled'}></label>
+          <label class="ev-check"><input id="ev-weekly" type="checkbox" ${v.repeat === 'weekly' ? 'checked' : ''}> <span><b>Se répète chaque semaine</b><small>Même jour, même heure, jusqu’à la date de fin</small></span></label>
+          <label class="ev-field"><span>Jusqu’au</span><input id="ev-until" type="date" value="${esc(v.until || '')}" ${v.repeat === 'weekly' ? '' : 'disabled'} aria-describedby="ev-until-help"><small class="ev-help" id="ev-until-help">Vide : pendant un an</small></label>
         </div>
+        <label class="ev-check ev-check-sub"><input id="ev-every2" type="checkbox" ${v.repeat === 'weekly' && v.every === 2 ? 'checked' : ''} ${v.repeat === 'weekly' ? '' : 'disabled'}> <span><b>Une semaine sur deux</b><small id="ev-every2-help">${v.repeat === 'weekly' ? 'Une semaine oui, une semaine non, à partir de la date choisie' : 'Cochez d’abord « Se répète chaque semaine »'}</small></span></label>
+        ${isSeries ? '<small class="ev-help ev-serieshelp">Événement répété : modifier ou supprimer s’applique à toutes les dates de la série.</small>' : ''}
         <div class="ev-field"><span>Cours lié (dossier, facultatif)</span>${folderPickerHTML('ev-folder', vFolder)}<small class="ev-help">Le titre et la couleur reprennent ceux du dossier ; « ＋ séance » depuis l’agenda crée la séance dans ce cours.</small></div>
         <label class="ev-field"><span>Lieu (facultatif)</span><input id="ev-lieu" placeholder="Amphi, salle, bâtiment…" value="${esc(v.lieu || '')}" autocomplete="off"></label>
       </div>
       <aside class="ev-side">
         <div class="po-label" style="margin-top:0">Aperçu</div>
-        <div class="ev-preview" id="ev-preview" style="--ec:${esc(v.color || EV_COLORS[0])}">
+        <div class="ev-preview" id="ev-preview" style="--ec:${esc(evColor(v))}">
           <div class="ev-pday" id="ev-pday">${esc(dayLabel(v.date))}</div>
-          <div class="ev-pcard"><span class="ev-pbar"></span><div><b id="ev-ptitle">${esc(v.title || 'Événement')}</b><span id="ev-ptime">${esc(v.start)}–${esc(v.end)}</span><span id="ev-pplace">${esc(v.lieu || '')}</span></div></div>
+          <div class="ev-pcard"><span class="ev-pbar"></span><div><b id="ev-ptitle">${esc(v.title || 'Événement')}</b><span id="ev-ptime">${esc(v.start)}–${esc(v.end)}${v.repeat === 'weekly' ? ' · ' + evRepLabel(v).toLowerCase() : ''}</span><span id="ev-pplace">${esc(v.lieu || '')}</span></div></div>
         </div>
         <div class="po-label">Couleur</div>
-        <div class="po-colors ev-colors" id="ev-colors">${swatches(v.color || EV_COLORS[0], (folder(vFolder) || {}).couleur)}</div>
+        <div class="po-colors ev-colors" id="ev-colors">${swatches(evColor(v), (folder(vFolder) || {}).couleur)}</div>
         ${shared ? '' : '<div class="po-hint">Raccourcis : Entrée pour valider, Échap pour fermer, ↑ ↓ sur les heures pour avancer par quart d’heure, Maj + ↑ ↓ par heure.</div>'}
       </aside>
     </div>`,
@@ -11017,14 +11413,14 @@ function openEventPopover(ev, preset) {
       if (shared) { card.querySelectorAll('input, select, .fpick-btn').forEach(i => { i.disabled = true; }); q('#ev-leave').addEventListener('click', () => { close(); if (window.AlixoShare && AlixoShare.enabled) AlixoShare.leaveEvent(ev.shared); }); return; }
       const shareBtn = q('#ev-share');
       if (shareBtn) shareBtn.addEventListener('click', () => { close(); openShare('event', ev.id); });
-      let color = v.color || EV_COLORS[0], colorTouched = !isNew;
+      let color = evColor(v), colorTouched = !isNew;
       const colors = q('#ev-colors'), preview = q('#ev-preview');
       const refreshPreview = () => {
         preview.style.setProperty('--ec', color);
         q('#ev-ptitle').textContent = q('#ev-title').value.trim() || 'Événement';
         q('#ev-pday').textContent = dayLabel(q('#ev-date').value);
         const s = parseTime(q('#ev-start').value), e = parseTime(q('#ev-end').value);
-        q('#ev-ptime').textContent = `${s === null ? '—' : fmtTime(s)}–${e === null ? '—' : fmtTime(e)}${q('#ev-weekly').checked ? ' · chaque semaine' : ''}`;
+        q('#ev-ptime').textContent = `${s === null ? '—' : fmtTime(s)}–${e === null ? '—' : fmtTime(e)}${q('#ev-weekly').checked ? (q('#ev-every2').checked ? ' · une semaine sur deux' : ' · chaque semaine') : ''}`;
         q('#ev-pplace').textContent = q('#ev-lieu').value.trim();
       };
       colors.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; colorTouched = true; colors.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); refreshPreview(); });
@@ -11036,7 +11432,7 @@ function openEventPopover(ev, preset) {
         colors.innerHTML = swatches(color, f ? f.couleur : '');
         refreshPreview();
       });
-      q('#ev-weekly').addEventListener('change', e => { q('#ev-until').disabled = !e.target.checked; refreshPreview(); });
+      q('#ev-weekly').addEventListener('change', e => { q('#ev-until').disabled = !e.target.checked; q('#ev-every2').disabled = !e.target.checked; q('#ev-every2-help').textContent = e.target.checked ? 'Une semaine oui, une semaine non, à partir de la date choisie' : 'Cochez d’abord « Se répète chaque semaine »'; refreshPreview(); });
       /* heures : champ texte tolérant (« 8h30 », « 14 », « 9.15 »), ↑ ↓ par quart d'heure, la fin suit le début */
       const iStart = q('#ev-start'), iEnd = q('#ev-end');
       let lastStart = parseTime(iStart.value);
@@ -11070,8 +11466,9 @@ function openEventPopover(ev, preset) {
         if (em === null) { toast('Heure de fin illisible — par exemple 10:00'); iEnd.focus(); iEnd.select(); return; }
         const start = fmtTime(sm), end = fmtTime(em > sm ? em : Math.min(23 * 60 + 59, sm + 60));
         const data = { title, date, start, end, folderId: q('#ev-folder').value || '', lieu: q('#ev-lieu').value.trim(), repeat: q('#ev-weekly').checked ? 'weekly' : '', until: q('#ev-weekly').checked ? q('#ev-until').value : '', color };
+        if (data.repeat === 'weekly' && q('#ev-every2').checked) data.every = 2;   // 1.65.0 : clé absente quand c'est chaque semaine
         data.updatedAt = laterThan(isNew ? 0 : ev.updatedAt);   // 1.63.0 : événements datés (fusion par événement entre appareils)
-        if (isNew) events().push(Object.assign({ id: uid() }, data)); else { delete ev.docId; Object.assign(ev, data); }
+        if (isNew) events().push(Object.assign({ id: uid() }, data)); else { delete ev.docId; delete ev.every; Object.assign(ev, data); }
         close();
         const dd = parseYmd(date);
         calWeekStart = mondayOf(dd); agSelDay = date; agMonth = new Date(dd.getFullYear(), dd.getMonth(), 1);
@@ -11081,7 +11478,8 @@ function openEventPopover(ev, preset) {
       q('#ev-ok').addEventListener('click', ok);
       card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input:not([type="date"])') && !e.target.closest('.fpick')) { e.preventDefault(); ok(); } });
       const del = q('#ev-del');
-      if (del) del.addEventListener('click', () => { removeEvent(ev); close(); saveEvents(); if (window.AlixoShare && AlixoShare.enabled) AlixoShare.eventDeleted(ev.id); toast('Événement supprimé'); });
+      /* 1.65.0 : même comportement que la corbeille (deleteEventFlow) ; la fiche se ferme avant (la confirmation s'affiche seule) */
+      if (del) del.addEventListener('click', () => { close(); deleteEventFlow(ev); });
       setTimeout(() => { const t = q('#ev-title'); if (t) { t.focus(); t.select(); } }, 60);
     }
   });
@@ -15544,6 +15942,7 @@ const cocoEdit = (() => {
 
 window.AlixoApp = {
   get state() { return state; },
+  normRemoteEvent,  // 1.65.0 : js/share.js normalise l'événement partagé reçu (adoptEvent)
   maybeOnboard,
   tryOpenUrlDoc,    // lien …/docs/?doc=<id> : relancé par js/share.js à l'arrivée des séances partagées
   openExportMenu,   // 1.40 : bouton ⤓ du tableur, de la planche et du quiz
@@ -15796,7 +16195,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Fiches d’arrêt redessinées et nouveau « Cas pratique » pour le droit, petites icônes à glisser dans le texte avec « /icon », Coco allégé sur le côté, et des séances qui n’affichent plus que ce que vous écrivez, à l’écran comme dans le PDF.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Agenda en vues Jour, Semaine, Mois et Année, cours une semaine sur deux, barre latérale qu’on élargit ou réduit en tirant son bord, et icônes « /icon » partout où l’on écrit, sélectionnables avec le texte.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)
