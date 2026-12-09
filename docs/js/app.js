@@ -34,7 +34,7 @@ const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.65.0';
+const ALIXO_VERSION = '1.66.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -3620,8 +3620,8 @@ function accountSectionHTML() {
       <div class="acc-card"><div id="po-storage" class="po-hint" style="margin:0">Calcul de l’espace utilisé…</div></div>
       <div class="po-label">Pseudo Alixo</div>
       <div class="acc-card acc-pseudo">
-        <div class="po-row"><input id="po-pseudo" placeholder="Ex. RenardLucide42" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(pseudo)}"><button class="pobtn" id="po-pseudo-ok" type="button">Enregistrer</button><button class="cta ghost small" id="po-pseudo-rand" type="button" title="Tirer un nouveau pseudo au sort">Un autre au hasard</button></div>
-        <div class="po-hint" style="margin-bottom:0">${pseudo ? `Votre pseudo : <b>@${esc(pseudo)}</b>. ` : ''}C’est ce que voient les autres membres d’Alixo à la place de votre nom et de votre e-mail : dans les partages (personnes, journal, lien), dans le Workspace (dépôts, commentaires) et dans les invitations. Il a été tiré au sort ; vous pouvez le changer quand vous voulez (3 à 24 caractères). Évitez d’y mettre votre vrai nom. Les personnes qui le connaissent peuvent vous inviter ; seuls les administrateurs d’Alixo peuvent le relier à votre compte. Les dépôts et commentaires déjà publiés gardent le pseudo du moment.</div>
+        <div class="po-row"><input id="po-pseudo" placeholder="Ex. RenardLucide42" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(pseudo)}"><button class="pobtn" id="po-pseudo-ok" type="button">Enregistrer</button><button class="cta ghost small" id="po-pseudo-rand" type="button" title="Tirer un nouveau pseudo au sort">Un autre au hasard</button>${window.AlixoShare && AlixoShare.pseudoFromEmail && AlixoShare.pseudoFromEmail(acc.email) ? '<button class="cta ghost small" id="po-pseudo-mail" type="button" title="Remplir le champ avec un pseudo tiré du début de votre adresse e-mail (à enregistrer ensuite)">Proposer depuis mon e-mail</button>' : ''}</div>
+        <div class="po-hint" style="margin-bottom:0">${pseudo ? `Votre pseudo : <b>@${esc(pseudo)}</b>. ` : ''}Votre pseudo est ce que voient les autres membres d’Alixo dans les partages, le Workspace et les invitations, et toute personne qui reçoit un lien public. À la création du compte, un pseudo tiré du début de votre adresse e-mail vous est proposé ; vous pouvez le changer à tout moment (3 à 24 caractères). Évitez d’y mettre votre vrai nom. Les personnes qui le connaissent peuvent vous inviter ; seuls les administrateurs d’Alixo peuvent le relier à votre compte. Les dépôts et commentaires déjà publiés gardent le pseudo du moment.</div>
       </div>`;
   }
   return `<div class="po-label">Compte</div>
@@ -4746,6 +4746,8 @@ function settingsSectionHTML(k) {
     <div class="set-sect"><div class="po-label">Fautes de frappe</div>
       <div class="set-checks"><label><input type="checkbox" role="switch" id="set-autotypo" ${state.settings.autoTypo !== false ? 'checked' : ''}><span><b>Corriger seul les fautes de frappe courantes</b><small>« qaund » → « quand », « aevc » → « avec », « etre » → « être », « contart » → « contrat »… dès que vous tapez un espace ou une ponctuation, sans Internet ni IA : liste de fautes courantes, lexique de 24 000 mots (lettres inversées, lettre doublée, accent oublié — jamais un mot ambigu) et mots appris des corrections précédentes. Retour arrière juste après garde le mot tel que vous l’avez tapé (et il n’est plus corrigé). Les textes dans une autre langue ne sont pas touchés.</small></span></label>
       <label><input type="checkbox" role="switch" id="set-autonear" ${state.settings.autoNear !== false ? 'checked' : ''}><span><b>Corriger automatiquement les mots presque justes</b><small>Par exemple « resposabilité » devient « responsabilité » dès que vous tapez une espace. Les noms propres, sigles et mots que vous avez déjà employés ne sont jamais touchés. Décoché, la correction est seulement proposée sous le paragraphe.</small></span></label></div></div>
+    <div class="set-sect"><div class="po-label">Complétion</div>
+      <div class="set-checks"><label><input type="checkbox" role="switch" id="set-complete" ${state.settings.complete !== false ? 'checked' : ''}><span><b>Proposer la fin des mots et des phrases</b><small>Pendant que vous écrivez, la suite probable s’affiche en gris après le curseur : <b>Tab</b> l’insère, Échap ou toute autre touche l’ignore, Ctrl+Z la retire. Les propositions viennent de vos propres séances et d’expressions courantes de votre spécialité (« il convient de distinguer », « le diagnostic différentiel »…), calculées sur l’appareil, sans Internet ni IA.</small></span></label></div></div>
     <div class="set-sect"><div class="po-label">Raccourcis de frappe</div>
       <div class="po-hint" style="margin:0 0 8px">Tape l’abréviation puis un espace : elle est remplacée par le texte complet (« tkt » → « t’inquiète »).</div>
       <div id="po-snips">${snippetRowsHTML()}</div>
@@ -4894,6 +4896,7 @@ function bindSettingsSection(k, root) {
     bindPlanEditor(root);
     root.querySelector('#set-autotypo').addEventListener('change', e => { state.settings.autoTypo = e.target.checked; save(); toast(e.target.checked ? 'Fautes de frappe corrigées automatiquement' : 'Correction automatique des fautes de frappe désactivée'); });
     root.querySelector('#set-autonear').addEventListener('change', e => { state.settings.autoNear = e.target.checked; save(); toast(e.target.checked ? 'Les mots presque justes seront corrigés automatiquement' : 'Les mots presque justes seront seulement proposés'); });   // 1.52
+    root.querySelector('#set-complete').addEventListener('change', e => { if (e.target.checked) delete state.settings.complete; else state.settings.complete = false; save(); if (window.AlixoComplete) AlixoComplete.hide(); toast(e.target.checked ? 'Fin des mots et des phrases proposée (Tab pour l’insérer)' : 'Complétion désactivée'); });   // 1.66
     const box = root.querySelector('#po-snips');
     const syncRow = row => {
       const i = +row.dataset.i;
@@ -5173,6 +5176,10 @@ const DEFAULT_CALLOUT_COLORS = {
   drapeau: [AlixoMed.CALLOUTS.drapeau.color, AlixoMed.CALLOUTS.drapeau.dark], reflexe: [AlixoMed.CALLOUTS.reflexe.color, AlixoMed.CALLOUTS.reflexe.dark],
   mnemo: [AlixoMed.CALLOUTS.mnemo.color, AlixoMed.CALLOUTS.mnemo.dark], objectifs: [AlixoMed.CALLOUTS.objectifs.color, AlixoMed.CALLOUTS.objectifs.dark]
 };
+/* 1.66.0 — encadrés par spécialité (js/specblocks.js) : couleur propre, réglable comme les encadrés Santé ; sans le module
+   (page qui ne le charge pas), rien n'est ajouté */
+const SPEC_BLOCKS = window.AlixoSpecBlocks || null;
+if (SPEC_BLOCKS) for (const [k, c] of Object.entries(SPEC_BLOCKS.CALLOUTS)) if (!ownOf(CALLOUTS, k)) { CALLOUTS[k] = c; DEFAULT_CALLOUT_COLORS[k] = [c.color, c.dark]; }
 const HEX6 = /^#[0-9a-f]{6}$/i;
 /* couleur choisie par l'utilisateur pour un type d'encadré (validée #rrggbb), sinon '' */
 function customCalloutColor(ct) {
@@ -5476,11 +5483,11 @@ function blockHTML(b, numMap) {
       let res = [];
       try { res = c.out(vals); } catch { res = []; }
       return `<div class="block mcalc" data-id="${esc(b.id)}" contenteditable="false">${MV_HANDLE}
-        <div class="score-card"><div class="score-head"><span class="score-name">${esc(c.name)}</span><span class="score-sub">${esc(c.sub || '')}</span></div>
+        <div class="score-card${MC_COLOR_RE.test(c.color || '') ? ' mc-spec" style="--mc:' + c.color : ''}"><div class="score-head"><span class="score-name">${esc(c.name)}</span><span class="score-sub">${esc(c.sub || '')}</span></div>
         <div class="mcalc-in">${c.inputs.map(inp => inp.sel
           ? `<label><span>${esc(inp.l)}</span><select data-mk="${inp.k}">${inp.sel.map(([v, lab]) => `<option value="${v}" ${vals[inp.k] === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></label>`
           : `<label><span>${esc(inp.l)}${inp.u ? ` <em>${esc(inp.u)}</em>` : ''}</span><input data-mk="${inp.k}" type="${inp.date ? 'date' : 'text'}" inputmode="decimal" value="${esc(vals[inp.k] ?? '')}"></label>`).join('')}</div>
-        <div class="mcalc-out">${res.map(r => `<div class="mcalc-res"><span>${esc(r.l)}</span><b>${esc(typeof r.v === 'number' && !isFinite(r.v) ? '—' : String(r.v).replace('.', ','))}</b>${r.u ? `<span class="mcalc-u">${esc(r.u)}</span>` : ''}${r.note ? `<span class="score-interp">${esc(r.note)}</span>` : ''}</div>`).join('')}</div></div></div>`;
+        <div class="mcalc-out">${res.map(r => `<div class="mcalc-res"><span>${esc(r.l)}</span><b>${esc(typeof r.v === 'number' && !isFinite(r.v) ? '—' : String(r.v).replace('.', ','))}</b>${r.u ? `<span class="mcalc-u">${esc(r.u)}</span>` : ''}${r.note ? `<span class="score-interp">${esc(r.note)}</span>` : ''}</div>`).join('')}</div>${c.foot ? `<p class="mcalc-foot">${esc(c.foot)}</p>` : ''}</div></div>`;
     }
     case 'hr':
       return `<div class="block hr" data-id="${esc(b.id)}" contenteditable="false">${MV_HANDLE}<hr></div>`;
@@ -6371,6 +6378,7 @@ blocksEl.addEventListener('input', e => {
   if (b.type === 'h') planRefreshSoon();
   if (inText) calcOnInput(b, f);
   if (inText && !calcGhost) refOnInput(b, f);                        // « art. 1240 c. civ. » tapé au clavier → proposition de lien
+  if (window.AlixoComplete) AlixoComplete.onInput(b, inText && !calcGhost && !composing ? f : null, e);   // 1.66 : fin de mot / de phrase en fantôme, Tab l'insère (js/complete.js)
   if (aiSug && aiSug.id === b.id) { aiSug = null; renderSug(); }   // le texte change : la suggestion ne vaut plus
   if (inText || (f && (f.classList.contains('cd-t') || f.classList.contains('cd-x')))) aiAutoTyping(b);   // pause de frappe → analyse automatique (texte et cartes)
 });
@@ -7724,6 +7732,11 @@ blocksEl.addEventListener('keydown', e => {
   if (calcGhost && calcGhost.field === el) {
     if (e.key === 'Tab') { e.preventDefault(); acceptCalcGhost(); return; }
     if (e.key === 'Escape') { e.preventDefault(); hideCalcGhost(); return; }
+  }
+  // 1.66 : complétion en fantôme (js/complete.js) — Tab l'insère comme une étape d'annulation à part, Échap la retire
+  if (window.AlixoComplete && AlixoComplete.visibleFor(el) && !mod && !e.altKey && !e.isComposing) {
+    if (e.key === 'Tab' && !e.shiftKey && AlixoComplete.canAccept()) { e.preventDefault(); hist.typingTs = 0; AlixoComplete.accept(); hist.typingTs = 0; return; }
+    if (e.key === 'Escape') { e.preventDefault(); AlixoComplete.dismiss(); return; }
   }
 
   if (e.key === '/' && !mod && !e.altKey) {
@@ -9615,6 +9628,7 @@ const SLASH_ITEMS = [
   { id: 'juris', icon: 'gavel', name: 'Fiche d’arrêt', sub: 'Faits, problème, solution, portée', kw: 'jurisprudence fiche arret cassation', spec: 'droit' },
   { id: 'f-casprat', icon: 'clipboard', name: 'Cas pratique', sub: 'Faits, problème de droit, majeure et mineure, conclusion', kw: 'cas pratique syllogisme majeure mineure consultation', spec: 'droit' },   // 1.64.0
   { id: 'refart', icon: 'link', name: 'Référence d’article', sub: 'art. 1240 C. civ. → lien Légifrance, au milieu d’une phrase', kw: 'article code legifrance reference', spec: 'droit', inline: true },
+  ...(SPEC_BLOCKS ? SPEC_BLOCKS.slashItems('droit') : []),   // 1.66.0 (js/specblocks.js)
   { sect: 'Santé', spec: 'sante' },
   { id: 'item', icon: 'bookmark', name: 'Item LiSA', sub: 'Numéro (1–367), intitulé, rang — au milieu d’une phrase', kw: 'item lisa r2c programme edn ic', spec: 'sante', inline: true },
   { id: 'rangA', ico: 'A', name: 'Rang A', sub: 'Marque une connaissance de rang A (filtre « Rang A » dans le plan)', kw: 'rang a ranga connaissance', spec: 'sante', inline: true },
@@ -9644,6 +9658,7 @@ const SLASH_ITEMS = [
   { id: 'mcalc', icon: 'calculator', name: 'Calculateur clinique', sub: 'IMC, Cockcroft, CKD-EPI, QTc, PAM, trou anionique, LDL…', kw: 'calcul imc clairance dfg qtc pam ldl osmolarite bayes', spec: 'sante' },
   { id: 'triade', ico: '3', name: 'Triade / tétrade', sub: 'Tableau à 3 ou 4 cases', kw: 'triade tetrade', spec: 'sante' },
   { id: 'ddx', ico: '⇄', name: 'Diagnostic différentiel', sub: 'Colonnes : hypothèses · lignes : clinique, biologie, imagerie, pour / contre', kw: 'ddx differentiel comparatif tableau', spec: 'sante' },
+  ...(SPEC_BLOCKS ? SPEC_BLOCKS.slashItems('sante') : []),   // 1.66.0 (js/specblocks.js)
   { sect: 'Commerce & marketing', spec: 'commerce' },
   { id: 'f-swot', icon: 'target', name: 'Analyse SWOT', sub: 'Forces, faiblesses, opportunités, menaces', kw: 'swot forces faiblesses opportunites menaces diagnostic', spec: 'commerce' },
   { id: 'f-pestel', icon: 'globe', name: 'Analyse PESTEL', sub: 'Politique, économique, socioculturel, technologique, écologique, légal', kw: 'pestel macro environnement', spec: 'commerce' },
@@ -9651,6 +9666,7 @@ const SLASH_ITEMS = [
   { id: 'f-persona', icon: 'user', name: 'Persona client', sub: 'Profil, besoins, freins, canaux', kw: 'persona client cible segment', spec: 'commerce' },
   { id: 'f-etudecas', icon: 'briefcase', name: 'Étude de cas', sub: 'Contexte, problématique, diagnostic, recommandations', kw: 'etude cas entreprise diagnostic recommandation', spec: 'commerce' },
   { id: 'f-negoc', icon: 'cart', name: 'Fiche négociation / vente', sub: 'Découverte, argumentaire CAP / SONCAS, objections, closing', kw: 'negociation vente argumentaire soncas cap objection', spec: 'commerce' },
+  ...(SPEC_BLOCKS ? SPEC_BLOCKS.slashItems('commerce') : []),   // 1.66.0 (js/specblocks.js)
   { sect: 'STAPS', spec: 'staps' },
   { id: 'f-seance', icon: 'activity', name: 'Séance d’entraînement', sub: 'Objectif, échauffement, corps de séance, retour au calme, charge', kw: 'seance entrainement echauffement sport', spec: 'staps' },
   { id: 'f-apsa', icon: 'trophy', name: 'Fiche APSA', sub: 'Logique interne, règlement, habiletés, tactique, sécurité', kw: 'apsa activite sport regles', spec: 'staps' },
@@ -9658,11 +9674,12 @@ const SLASH_ITEMS = [
   { id: 'f-muscle', icon: 'dna', name: 'Fiche muscle', sub: 'Origine, terminaison, innervation, action, étirement', kw: 'muscle anatomie origine terminaison', spec: 'staps' },
   { id: 'f-physio', icon: 'zap', name: 'Physiologie de l’effort', sub: 'Filières, facteurs limitants, adaptations, tests', kw: 'physiologie effort vo2max filiere seuil', spec: 'staps' },
   { id: 'f-obs', icon: 'clipboard', name: 'Observation de pratique', sub: 'Contexte, observations, analyse, pistes', kw: 'observation analyse pratique stage', spec: 'staps' },
+  ...(SPEC_BLOCKS ? SPEC_BLOCKS.slashItems('staps') : []),   // 1.66.0 (js/specblocks.js)
   { sect: 'Économie, maths & données' },
   { id: 'chart', icon: 'chart-bar', name: 'Graphique de données', sub: 'Barres, courbes, aires, secteurs — données collées depuis Excel', kw: 'graphique chart diagramme barres histogramme camembert secteurs courbe donnees' },
   { id: 'formula', ico: 'ƒ', name: 'Formule', sub: 'Saisie linéaire → notation composée', kw: 'formule equation math' },
   { id: 'formlib', icon: 'sigma', name: 'Bibliothèque de formules', sub: 'Micro, macro, stats, finance, médecine', kw: 'modele formule bibliotheque' },
-  { id: 'graphmenu', icon: 'chart-line', name: 'Graphique économique…', sub: 'Offre/demande, IS-LM, coûts…', kw: 'graphique courbe economie', spec: 'economie' },
+  { id: 'graphmenu', icon: 'chart-line', name: 'Graphique économique…', sub: 'Offre/demande, IS-LM, coûts…', kw: 'graphique courbe economie', spec: 'ecograph' },
   { id: 'g-plot', icon: 'wave', name: 'Traceur de fonctions', sub: 'Qd = 100 − 2P → tracé + intersection', kw: 'tracer fonction courbe' },
   { sect: 'Mise en page' },
   { id: 'table', ico: '▦', name: 'Tableau', sub: 'Choisissez sa taille dans un quadrillage, modifiable ensuite', kw: 'tableau table grille colonnes lignes' },
@@ -9681,6 +9698,10 @@ const SLASH_ITEMS = [
   { id: 'toc', icon: 'list', name: 'Table des matières', sub: 'Les titres de la séance, numérotés et cliquables — mise à jour toute seule, reprise dans le PDF et Word', kw: 'table des matieres sommaire toc plan index titres' },
   { id: 'docref', icon: 'file-text', name: 'Document', sub: 'Carte vers un autre document Alixo (séance, présentation, tableur…) — un clic l’ouvre', kw: 'document lien renvoi reference autre seance cours presentation tableur planche quiz ouvrir carte' },
   { id: 'linkbtn', icon: 'link', name: 'Bouton de lien', sub: 'Bouton coloré qui ouvre un document, un fichier ou une page web', kw: 'bouton lien link url web fichier document ouvrir cta' },   // 1.52
+  /* 1.66.0 : sections des spécialités qui n'en avaient pas (Agriculture, Économie, Gestion, Finance, Maths, Science politique,
+     Histoire-géographie, Lettres, Langues, Sciences, Informatique) — après les blocs communs : une recherche (« image », « arbre »,
+     « tableau », « date »…) propose toujours d'abord le bloc commun */
+  ...(SPEC_BLOCKS ? SPEC_BLOCKS.newSections() : []),
   { sect: 'Symboles', spec: 'sym' },
   ...AlixoMed.SYMBOLS.map(([k, s]) => ({ id: 'sym-' + k, ico: s, name: s + '  ' + k, kw: k + ' symbole grec lettre', spec: 'sym', inline: true, sym: s }))
 ];
@@ -9694,7 +9715,10 @@ function specAllowed(spec) {
   const p = state.settings.profil; const specs = p && Array.isArray(p.specialites) ? p.specialites : [];
   if (!specs.length) return true;
   if (spec === 'sante') return specs.some(k => AlixoMed.HEALTH_KEYS.includes(k)) || healthMode();
-  if (spec === 'economie') return specs.some(k => ['economie', 'gestion', 'finance', 'maths', 'sciencepo', 'commerce'].includes(k));
+  /* 1.66.0 : le graphique économique (clé 'ecograph') reste ouvert aux maths et à l'agriculture ; les blocs d'économie
+     (fiches, encadrés, calculateurs 'economie') sont réservés à l'économie et aux spécialités voisines */
+  if (spec === 'ecograph') return specs.some(k => ['economie', 'gestion', 'finance', 'maths', 'sciencepo', 'commerce', 'agriculture'].includes(k));
+  if (spec === 'economie') return specs.some(k => ['economie', 'gestion', 'finance', 'sciencepo', 'commerce'].includes(k));
   if (spec === 'droit') return specs.includes('droit') || specs.includes('sciencepo');
   if (AlixoMed.HEALTH_KEYS.includes(spec)) return specs.includes(spec);
   return specs.includes(spec);
@@ -9704,8 +9728,9 @@ function blockSpec(b) {
   if (!b) return '';
   if (b.type === 'callout') return (CALLOUTS[b.ct] || {}).spec || '';
   if (b.type === 'juris') return 'droit';
-  if (b.type === 'fiche') return (AlixoMed.FICHES[b.fk] || {}).spec || 'sante';
-  if (b.type === 'score' || b.type === 'mcalc') return 'sante';
+  if (b.type === 'fiche') return (ownOf(AlixoMed.FICHES, b.fk) || {}).spec || 'sante';
+  if (b.type === 'mcalc') return (ownOf(AlixoMed.CALCS, b.ck) || {}).spec || 'sante';   // 1.66.0 : calculateurs des autres spécialités (js/specblocks.js)
+  if (b.type === 'score') return 'sante';
   return '';
 }
 /* blocs collés ou glissés depuis un autre cours (1.29) : ceux d'une spécialité absente du profil (fiche médicament, score
@@ -9721,9 +9746,16 @@ function specFilterBlocks(arr) {
   if (n) toast(n === 1 ? 'Un bloc d’une autre spécialité a été collé en texte simple (Paramètres › Modifier mon profil)' : `${n} blocs d’une autre spécialité ont été collés en texte simple (Paramètres › Modifier mon profil)`);
   return out;
 }
+/* 1.66.0 : profil vide (aucune spécialité) — les blocs de spécialité restent permis, mais leurs sections ne s'affichent qu'à la
+   recherche (comme les symboles) : sans rien taper, le menu montre les blocs communs et une ligne d'aide */
+function slashProfileEmpty() {
+  const p = state.settings.profil;
+  return !(p && Array.isArray(p.specialites) && p.specialites.length);
+}
 function slashSpecOk(it, q) {
   if (!it.spec) return true;
   if (it.spec === 'sym') return !!q;
+  if (!q && it.spec !== 'ecograph' && slashProfileEmpty()) return false;
   return specAllowed(it.spec);
 }
 
@@ -9814,7 +9846,8 @@ function renderSlash() {
   if (slashCtx.sel >= flat.length) slashCtx.sel = Math.max(0, flat.length - 1);
   let fi = -1;
   slashAnnounce(slashCtx.query ? (flat.length ? `${flat.length} résultat${flat.length > 1 ? 's' : ''}` : 'Aucun résultat') : '');
-  $('#slashmenu').innerHTML = (slashCtx.query ? `<div class="sm-query"><span class="sm-q-slash">/</span>${esc(slashCtx.query)}<span class="sm-q-caret"></span></div>` : (slashCtx.inline ? (nest === 'field' ? '<div class="sm-sect sm-head-field">Icône — ou tapez un symbole (alpha, flèche…)</div>' : `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>`) : '')) +
+  const specHint = !q && !nest && !slashCtx.inline && slashProfileEmpty() ? '<div class="sm-hint sm-spec-hint">Choisissez vos spécialités (Paramètres › Modifier mon profil) pour voir leurs blocs.</div>' : '';
+  $('#slashmenu').innerHTML = specHint + (slashCtx.query ? `<div class="sm-query"><span class="sm-q-slash">/</span>${esc(slashCtx.query)}<span class="sm-q-caret"></span></div>` : (slashCtx.inline ? (nest === 'field' ? '<div class="sm-sect sm-head-field">Icône — ou tapez un symbole (alpha, flèche…)</div>' : `<div class="sm-sect">Insérer ici — tapez pour filtrer (référence, item, symbole…)</div>`) : '')) +
     out.map(it => {
       if (it.sect) return `<div class="sm-sect">${it.sect}</div>`;
       fi++;
@@ -9920,6 +9953,15 @@ function applySlash(sid) {
   if (sid === 'chart') { const nb = transform(Object.assign({ type: 'chart' }, AlixoCharts.defaults())); selectObj(nb.id); toast('Graphique — « Données… » pour saisir ou coller vos valeurs'); return; }
   if (sid === 'score') { restore(); openScoreChooser(bid, inlineCtx); return; }
   if (sid === 'mcalc') { restore(); openCalcChooser(bid, inlineCtx); return; }
+  /* 1.66.0 : calculateur d'une spécialité (js/specblocks.js) et modèle de tableau (en-têtes et lignes pré-remplies) */
+  if (sid.startsWith('mc-')) { const ck = sid.slice(3); if (!ownOf(AlixoMed.CALCS, ck)) return; restore(); insertObjectSmart({ type: 'mcalc', ck, vals: {} }, bid, inlineCtx); toast(`${AlixoMed.CALCS[ck].name} — saisissez les valeurs, le résultat se met à jour`); return; }
+  if (sid.startsWith('tb-')) {
+    const rows = SPEC_BLOCKS && SPEC_BLOCKS.tableRows(sid.slice(3)); if (!rows) return;
+    restore();
+    const nb = insertObjectSmart({ type: 'table', rows, head: true }, bid, inlineCtx);
+    focusTableCell(nb.id, 1, 0); toast('Tableau — Tab pour passer de case en case, boutons au-dessus pour lignes et colonnes');
+    return;
+  }
   if (sid === 'timer') { const nb = transform({ type: 'timer', mode: 'down', secs: 300, label: '' }); selectObj(nb.id); openTimerBlockPopover(nb.id); return; }
   if (sid === 'table') {   // 1.43 : on choisit d'abord la taille dans un quadrillage (fini le 3 × 3 imposé)
     restore();
@@ -10183,7 +10225,7 @@ function openGraphChooser(bid) {
   showPopover(`<h4>Insérer un graphique</h4>
       <div class="po-label" style="margin-top:0">Graphique de données</div>
       <div class="po-list po-charts">${Object.entries(AlixoCharts.TYPES).map(([k, t]) => `<button data-ck="${k}">${AlixoIcons.svg(t.ico, 'po-ico')}${t.name}</button>`).join('')}</div>
-      ${specAllowed('economie') ? `<div class="po-label">Gabarits économiques</div>
+      ${specAllowed('ecograph') ? `<div class="po-label">Gabarits économiques</div>
       <div class="po-list">${entries.map(([k, t]) => `<button data-gt="${k}">${t.name}</button>`).join('')}</div>` : ''}`,
     anchorForBlock(bid), pop => {
       pop.addEventListener('click', e => {
@@ -10843,14 +10885,20 @@ function occurrences(ev, from, to) {
   }
   return out;
 }
+/* 1.66.0 : + calendriers externes en lecture seule (js/ical.js) — même format, avec ev.ext, ev.id « x:… » et allDay.
+   Ils n'entrent jamais dans state.events ; stats.js et widgets.js gardent events().flatMap(occurrences) : les heures de
+   cours et les widgets ne comptent que l'agenda Alixo */
+function allOccurrences(from, to) { const own = events().flatMap(ev => occurrences(ev, from, to)); return window.AlixoIcal ? own.concat(AlixoIcal.occurrences(from, to)) : own; }
+const agHasAny = () => events().length > 0 || !!(window.AlixoIcal && AlixoIcal.hasEvents());
+const isExtId = id => typeof id === 'string' && id.startsWith('x:');
 function occurrencesOn(day) {
   const from = new Date(day.getFullYear(), day.getMonth(), day.getDate());
   const to = new Date(from); to.setHours(23, 59, 59, 999);
-  return events().flatMap(ev => occurrences(ev, from, to)).sort((a, b) => a.start - b.start);
+  return allOccurrences(from, to).sort((a, b) => a.start - b.start);
 }
-/* événement en cours, sinon le prochain aujourd'hui */
+/* événement en cours, sinon le prochain aujourd'hui (1.66.0 : sans les journées entières) */
 function calStatus(now = new Date()) {
-  const occ = occurrencesOn(now);
+  const occ = occurrencesOn(now).filter(o => !o.allDay);
   const cur = occ.find(o => o.start <= now && now < o.end);
   if (cur) return { kind: 'now', o: cur, left: Math.ceil((cur.end - now) / 60000) };
   const next = occ.find(o => o.start > now);
@@ -10907,7 +10955,7 @@ function renderCal() {
       <button type="button" class="cal-today" data-cal="today" ${diffW === 0 ? 'hidden' : ''}>Aujourd’hui</button>
     </div>
     <h3 class="cal-range">${range}</h3><div class="cal-sum">${sum}</div></div>`;
-  if (!events().length) {
+  if (!agHasAny()) {
     html += `<div class="cal-empty-card">${AlixoIcons.svg('calendar')}<b>Votre agenda est vide</b>
       <p>Ajoutez vos cours, TD et examens. L’événement en cours et le temps restant s’affichent en haut de l’écran, dans tous les cours.</p>
       <button type="button" class="cta small" data-cal-add="${today}">Ajouter un événement</button></div>`;
@@ -10942,6 +10990,7 @@ $('#cal-body').addEventListener('click', e => {
     else { calWeekStart.setDate(calWeekStart.getDate() + (nav.dataset.cal === 'next' ? 7 : -7)); renderCal(); $('#cal-body').scrollTop = 0; }
     return;
   }
+  const xe = e.target.closest('[data-ev]'); if (xe) { if (isExtId(xe.dataset.ev) && window.AlixoIcal) AlixoIcal.showDetail(xe.dataset.ev, xe); return; }   // 1.66.0 : calendrier externe
   const of = e.target.closest('[data-openfolder]'); if (of) { libMode = 'docs'; showLibrary(); gotoFolder(of.dataset.openfolder); return; }
   const nd = e.target.closest('[data-newdoc]'); if (nd) { createDocIn(nd.dataset.newdoc); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openEventPopover(events().find(x => x.id === ed.dataset.edit)); return; }
@@ -11054,15 +11103,24 @@ function normRemoteEvent(e) {
   return o;
 }
 function calEvHTML(o, now) {
-  const isNow = o.start <= now && now < o.end, past = o.end < now;
-  const f = folder(eventFolderId(o.ev));
+  /* 1.66.0 : événement d'un calendrier externe — journée entière possible, pas de modifier / supprimer, nom du calendrier */
+  const ext = !!o.ev.ext, allDay = !!o.allDay;
+  const isNow = !allDay && o.start <= now && now < o.end, past = o.end <= now && (allDay || o.end < now);
+  const f = ext ? null : folder(eventFolderId(o.ev));
   const hm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   const dur = Math.round((o.end - o.start) / 60000);
-  const soon = !isNow && !past && (o.start - now) < 3600000;
+  const soon = !allDay && !isNow && !past && (o.start - now) < 3600000;
   /* 1.52 : colonne heure + barre de couleur du dossier, badge « En cours · reste… » / « Dans 20 min », actions en icônes SVG */
   const title = o.ev.title || 'Événement';
   const badge = isNow ? `<span class="cal-badge">En cours · reste ${fmtLeft(Math.ceil((o.end - now) / 60000))}</span>` : soon ? `<span class="cal-badge">Dans ${fmtLeft(Math.ceil((o.start - now) / 60000))}</span>` : '';
   const color = esc(evColor(o.ev));
+  if (ext) {
+    return `<div class="cal-ev is-ext ${isNow ? 'is-now' : ''} ${past ? 'is-past' : ''} ${soon ? 'is-soon' : ''}" role="listitem" style="--ec:${color}">
+    <div class="cal-time">${allDay ? '<b class="cal-allday">Journée</b>' : `<b>${hm(o.start)}</b><span>${hm(o.end)}</span>`}</div><div class="cal-rail" aria-hidden="true"></div>
+    <div class="cal-main"><div class="cal-title">${esc(title)}</div>
+      <div class="cal-sub">${allDay ? '' : `<span class="cal-dur">${fmtLeft(dur)}</span>`}${o.ev.lieu ? `<span class="cal-lieu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>${esc(o.ev.lieu)}</span>` : ''}<span class="cal-extcal" title="Calendrier externe, en lecture seule">${AlixoIcons.svg('calendar')}${esc(o.ev.subName || 'Calendrier')}</span></div>${badge}</div>
+    <div class="cal-acts"><button type="button" data-ev="${esc(o.ev.id)}" data-evday="${esc(o.key)}" aria-label="Détails de ${esc(title)} (lecture seule)" title="Détails (lecture seule)">${AlixoIcons.svg('ellipsis')}</button></div></div>`;
+  }
   return `<div class="cal-ev ${isNow ? 'is-now' : ''} ${past ? 'is-past' : ''} ${soon ? 'is-soon' : ''}" role="listitem" style="--ec:${color}">
     <div class="cal-time"><b>${hm(o.start)}</b><span>${hm(o.end)}</span></div><div class="cal-rail" aria-hidden="true"></div>
     <div class="cal-main"><div class="cal-title">${esc(title)}</div>
@@ -11135,13 +11193,14 @@ function agMonthHTML(now, today) {
   const gridStart = mondayOf(agMonth);
   const gridEnd = new Date(gridStart); gridEnd.setDate(gridEnd.getDate() + 42); gridEnd.setMilliseconds(-1);
   const byDay = {};
-  events().flatMap(ev => occurrences(ev, gridStart, gridEnd)).forEach(o => { (byDay[o.key] = byDay[o.key] || []).push(o); });
+  allOccurrences(gridStart, gridEnd).forEach(o => { (byDay[o.key] = byDay[o.key] || []).push(o); });
   Object.values(byDay).forEach(l => l.sort((a, b) => a.start - b.start));
   const daysInMonth = new Date(agMonth.getFullYear(), agMonth.getMonth() + 1, 0).getDate();
   const nWeeks = Math.ceil((daysInMonth + ((agMonth.getDay() + 6) % 7)) / 7);
   const chip = o => {
     const isNow = o.start <= now && now < o.end, past = o.end < now;
-    return `<button class="ag-ev ${isNow ? 'now' : ''} ${past ? 'past' : ''}" data-ev="${esc(o.ev.id)}" type="button" style="--ec:${esc(evColor(o.ev))}" title="${esc(o.ev.title)} · ${agHm(o.start)}–${agHm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}"><span class="ag-dot"></span><span class="ag-t">${agHm(o.start)}</span><span class="ag-title">${esc(o.ev.title || 'Événement')}</span></button>`;
+    const ext = o.ev.ext ? ` · ${o.ev.subName || 'Calendrier'} (lecture seule)` : '';   // 1.66.0 : calendrier externe, journée entière
+    return `<button class="ag-ev ${isNow && !o.allDay ? 'now' : ''} ${past ? 'past' : ''} ${o.allDay ? 'allday' : ''} ${o.ev.ext ? 'ext' : ''}" data-ev="${esc(o.ev.id)}" data-evday="${esc(o.key)}" type="button" style="--ec:${esc(evColor(o.ev))}" title="${esc(o.ev.title)} · ${o.allDay ? 'journée' : `${agHm(o.start)}–${agHm(o.end)}`}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}${esc(ext)}"><span class="ag-dot"></span>${o.allDay ? '' : `<span class="ag-t">${agHm(o.start)}</span>`}<span class="ag-title">${esc(o.ev.title || 'Événement')}</span></button>`;
   };
   let cells = '';
   for (let i = 0; i < nWeeks * 7; i++) {
@@ -11158,7 +11217,12 @@ function agMonthHTML(now, today) {
 function agTimeGridHTML(days, now, today) {
   const from = days[0], to = new Date(days[days.length - 1]); to.setHours(23, 59, 59, 999);
   const byDay = {};
-  events().flatMap(ev => occurrences(ev, from, to)).forEach(o => { (byDay[o.key] = byDay[o.key] || []).push(o); });
+  allOccurrences(from, to).forEach(o => { (byDay[o.key] = byDay[o.key] || []).push(o); });
+  /* 1.66.0 : journées entières (calendriers externes) retirées de la grille horaire → bande « Journée » sous les en-têtes */
+  const allDay = {};
+  Object.keys(byDay).forEach(k => { const a = byDay[k].filter(o => o.allDay); if (a.length) { allDay[k] = a; byDay[k] = byDay[k].filter(o => !o.allDay); } });
+  const AD_MAX = 2;
+  const adRows = Math.min(AD_MAX + 1, Math.max(0, ...days.map(d => { const n = (allDay[ymd(d)] || []).length; return n > AD_MAX ? AD_MAX + 1 : n; })));
   const minOf = d => d.getHours() * 60 + d.getMinutes();
   const endMin = o => Math.min(1440, minOf(o.start) + Math.round((o.end - o.start) / 60000));
   let h0 = 7, h1 = 21;
@@ -11183,8 +11247,10 @@ function agTimeGridHTML(days, now, today) {
     const isNow = o.start <= now && now < o.end, past = o.end < now, short = em - sm < 50;
     const title = o.ev.title || 'Événement';
     const rep = o.ev.repeat === 'weekly' ? ' · ' + evRepLabel(o.ev).toLowerCase() : '';
-    return `<button type="button" class="ag-tev ${isNow ? 'now' : ''} ${past ? 'past' : ''} ${short ? 'short' : ''}" data-ev="${esc(o.ev.id)}" style="--ec:${esc(evColor(o.ev))};top:${pct(sm)};height:calc(${(((em - sm) / span) * 100).toFixed(3)}% - 2px);left:calc(${((o.col / o.n) * 100).toFixed(3)}% + 2px);width:calc(${(100 / o.n).toFixed(3)}% - 4px)" title="${esc(title)} · ${agHm(o.start)}–${agHm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}${esc(rep)}">${short ? '' : `<span class="ag-tev-t">${agHm(o.start)}–${agHm(o.end)}</span>`}<b>${esc(title)}</b>${o.ev.lieu && !short ? `<span class="ag-tev-l">${esc(o.ev.lieu)}</span>` : ''}</button>`;
+    return `<button type="button" class="ag-tev ${isNow ? 'now' : ''} ${past ? 'past' : ''} ${short ? 'short' : ''} ${o.ev.ext ? 'ext' : ''}" data-ev="${esc(o.ev.id)}" data-evday="${esc(o.key)}" style="--ec:${esc(evColor(o.ev))};top:${pct(sm)};height:calc(${(((em - sm) / span) * 100).toFixed(3)}% - 2px);left:calc(${((o.col / o.n) * 100).toFixed(3)}% + 2px);width:calc(${(100 / o.n).toFixed(3)}% - 4px)" title="${esc(title)} · ${agHm(o.start)}–${agHm(o.end)}${o.ev.lieu ? ' · ' + esc(o.ev.lieu) : ''}${esc(rep)}">${short ? '' : `<span class="ag-tev-t">${agHm(o.start)}–${agHm(o.end)}</span>`}<b>${esc(title)}</b>${o.ev.lieu && !short ? `<span class="ag-tev-l">${esc(o.ev.lieu)}</span>` : ''}</button>`;
   };
+  const adChip = o => `<button type="button" class="ag-ev allday ${o.ev.ext ? 'ext' : ''} ${o.end <= now ? 'past' : ''}" data-ev="${esc(o.ev.id)}" data-evday="${esc(o.key)}" style="--ec:${esc(evColor(o.ev))}" title="${esc(o.ev.title || 'Événement')} · journée${o.ev.ext ? ' · ' + esc(o.ev.subName || 'Calendrier') + ' (lecture seule)' : ''}"><span class="ag-dot"></span><span class="ag-title">${esc(o.ev.title || 'Événement')}</span></button>`;
+  const band = adRows ? `<div class="ag-tg-ad"><div class="ag-tg-adlab">Journée</div>${days.map(d => { const key = ymd(d), l = allDay[key] || []; const max = l.length > AD_MAX + 1 ? AD_MAX : AD_MAX + 1; return `<div class="ag-tg-adcol" data-tgday="${key}">${l.slice(0, max).map(adChip).join('')}${l.length > max ? `<span class="ag-more">+ ${l.length - max}</span>` : ''}</div>`; }).join('')}</div>` : '';
   const nowMin = minOf(now);
   const head = days.map(d => {
     const key = ymd(d), we = d.getDay() === 0 || d.getDay() === 6;
@@ -11198,8 +11264,8 @@ function agTimeGridHTML(days, now, today) {
     const line = key === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="ag-tg-now" style="top:${pct(nowMin)}" aria-hidden="true"></div>` : '';
     return `<div class="ag-tg-col ${key === today ? 'today' : ''} ${we ? 'we' : ''}" data-tgcol="${key}">${layout(byDay[key] || []).map(block).join('')}${line}</div>`;
   }).join('');
-  return `<div class="ag-tg ${days.length === 1 ? 'ag-tg-1' : ''}" style="--n:${days.length};--nh:${nh};--hpx:${AG_HOUR_PX}px" data-h0="${h0}" data-nh="${nh}">
-    <div class="ag-tg-head"><div class="ag-tg-corner"></div>${head}</div>
+  return `<div class="ag-tg ${days.length === 1 ? 'ag-tg-1' : ''}" style="--n:${days.length};--nh:${nh};--hpx:${AG_HOUR_PX}px;--adh:${adRows ? adRows * 22 + 7 : 0}px" data-h0="${h0}" data-nh="${nh}">
+    <div class="ag-tg-head"><div class="ag-tg-corner"></div>${head}</div>${band}
     <div class="ag-tg-body"><div class="ag-tg-hours" aria-hidden="true">${hours}</div>${cols}</div></div>`;
 }
 /* vue année : 12 mini-calendriers ; un jour avec un événement porte une pastille teintée de la couleur du premier */
@@ -11207,7 +11273,7 @@ function agYearHTML(now, today) {
   const y = agMonth.getFullYear();
   const from = new Date(y, 0, 1), to = new Date(y, 11, 31, 23, 59, 59, 999);
   const has = {};
-  events().flatMap(ev => occurrences(ev, from, to)).sort((a, b) => a.start - b.start).forEach(o => { (has[o.key] = has[o.key] || []).push(o); });
+  allOccurrences(from, to).sort((a, b) => a.start - b.start).forEach(o => { (has[o.key] = has[o.key] || []).push(o); });
   const dows = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="ag-ydow" aria-hidden="true">${d}</span>`).join('');
   /* 1.65.0 : un seul jour dans l'ordre de tabulation (le sélectionné, sinon aujourd'hui, sinon le 1er janvier) ; ← → ↑ ↓ ensuite */
   const focusKey = agSelDay && agSelDay.startsWith(y + '-') ? agSelDay : today.startsWith(y + '-') ? today : ymd(from);
@@ -11245,19 +11311,20 @@ function renderAgendaHome() {
   const sOcc = occurrencesOn(sd);
   const upFrom = new Date(sd); upFrom.setDate(upFrom.getDate() + 1);
   const upTo = new Date(sd); upTo.setDate(upTo.getDate() + 30);
-  const up = events().flatMap(ev => occurrences(ev, upFrom, upTo)).sort((a, b) => a.start - b.start).slice(0, 6);
+  const up = allOccurrences(upFrom, upTo).filter(o => !o.allDay || !o.part || o.part.first).sort((a, b) => a.start - b.start).slice(0, 6);
   const [tPrev, tNext] = AG_STEP[v];
   root.dataset.view = v;
   root.innerHTML = `<div class="ag-head"><div class="ag-month">${agTitleHTML(v)}</div>
       <div class="ag-nav"><button data-ag="prev" title="${tPrev}" aria-label="${tPrev}">‹</button><button data-ag="today">Aujourd’hui</button><button data-ag="next" title="${tNext}" aria-label="${tNext}">›</button></div>
       <div class="ag-views" role="group" aria-label="Affichage de l’agenda">${AG_VIEWS.map(([k, l]) => `<button type="button" data-agview="${k}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>
+      ${window.AlixoIcal ? `<button class="cta ghost ag-subs" data-ag="subs" type="button" title="Calendriers Google Agenda, iCloud, Outlook… (lecture seule)" aria-label="Calendriers externes">${AlixoIcons.svg('calendar')}<span class="ag-addlab"> Calendriers</span></button>` : ''}
       <button class="cta" data-ag="add" type="button" title="Nouvel événement" aria-label="Nouvel événement">＋<span class="ag-addlab"> Événement</span></button></div>
     <div class="ag-body">${main}
       <aside class="ag-side"><div class="ag-sdate ${agSelDay === today ? 'today' : ''}">${esc(sd.toLocaleDateString('fr-FR', { weekday: 'long' }))}${agSelDay === today ? ' · aujourd’hui' : ''}<b>${sd.getDate()} ${MONTHS_FR[sd.getMonth()]}${sd.getFullYear() !== now.getFullYear() ? ' ' + sd.getFullYear() : ''}</b></div>
         ${sOcc.length ? sOcc.map(o => calEvHTML(o, now)).join('') : `<div class="cal-empty">Rien de prévu ce jour.</div>`}
         <button class="cta ghost small ag-add" data-ag="add" type="button">＋ Événement ce jour</button>
-        ${up.length ? `<div class="ag-stitle">À venir</div>` + up.map(o => `<div class="ag-up" data-goday="${o.key}" style="--ec:${esc(evColor(o.ev))}"><span class="ag-ud">${esc(o.start.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</span><span class="ag-dot"></span><span>${hm(o.start)} ${esc(o.ev.title)}</span></div>`).join('') : ''}
-        ${!events().length ? `<div class="dict-empty" style="margin-top:12px">Ajoutez vos cours avec « ＋ Événement » (répétition chaque semaine ou une semaine sur deux, cours lié). Double-clic sur un jour ou sur un créneau pour y ajouter un événement. L’événement en cours et le temps restant s’affichent en haut de l’écran, dans tous les cours.</div>` : ''}
+        ${up.length ? `<div class="ag-stitle">À venir</div>` + up.map(o => `<div class="ag-up" data-goday="${o.key}" style="--ec:${esc(evColor(o.ev))}"><span class="ag-ud">${esc(o.start.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</span><span class="ag-dot"></span><span>${o.allDay ? (/^\s*journ[ée]e/i.test(o.ev.title || '') ? '' : '<span class="ag-adchip">Toute la journée</span> ') : hm(o.start) + ' '}${esc(o.ev.title)}</span></div>`).join('') : ''}
+        ${!agHasAny() ? `<div class="dict-empty" style="margin-top:12px">Ajoutez vos cours avec « ＋ Événement » (répétition chaque semaine ou une semaine sur deux, cours lié). Double-clic sur un jour ou sur un créneau pour y ajouter un événement. L’événement en cours et le temps restant s’affichent en haut de l’écran, dans tous les cours.</div>` : ''}
       </aside></div>`;
   if (keepTop !== null) { const tg = root.querySelector('.ag-tg'); if (tg) tg.scrollTop = keepTop; }
 }
@@ -11274,6 +11341,12 @@ function agTickNow() {
   line.style.top = (((m - h0 * 60) / (nh * 60)) * 100).toFixed(3) + '%';
 }
 setInterval(agTickNow, 30000);
+/* 1.66.0 : ce dont js/ical.js a besoin — redessiner les vues après une actualisation, ouvrir l'éditeur pré-rempli (« Copier
+   dans mon agenda » : un vrai événement Alixo, sans répétition, que l'utilisateur valide lui-même) */
+window.AlixoAgendaHost = {
+  refresh() { renderCalNow(); if (!$('#calpanel').hidden) renderCal(); if (!currentDocId && libMode === 'agenda') renderAgendaHome(); },
+  newEvent(preset) { openEventPopover(null, preset || {}); }
+};
 $('#lib-agenda').addEventListener('click', e => {
   if (e.detail === 2 && agDblCreate(e)) return;
   const vb = e.target.closest('[data-agview]'); if (vb) { agSetView(vb.dataset.agview); return; }
@@ -11283,9 +11356,11 @@ $('#lib-agenda').addEventListener('click', e => {
     if (k === 'prev' || k === 'next') agStep(k === 'next' ? 1 : -1);
     else if (k === 'today') { const n = new Date(); agMonth = new Date(n.getFullYear(), n.getMonth(), 1); agSelDay = ymd(n); renderAgendaHome(); }
     else if (k === 'add') openEventPopover(null, { date: agSelDay });
+    else if (k === 'subs' && window.AlixoIcal) AlixoIcal.openManager();   // 1.66.0
     return;
   }
-  const ch = e.target.closest('[data-ev]'); if (ch) { const ev = events().find(x => x.id === ch.dataset.ev); if (ev) openEventPopover(ev); return; }
+  const ch = e.target.closest('[data-ev]'); if (ch && isExtId(ch.dataset.ev)) { if (window.AlixoIcal) AlixoIcal.showDetail(ch.dataset.ev, ch); return; }   // 1.66.0 : lecture seule
+  if (ch) { const ev = events().find(x => x.id === ch.dataset.ev); if (ev) openEventPopover(ev); return; }
   const of = e.target.closest('[data-openfolder]'); if (of) { gotoFolder(of.dataset.openfolder); return; }
   const nd = e.target.closest('[data-newdoc]'); if (nd) { createDocIn(nd.dataset.newdoc); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openEventPopover(events().find(x => x.id === ed.dataset.edit)); return; }
@@ -13799,7 +13874,7 @@ document.addEventListener('keydown', e => {
     editingFormula[nb.id] = true; renderBlocks(nb.id); openMathPanel();
     return;
   }
-  if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (specAllowed('economie')) openGraphChooser(currentBlockId()); else toast('Graphiques économiques : réservés aux spécialités Économie / gestion / commerce (Paramètres › Modifier mon profil)'); return; }
+  if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (specAllowed('ecograph')) openGraphChooser(currentBlockId()); else toast('Graphiques économiques : réservés aux spécialités Économie / gestion / commerce (Paramètres › Modifier mon profil)'); return; }
   if (mod && e.altKey && /^[0-6]$/.test(e.key) && +e.key <= planDepth()) {
     e.preventDefault();
     const b = getBlock(currentBlockId());
@@ -14535,6 +14610,9 @@ function openScoreChooser(bid, inlineCtx) {
 }
 
 /* ---------------- calculateurs cliniques ---------------- */
+/* 1.66.0 : couleur de carte d'un calculateur d'une autre spécialité (js/specblocks.js, champ color → variable CSS --mc) ;
+   sans couleur (calculateurs cliniques) : rouge santé par défaut (styles.css) */
+const MC_COLOR_RE = /^#[0-9a-f]{6}$/i;
 function mcalcVals(b) {
   const c = ownOf(AlixoMed.CALCS, b.ck); if (!c) return {};
   const src = b.vals && typeof b.vals === 'object' ? b.vals : {};
@@ -14568,7 +14646,7 @@ blocksEl.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.preventDefault(); const bl = t.closest('.block'); selectObj(bl.dataset.id); }
 });
 function openCalcChooser(bid, inlineCtx) {
-  const entries = Object.entries(AlixoMed.CALCS);
+  const entries = Object.entries(AlixoMed.CALCS).filter(([, c]) => !c.spec);   // 1.66.0 : les calculateurs des autres spécialités ont leur propre entrée du menu « / »
   showPopover(`<h4>Calculateur clinique</h4><div class="po-list po-scores">${entries.map(([k, c]) => `<button data-ck="${k}"><b>${esc(c.name)}</b><span class="sm-sub">${esc(c.sub || '')}</span></button>`).join('')}</div>`,
     anchorForBlock(bid || currentBlockId()), pop => {
       pop.querySelector('.po-list').addEventListener('click', e => {
@@ -15231,6 +15309,8 @@ const OB_SPECIALITES = [
   /* 1.18 */
   { k: 'commerce', nom: 'Commerce & Marketing', c: '#d4692a' },
   { k: 'staps', nom: 'STAPS — Sport', c: '#1f9d8a' },
+  /* 1.66.0 : blocs dans js/specblocks.js */
+  { k: 'agriculture', nom: 'Agriculture & Agronomie', c: '#5f7f2a' },
   { k: 'autre', nom: 'Autre…', c: '#6b6b6b' }
 ];
 
@@ -15486,7 +15566,7 @@ function openOnboarding(edit, opts) {
 
   /* ---- étape spécialités. Collège et lycée : un sous-ensemble des mêmes clés (« matières préférées ») — le modèle de
      données, specAllowed et « Modifier mon profil » ne changent pas ---- */
-  const SCHOOL_KEYS = ['maths', 'sciences', 'histgeo', 'lettres', 'langues', 'info', 'economie', 'autre'];
+  const SCHOOL_KEYS = ['maths', 'sciences', 'histgeo', 'lettres', 'langues', 'info', 'economie', 'agriculture', 'autre'];   // 1.66.0 : + agriculture (lycée agricole, bac pro)
   /* libellés affichés au collège et au lycée (les clés enregistrées ne changent pas) */
   const SCHOOL_NAMES = { maths: 'Maths', lettres: 'Français & Lettres' };
   const specName = s => (school() && SCHOOL_NAMES[s.k]) || s.nom;
@@ -15535,13 +15615,15 @@ function openOnboarding(edit, opts) {
   /* ---- 1.63, « C'est prêt » : récapitulatif de ce qui est réellement enregistré, rien de plus ---- */
   function renderStepPret() {
     const d = draft();
-    /* outils ajoutés par les spécialités choisies — calculés sur ces choix seulement (ni le réglage « mode santé », ni les
-       maths pour les graphiques économiques), jamais annoncés au collège ni au lycée, et sans raccourci clavier */
+    /* outils ajoutés par les spécialités choisies — calculés sur ces choix seulement (pas le réglage « mode santé ») et alignés
+       sur specAllowed('ecograph') (1.66.0 : les maths et l'agriculture débloquent aussi les graphiques économiques), jamais annoncés au
+       collège ni au lycée, et sans raccourci clavier */
     const has = (...keys) => keys.some(k => d.specialites.includes(k));
     const tools = school() ? [] : [
       has('droit', 'sciencepo') && 'fiche d’arrêt et références d’articles',
-      has('economie', 'gestion', 'finance', 'commerce', 'sciencepo') && 'graphiques économiques',
-      has(...((window.AlixoMed && AlixoMed.HEALTH_KEYS) || [])) && 'notation et abréviations médicales'
+      has('economie', 'gestion', 'finance', 'maths', 'commerce', 'sciencepo', 'agriculture') && 'graphiques économiques',
+      has(...((window.AlixoMed && AlixoMed.HEALTH_KEYS) || [])) && 'notation et abréviations médicales',
+      has('agriculture') && 'fiches culture, élevage et sol'
     ].filter(Boolean);
     const age = ageFromBirth(sel.birth), minor = age !== null && age < AGE_MIN_ALONE;
     const birthTxt = withAccount && /^\d{4}-\d{2}-\d{2}$/.test(sel.birth) ? new Date(sel.birth + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -16195,7 +16277,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Agenda en vues Jour, Semaine, Mois et Année, cours une semaine sur deux, barre latérale qu’on élargit ou réduit en tirant son bord, et icônes « /icon » partout où l’on écrit, sélectionnables avec le texte.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Vos calendriers Google, iCloud et Outlook dans l’agenda, Tab pour terminer vos phrases, un correcteur plus fort, des dizaines de nouveaux blocs pour chaque filière et la spécialité Agriculture.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

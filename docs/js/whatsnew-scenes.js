@@ -11,9 +11,33 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.65.0 (ou nouveautes.html?v=1.65.0 en page seule).
+   Aperçu : index.html?nouveautes=1.66.0 (ou nouveautes.html?v=1.66.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.66 : calendriers Google / iCloud / Outlook dans l’agenda, complétion par Tab, correcteur renforcé, blocs pour toutes les filières, spécialité Agriculture */
+AlixoWhatsNew.register('1.66.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Écrire plus vite,<br>tout <em>au même endroit</em>', text: 'Vos calendriers dans l’agenda, Tab pour finir vos phrases, un correcteur plus fort et des blocs pour chaque filière.', dur: 5000 },
+    { title: 'Vos <em>calendriers</em> dans l’agenda', text: 'Google Agenda, iCloud ou Outlook : leurs événements s’affichent à côté de vos cours.',
+      bullets: ['<b>Bouton Calendriers</b> de l’agenda : collez l’adresse iCal', '<b>Toutes les vues</b> : jour, semaine, mois, année, à sa couleur', '<b>Lecture seule</b> : Alixo n’écrit jamais dans vos agendas', '<b>Fichier .ics</b> : importez-le, il reste sur cet appareil'],
+      art: 'agenda', accent: '#3d6bb5', accent2: '#b3762a', dur: 8500 },
+    { title: 'Tab <em>termine</em> vos phrases', text: 'Pendant que vous écrivez une séance, Alixo propose parfois la suite en gris clair.',
+      bullets: ['<b>Tab</b> l’accepte, toute autre touche la fait disparaître', '<b>Votre filière</b> : « en l’espèce », « le diagnostic différentiel »…', '<b>Sur votre appareil</b> : sans IA en ligne ni envoi de vos notes', '<b>Pour la couper</b> : Paramètres › Écriture › Complétion'],
+      art: 'ghost', accent: '#8a4b9c', accent2: '#33658a', dur: 8500 },
+    { title: 'Un correcteur <em>plus fort</em>', text: 'Environ 385 fautes fréquentes de plus, et de nouvelles règles de grammaire.',
+      bullets: ['<b>Fautes courantes</b> : « dévelloper », « apeller », « parmis »…', '<b>Homophones</b> : a / à, ou / où, son / sont, ce / se, peu / peut', '<b>Accords</b> : « je peut », « ils mange », « il a manger »', '<b>Sigles et abréviations</b> : jamais touchés'],
+      art: 'spell', accent: '#c04343', accent2: '#3d6bb5', dur: 8000 },
+    { title: 'Des blocs pour <em>chaque filière</em>', text: 'Dans le menu « / » : 48 fiches, 20 encadrés, 6 modèles de tableau et 10 calculateurs.',
+      bullets: ['<b>Droit</b> : commentaire d’arrêt, adage latin, revirement', '<b>Économie, gestion</b> : compte en T, bilan, seuil de rentabilité', '<b>Maths, santé, lettres…</b> : théorème, imagerie, figure de style', '<b>Vos spécialités</b> d’abord ; la recherche les trouve tous'],
+      art: 'cards', accent: '#33658a', accent2: '#b3762a', dur: 8000 },
+    { kicker: 'Nouvelle spécialité', title: 'Place à l’<em>agronomie</em>', text: 'Pour les BTSA, les licences pro, les écoles d’agronomie et le lycée agricole.',
+      bullets: ['<b>Fiches</b> : culture, sol, bioagresseur, conduite d’élevage…', '<b>Encadrés</b> : réglementation et observation terrain', '<b>Calculateurs</b> : pulvérisation, bilan azoté, marge brute'],
+      art: { svg: '<svg viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M12 8c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5ZM12 13c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5ZM12 18c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5Z"/></svg>' },
+      accent: '#2e8b6a', accent2: '#b3762a', dur: 7000 },
+    { kind: 'outro', kicker: 'Et aussi', title: 'Une IA <em>plus juste</em>', text: 'Alixo AI colle mieux à votre cours et coûte moins cher, et les onglets sont plus discrets. Bonne séance !', dur: 6500 }
+  ]
+});
 
 /* 1.65 : agenda à quatre vues et cours une semaine sur deux, barre latérale redimensionnable, icônes partout dans le texte */
 AlixoWhatsNew.register('1.65.0', {
@@ -54,26 +78,6 @@ AlixoWhatsNew.register('1.64.0', {
     { kicker: 'Et aussi', title: 'Une <em>pastille</em> par fenêtre', text: 'Sur Windows, avec « Une fenêtre par document », la barre des tâches dit qui est qui.',
       bullets: ['<b>Maison</b> pour l’accueil, icône de fichier Alixo ailleurs', '<b>Séance, tableur, quiz…</b> : à chacun la sienne', '<b>Lien partagé</b> en échec : le message dit pourquoi'],
       art: 'badges', accent: '#33658a', accent2: '#b3762a', dur: 8000 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.63 : synchronisation fiabilisée (bannières, dossiers, séances retrouvées), questionnaire de bienvenue, retrait d’Apple */
-AlixoWhatsNew.register('1.63.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Vos cours,<br><em>bien gardés</em>', text: 'La synchronisation entre vos appareils a été revue de fond en comble.', dur: 5000 },
-    { title: 'Des dossiers qui <em>restent</em>', text: 'Une bannière ou un dossier ne sont plus effacés par un autre de vos appareils.',
-      bullets: ['<b>Bannières</b> : couleur, motif ou image, conservés partout', '<b>Dossier par dossier</b> : la modification la plus récente l’emporte', '<b>Hors ligne</b> : un appareil en retard n’écrase plus votre compte'],
-      art: 'cards', accent: '#33658a', accent2: '#8a4b9c', dur: 8000 },
-    { title: 'Vos séances <em>retrouvées</em>', text: 'Une séance dont le dossier avait disparu n’était plus affichée nulle part : elle revient.',
-      bullets: ['<b>À la racine</b> de « Mes cours », prêtes à être rangées', '<b>Un message</b> et la cloche vous disent combien', '<b>Rien n’était perdu</b> : elles étaient seulement masquées'],
-      art: 'text', accent: '#2e8b6a', accent2: '#33658a', dur: 8000 },
-    { title: 'Une synchronisation qui <em>dit vrai</em>', text: 'Agenda, tâches, images : un envoi raté ne passe plus inaperçu.',
-      bullets: ['<b>Nouvel essai</b> automatique après un échec', '<b>Indicateur</b> : « hors ligne » ou erreur, jamais « synchronisé » à tort', '<b>Suppressions</b> : elles se propagent au lieu de revenir'],
-      art: 'list', accent: '#b3762a', accent2: '#2e8b6a', dur: 8000 },
-    { kicker: 'Nouveaux comptes', title: 'Un accueil <em>pas à pas</em>', text: 'Le questionnaire de bienvenue suit un fil d’étapes, jusqu’au récapitulatif.',
-      bullets: ['<b>Niveau, classe, matières</b> : des cartes à choisir', '<b>Connexion</b> : le formulaire ne change pas', '<b>Apple</b> n’est plus proposé : utilisez « Mot de passe oublié ? »'],
-      art: 'palette', accent: '#3d6bb5', accent2: '#b3762a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

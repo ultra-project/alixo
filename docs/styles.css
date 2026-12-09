@@ -38,7 +38,7 @@
 
   --topbar-h: 60px;
   --toolbar-h: 44px;
-  --tabbar-h: 0px;               /* 40px quand des séances sont ouvertes en onglets (body.has-tabs, refonte.css) */
+  --tabbar-h: 0px;               /* 31px quand des séances sont ouvertes en onglets (body.has-tabs, refonte.css ; 37px au doigt) */
 
   /* Mode clair */
   --bg: #f6f6f8;
@@ -560,7 +560,9 @@ html:not([data-theme="dark"]) .juris-head .jref.is-blank[data-ph]::before { colo
 .juris-grid .jlabel[tabindex] { cursor: text; }
 .juris-grid .jval { position: relative; display: flow-root; flex: 1; min-width: 0; outline: none; font-family: var(--font-serif); font-size: 16px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
 /* aide-mémoire d'un contenu vide : flottant de largeur nulle (le curseur reste au début de la ligne), sur plusieurs lignes si besoin */
-.juris-grid .jval.is-blank[data-ph]::before { content: attr(data-ph); float: left; width: 100%; margin-right: -100%; color: var(--ink-3); pointer-events: none; user-select: none; }
+/* 1.66.0 : aide en --ink-2 (≥ 4,5:1 sur le fond de la fiche, ligne active comprise, dans tous les thèmes ; --ink-3 descendait
+   sous 4,5:1 sur les thèmes clairs teintés) — reste distincte du texte saisi (--ink, plus foncé) */
+.juris-grid .jval.is-blank[data-ph]::before { content: attr(data-ph); float: left; width: 100%; margin-right: -100%; color: var(--ink-2); pointer-events: none; user-select: none; }
 /* partie à deux cartes (cas pratique : majeure / mineure) */
 .juris-grid .jrow.jduo { flex-direction: column; gap: 10px; }
 .juris-grid .jduo-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; user-select: none; }
@@ -899,6 +901,7 @@ mark, .hl { background: color-mix(in srgb, #e9c46a 55%, transparent); border-rad
 @keyframes smCaret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sm-q-caret { animation: none; } }
 .sm-hint { font-size: 12px; color: var(--ink-3); padding: 2px 10px 6px; }
+.sm-spec-hint { padding: 8px 10px; margin-bottom: 4px; color: var(--ink-2); border-bottom: 1px solid var(--border); }   /* 1.66.0 : profil sans spécialité */
 .sm-item {
   width: 100%; display: flex; align-items: center; gap: 11px; text-align: left;
   padding: 7px 9px; border-radius: 6px; font-size: 13.5px; font-weight: 540;
@@ -930,6 +933,19 @@ mark, .hl { background: color-mix(in srgb, #e9c46a 55%, transparent); border-rad
 }
 #calc-ghost .cg-val { color: color-mix(in srgb, var(--tint) 75%, var(--ink)); font-weight: 600; }
 #calc-ghost kbd { font-family: var(--font-ui); font-size: 10px; line-height: 1; color: var(--ink-3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; background: var(--surface); }
+/* 1.66 : complétion (js/complete.js) — texte fantôme à la police, taille, graisse et interligne exacts du texte au curseur
+   (fixés en ligne par place()), posé au pixel près à droite du curseur ; une ligne, coupée par « … » au bord du champ */
+#complete-ghost {
+  position: fixed; z-index: 70; pointer-events: none; user-select: none;
+  display: flex; align-items: center; gap: .45em; margin: 0; padding: 0; border: 0;
+  white-space: pre; overflow: hidden; text-align: left; text-decoration: none; text-indent: 0;
+}
+#complete-ghost[hidden] { display: none; }
+/* --ink-3 pleine (contraste ≥ 3:1 sur la feuille, clair comme sombre) : le gris suffit à la distinguer du texte écrit */
+#complete-ghost .cpg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); }
+/* annonce de la proposition aux lecteurs d'écran : invisible, mais lue (aria-live) */
+#complete-live { position: fixed; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#complete-ghost kbd { flex: none; font-family: var(--font-ui); font-size: 10px; font-weight: 500; font-style: normal; line-height: 1; letter-spacing: 0; color: var(--ink-3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; background: var(--surface); }
 
 #popover {
   position: fixed; z-index: 96; padding: 14px; width: 320px;
@@ -1081,7 +1097,7 @@ body.mode-editor .tbtn.only-editor { display: grid; }
      main.js) ; la vue par pages en dépend (app.js › PG_H, styles.css › body.pages-mode #doc) : les changer ensemble */
   @page { size: A4; margin: 18mm 16mm; }
   html, body { height: auto; background: #fff; overflow: visible; }
-  #topbar, #planpanel, #pp-pill, #toolbar, #mathpanel, #searchov, #slashmenu, #popover, #ctxmenu, #toast, #calc-ghost, #view-library { display: none !important; }
+  #topbar, #planpanel, #pp-pill, #toolbar, #mathpanel, #searchov, #slashmenu, #popover, #ctxmenu, #toast, #calc-ghost, #complete-ghost, #complete-live, #view-library { display: none !important; }
   #view-editor, #docwrap { position: static; overflow: visible; padding: 0; }
   #view-editor #docwrap { padding: 0 !important; }
   /* 1.64 : #docwrap ne rogne plus rien à l'impression — « overflow-x: auto » (vue par pages, feuille zoomée), plus spécifique que la
@@ -1874,7 +1890,9 @@ body.lib-agenda .lib-head { display: none; }
 .ag-up:hover { color: var(--ink); }
 .ag-up .ag-ud { width: 58px; flex: none; font-weight: 600; color: var(--ink-3); font-size: 11.5px; }
 .ag-up .ag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ec); flex: none; }
-.ag-up span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-up > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 1.66.0 : événement sur toute la journée — puce à la place de l'heure (aucune si le titre commence déjà par « Journée ») */
+.ag-up .ag-adchip { display: inline-block; padding: 1px 6px; margin-right: 2px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 1.4; color: var(--ink-2); background: color-mix(in srgb, var(--ec) 14%, transparent); vertical-align: 1px; }
 /* 1.65.0 : vues jour et semaine — grille horaire (défile verticalement, remplit la hauteur disponible) */
 .ag-tg { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); position: relative; overscroll-behavior: contain; }
 .ag-tg-head, .ag-tg-body { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); }
@@ -1885,7 +1903,7 @@ body.lib-agenda .lib-head { display: none; }
 .ag-tg-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 650; color: var(--ink); letter-spacing: 0; text-transform: none; }
 .ag-tg-dh.today { color: var(--danger); }
 .ag-tg-dh.today .ag-tg-num { background: var(--danger-solid); color: #fff; }
-.ag-tg-body { position: relative; height: max(calc(100% - 46px), calc(var(--nh) * var(--hpx))); }
+.ag-tg-body { position: relative; height: max(calc(100% - 46px - var(--adh, 0px)), calc(var(--nh) * var(--hpx))); }   /* 1.66.0 : moins la bande « Journée » */
 .ag-tg-hours { position: relative; }
 .ag-tg-hours span { position: absolute; right: 7px; transform: translateY(-50%); font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .ag-tg-col { position: relative; border-left: 1px solid var(--border); background-image: linear-gradient(to bottom, color-mix(in srgb, var(--border) 75%, transparent) 1px, transparent 1px); background-size: 100% calc(100% / var(--nh)); background-position: 0 -1px; }
@@ -1921,6 +1939,87 @@ html[data-theme="dark"] .ag-yd.has:not(.today) { background: color-mix(in srgb, 
 .ag-yd.sel { box-shadow: inset 0 0 0 1.5px var(--tint); }
 .ag-yd.today { background: var(--danger-solid); color: #fff; font-weight: 700; }
 .ag-yd.today::after { background: #fff; }
+/* 1.66.0 : calendriers externes (js/ical.js) — bouton d'en-tête, journées entières, bande « Journée », fiche en lecture
+   seule et fenêtre « Calendriers » */
+.ag-head .ag-subs { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; }
+.ag-head .ag-subs svg { width: 16px; height: 16px; flex: none; }
+.ag-ev.allday { background: color-mix(in srgb, var(--ec) 26%, transparent); }
+.ag-ev.allday .ag-title { font-weight: 600; }
+.ag-ev.ext .ag-dot, .ag-up .ag-dot { box-shadow: none; }
+.ag-tev.ext { background: color-mix(in srgb, var(--ec) 11%, var(--surface)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ec) 70%, transparent), 0 0 0 1px var(--surface); }
+.ag-tg-ad { position: sticky; top: 46px; z-index: 3; display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); height: var(--adh); background: var(--surface); border-bottom: 1px solid var(--border); }
+.ag-tg-adlab { font-size: 10.5px; font-weight: 600; color: var(--ink-3); text-align: right; padding: 7px 7px 0 0; white-space: nowrap; overflow: hidden; }
+.ag-tg-adcol { display: flex; flex-direction: column; gap: 2px; padding: 3px 3px 4px; border-left: 1px solid var(--border); min-width: 0; overflow: hidden; }
+.ag-tg-adcol .ag-ev { height: 20px; flex: none; }
+.ag-tg-adcol .ag-more { line-height: 18px; }
+.cal-allday { font-size: 11.5px !important; color: var(--ink-2) !important; }
+.cal-extcal { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ev.is-ext .cal-rail { background: repeating-linear-gradient(to bottom, var(--ec) 0 6px, color-mix(in srgb, var(--ec) 45%, transparent) 6px 9px); }
+/* fiche d'un événement externe (pop-over) */
+.icd { display: flex; flex-direction: column; gap: 6px; }
+.icd-cal { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; color: var(--ink-3); min-width: 0; }
+.icd-cal i { width: 9px; height: 9px; border-radius: 50%; background: var(--ec); flex: none; }
+.icd-cal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.icd-cal em { margin-left: auto; flex: none; font-style: normal; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--hover); color: var(--ink-2); }
+.icd-title { margin: 2px 0 0; font-size: 16px; font-weight: 650; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
+.icd-when { font-size: 13px; color: var(--ink); }
+.icd-when::first-letter { text-transform: uppercase; }
+.icd-rep, .icd-lieu { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.icd-desc { font-size: 12.5px; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: var(--hover); }
+.icd-acts { justify-content: flex-end; gap: 8px; margin-top: 6px; }
+/* fenêtre « Calendriers » */
+.icm-dlg { width: min(680px, calc(100vw - 32px)); }
+.icm { display: flex; flex-direction: column; gap: 14px; }
+.icm h3 { margin: 0; font-size: 14px; font-weight: 650; color: var(--ink); }
+.icm-ro { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--tint) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tint) 22%, var(--border)); font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.icm-ro svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--tint); }
+.icm-ro b { color: var(--ink); }
+.icm-head { display: flex; align-items: baseline; justify-content: space-between; }
+.icm-head span { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.icm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.icm-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; min-width: 0; }
+.icm-row + .icm-row { border-top: 1px solid var(--border); }
+.icm-row.off .icm-txt { opacity: .55; }
+.icm-dot { width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--ec); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--ec) 45%, transparent); }
+.icm-dot:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
+.icm-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.icm-name { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icm-txt small { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icm-err { font-size: 11.5px; color: var(--danger); line-height: 1.4; overflow-wrap: anywhere; }
+.icm-on { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); flex: none; cursor: pointer; }
+.icm-ibtn { width: 30px; height: 30px; flex: none; border-radius: 7px; display: grid; place-items: center; color: var(--ink-3); }
+.icm-ibtn svg { width: 15px; height: 15px; }
+.icm-ibtn:hover { background: var(--hover); color: var(--ink); }
+.icm-ibtn.del:hover { color: var(--danger); }
+.icm-ibtn:disabled { opacity: .4; }
+.icm-empty { padding: 14px 12px; font-size: 12.5px; color: var(--ink-3); }
+.icm-add { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.icm-form { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 8px; align-items: end; }
+@media (max-width: 640px) { .icm-form { grid-template-columns: minmax(0, 1fr); } }
+.icm-form .ev-field input { width: 100%; }
+.icm-form .cta { height: 36px; padding-top: 0; padding-bottom: 0; }
+.icm-form .cta:disabled, .icm-add .cta:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.icm-msg { font-size: 12.5px; color: var(--ok); line-height: 1.45; overflow-wrap: anywhere; margin-top: -6px; }
+.icm-msg:empty { display: none; }
+.icm-msg.bad { color: var(--danger); }
+.icm-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.icm-warn { font-size: 12px; line-height: 1.5; color: var(--ink-2); padding: 9px 11px; border-radius: var(--r); background: color-mix(in srgb, var(--warn, #b3762a) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn, #b3762a) 30%, var(--border)); }
+.icm-warn b { color: var(--ink); }
+.icm-warn p { margin: 0; }
+.icm-more { margin-top: 6px; }
+.icm-more summary { cursor: pointer; width: fit-content; font-weight: 600; color: var(--ink); border-radius: 4px; }
+.icm-more summary:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.icm-more p { margin-top: 6px; }
+.icm-login { align-self: flex-start; }
+.icm-help { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.icm-help details + details { border-top: 1px solid var(--border); }
+.icm-help summary { cursor: pointer; padding: 9px 12px; font-size: 12.5px; color: var(--ink-2); list-style-position: inside; }
+.icm-help summary b { color: var(--ink); font-weight: 600; }
+.icm-help summary:hover { background: var(--hover); }
+.icm-help ol { margin: 0; padding: 2px 14px 10px 34px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.icm-help ol b { color: var(--ink); font-weight: 600; }
+.icm-add .cta.ghost { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; }
+.icm-add .cta.ghost svg { width: 16px; height: 16px; flex: none; }
 :is(#popover, .po-scope) .po-colors button.fcol { outline: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); outline-offset: 1px; }
 
 /* tableaux : sélection de cases, couleur de fond, listes */
@@ -2442,6 +2541,9 @@ body.readonly .block.quote .q-src, body.printing .block.quote .q-src { display: 
 /* encadrés avec couleur propre (Santé) */
 .block.callout[style*="--cc-light"] { --cc: var(--cc-light); }
 html[data-theme="dark"] .block.callout[style*="--cc-light"] { --cc: var(--cc-dark); }
+/* 1.66.0 — encadrés par spécialité (js/specblocks.js) : carré de fin de démonstration, encadré « Code » à chasse fixe */
+.block.callout[data-ct="demo"] > .btxt:not(.is-blank)::after { content: "∎"; display: block; text-align: right; line-height: 1; margin-top: 2px; color: var(--cc); }
+.block.callout[data-ct="code"] > .btxt { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; tab-size: 4; overflow-wrap: anywhere; }
 
 /* fiches par filière : même gabarit que la fiche d'arrêt, couleur par type (--fc) — règles communes plus haut (« Fiches structurées », 1.64.0) */
 .juris-head .jbadge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); flex: none; }
@@ -2525,29 +2627,32 @@ body.printing .block.chart .chart-tools { display: none; }
 .block.unreadable { margin: 12px 0; display: flow-root; }
 .unreadable-card { border: 1px dashed var(--border); border-radius: var(--r); padding: 10px 14px; color: var(--ink-2); font-family: var(--font-ui); font-size: 13px; }
 .block.score, .block.mcalc { margin: 12px 0; display: flow-root; }
-.score-card { border: 1px solid color-mix(in srgb, #c04343 30%, transparent); border-radius: var(--r); background: color-mix(in srgb, #c04343 4%, var(--paper)); overflow: hidden; font-family: var(--font-ui); }
-.score-head { display: flex; align-items: baseline; gap: 10px; padding: 9px 14px; background: color-mix(in srgb, #c04343 10%, transparent); }
-.score-name { font-weight: 700; font-size: 14px; color: color-mix(in srgb, #c04343 60%, var(--ink)); }
+.score-card { --mc: #c04343; border: 1px solid color-mix(in srgb, var(--mc) 30%, transparent); border-radius: var(--r); background: color-mix(in srgb, var(--mc) 4%, var(--paper)); overflow: hidden; font-family: var(--font-ui); }
+.score-head { display: flex; align-items: baseline; gap: 10px; padding: 9px 14px; background: color-mix(in srgb, var(--mc) 10%, transparent); }
+.score-name { font-weight: 700; font-size: 14px; color: color-mix(in srgb, var(--mc) 60%, var(--ink)); }
 .score-sub { font-size: 12px; color: var(--ink-3); }
 .score-items { padding: 6px 10px; display: flex; flex-direction: column; }
 .score-row { display: flex; align-items: center; gap: 9px; padding: 5px 4px; border-radius: 6px; font-size: 13.5px; cursor: pointer; }
 .score-row:hover { background: var(--hover); }
-.score-row input[type="checkbox"] { accent-color: #c04343; width: 15px; height: 15px; flex: none; }
+.score-row input[type="checkbox"] { accent-color: var(--mc); width: 15px; height: 15px; flex: none; }
 .score-row .score-l { flex: 1; }
 .score-row .score-p { font-variant-numeric: tabular-nums; color: var(--ink-3); font-weight: 600; font-size: 12px; }
 .score-row select, .mcalc-in select, .mcalc-in input { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; outline: none; }
 .score-row select:focus, .mcalc-in select:focus, .mcalc-in input:focus { border-color: var(--tint); }
-.score-total { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid color-mix(in srgb, #c04343 15%, transparent); font-size: 13px; color: var(--ink-2); }
+.score-total { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid color-mix(in srgb, var(--mc) 15%, transparent); font-size: 13px; color: var(--ink-2); }
 .score-total b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.score-interp { font-size: 12.5px; font-weight: 600; color: color-mix(in srgb, #c04343 70%, var(--ink)); }
+.score-interp { font-size: 12.5px; font-weight: 600; color: color-mix(in srgb, var(--mc) 70%, var(--ink)); }
 .mcalc-in { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; padding: 10px 14px; }
 .mcalc-in label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--ink-2); }
 .mcalc-in label em { font-style: normal; color: var(--ink-3); }
 .mcalc-in input { width: 100%; }
-.mcalc-out { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 14px 10px; border-top: 1px solid color-mix(in srgb, #c04343 15%, transparent); }
+.mcalc-out { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 14px 10px; border-top: 1px solid color-mix(in srgb, var(--mc) 15%, transparent); }
 .mcalc-res { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .mcalc-res b { font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .mcalc-res .mcalc-u { color: var(--ink-3); font-size: 12px; }
+/* 1.66.0 : calculateurs des autres spécialités (couleur --mc de la spécialité) — notes de formule discrètes, avertissement en pied */
+.score-card.mc-spec .score-interp { color: var(--ink-3); font-weight: 400; }
+.mcalc-foot { margin: 0; padding: 7px 14px 9px; border-top: 1px solid color-mix(in srgb, var(--mc) 15%, transparent); font-size: 12px; color: var(--ink-2); }
 
 /* minuteurs */
 /* 1.52 : minuteurs refondus — carte à bord coloré selon l'état (is-idle / is-running / is-paused / is-over), icônes SVG,

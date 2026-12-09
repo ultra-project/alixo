@@ -63,6 +63,8 @@ window.AlixoWhatsNew = (() => {
       case 'text': return `<div class="wn-art text"><div class="in">${lines(['t', 's', 'm', 's', 'x', 's', 'm'], 7)}</div></div>`;
       case 'palette': return `<div class="wn-art palette">${frame(['#33658a', '#b3762a', '#2e8b6a', '#8a4b9c', '#c04343', '#3d6bb5', '#1f2a37', '#d3a05e'].map((c, i) => `<div class="sw" style="--i:${i}; background:${c}"></div>`).join(''))}</div>`;
       case 'spell': return `<div class="wn-art text spell"><div class="in">${lines(['t', 's', 'm'], 3)}<div class="sp"><s></s><span class="w">il à</span><s></s></div><div class="fx"><b>il a</b><kbd>Tab</kbd></div>${lines(['s', 'x'], 2)}</div></div>`;
+      /* 1.66 : complétion — la suite proposée en gris clair après le curseur, acceptée par Tab */
+      case 'ghost': return `<div class="wn-art text ghost"><div class="in">${lines(['t', 's', 'm'], 3)}<div class="gh"><span class="ty">Or, en l’</span><span class="gs">espèce, le juge</span></div><div class="gk"><kbd>Tab</kbd></div>${lines(['s', 'x'], 2)}</div></div>`;
       case 'grid': return `<div class="wn-art grid">${frame(`<div class="gg">${Array.from({ length: 48 }, (_, k) => { const r = Math.floor(k / 8), c = k % 8; return `<div class="gc ${r < 4 && c < 5 ? 'on' : ''}" style="--i:${Math.max(r, c)}"></div>`; }).join('')}</div><div class="gl">5 colonnes × 4 lignes</div>`)}</div>`;
       case 'storage': {
         const seg = [['#33658a', 32], ['#b3762a', 20], ['#2e8b6a', 14], ['#8a4b9c', 10], ['#c04343', 7]];

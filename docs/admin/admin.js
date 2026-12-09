@@ -33,7 +33,7 @@
   const uid8 = () => Math.random().toString(36).slice(2, 10);
   const when = ts => ts ? new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const ago = ts => { if (!ts) return 'jamais'; const d = Date.now() - ts; if (d < 3600000) return `il y a ${Math.max(1, Math.round(d / 60000))} min`; if (d < 86400000) return `il y a ${Math.round(d / 3600000)} h`; if (d < 30 * 86400000) return `il y a ${Math.round(d / 86400000)} j`; return new Date(ts).toLocaleDateString('fr-FR'); };
-  const fmtBytes = n => { if (!(n >= 0)) return '—'; if (n < 1024) return n + ' o'; if (n < 1048576) return Math.round(n / 1024) + ' Ko'; if (n < 1073741824) return (n / 1048576).toFixed(1).replace('.', ',') + ' Mo'; return (n / 1073741824).toFixed(2).replace('.', ',') + ' Go'; };
+  const fmtBytes = n => { if (!(n >= 0)) return '—'; if (n < 1024) return n + ' o'; if (n < 1048576) return Math.round(n / 1024) + ' Ko'; if (n < 1073741824) return (n / 1048576).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' Mo'; return (n / 1073741824).toFixed(2).replace(/\.?0+$/, '').replace('.', ',') + ' Go'; };
   const SPECS = { droit: 'Droit', economie: 'Économie', medecine: 'Médecine', pharmacie: 'Pharmacie', odontologie: 'Odontologie', maieutique: 'Maïeutique', kine: 'Kiné', gestion: 'Gestion', sciencepo: 'Science po', maths: 'Maths', finance: 'Finance', histgeo: 'Hist-géo', lettres: 'Lettres', langues: 'Langues', sciences: 'Sciences', info: 'Info', commerce: 'Commerce', staps: 'STAPS', autre: 'Autre' };
   const HEALTH = ['medecine', 'pharmacie', 'odontologie', 'maieutique', 'kine'];
   const cmpVer = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
@@ -222,7 +222,7 @@
     const online0 = online ? String(online) : '';
     $('#nav-online').textContent = online0; $('#nav-online').hidden = !online;
     $('#online-badge').textContent = online0; $('#online-badge').hidden = !online;
-    renderActivity(); renderRepart();
+    renderActivity(); renderRepart(); renderStorage();
     /* derniers utilisateurs actifs */
     const recent = P.filter(p => p.lastSeen).sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 6);
     $('#dash-recent').innerHTML = recent.length ? `<div class="ulist">${recent.map(p => { const pr = presence(p); return `<div class="urow" data-ugo="${esc(p.email || p.uid)}">${avatar(p, 'sm')}<div class="who"><b>${esc(userLabel(p))}</b><span>${esc(p.email || p.uid)}</span></div><div class="when">${p.version ? `<span class="chip dim">${esc(p.version)} · ${p.platform === 'desktop' ? 'PC' : 'web'}</span><br>` : ''}${pr.on ? `<span class="up">${esc(pr.label.replace('Connecté · ', ''))}</span>` : ago(p.lastSeen)}</div></div>`; }).join('')}</div>` : '<div class="empty">Aucune activité remontée pour l’instant (les applications 1.11+ signalent leur dernière ouverture).</div>';
@@ -243,6 +243,82 @@
   $('#dash-recent').addEventListener('click', e => { const r = e.target.closest('[data-ugo]'); if (r) { $('#users-f').value = ''; goSearch(r.dataset.ugo); } });
   $('#act-range').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; dashUI.range = +b.dataset.r; $$('#act-range button').forEach(x => x.classList.toggle('on', x === b)); renderActivity(); });
   $('#rep-mode').addEventListener('change', e => { dashUI.mode = e.target.value; renderRepart(); });
+
+  /* 1.66 : jauge « Stockage de la base » — somme des tailles DÉCLARÉES par les applications (profiles/{uid}.storage =
+     { total, docs, imgs, files, nDocs, nFiles, at }) comparée au quota du forfait. Tout le contenu (séances, images, fichiers
+     découpés en morceaux de 700 Ko) vit dans Cloud Firestore — pas de Cloud Storage ni de R2 : une seule jauge. Quota par
+     défaut : 1 Gio, le stockage Firestore gratuit (forfait Spark, et franchise incluse du forfait Blaze). Réglable ici,
+     mémorisé dans ce navigateur (localStorage) : aucun document de réglages d'administration n'existe, et config/{doc} ne
+     gagne rien à en porter un. Firebase n'expose pas l'usage réel au client : estimation seulement (sans index, métadonnées,
+     partages ni journaux), le chiffre exact est dans la console. Les tailles venant des applications, chacune est convertie
+     en nombre ≥ 0 avant calcul ; le top 5 n'affiche que le pseudo (ou l'uid), jamais l'e-mail. */
+  const GIB = 1073741824, MIB = 1048576;
+  const DB_QUOTA_LS = 'alixo.admin.dbQuota', DB_QUOTA_DEF = GIB;
+  const dbQuota = () => { let v = 0; try { v = +localStorage.getItem(DB_QUOTA_LS); } catch { /* stockage indisponible */ } return Number.isFinite(v) && v >= MIB && v <= 1e6 * GIB ? v : DB_QUOTA_DEF; };
+  const stN = v => (Number.isFinite(+v) && +v >= 0 ? +v : 0);
+  const stTotal = st => (st && typeof st === 'object' ? stN(st.total) || stN(st.docs) + stN(st.imgs) + stN(st.files) : 0);
+  const fmtQuota = n => (n >= GIB ? (n / GIB).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Go' : fmtBytes(n));
+  const consoleUsageUrl = () => { const id = CONFIG && /^[a-z0-9-]{4,40}$/.test(String(CONFIG.projectId || '')) ? CONFIG.projectId : ''; return id ? `https://console.firebase.google.com/project/${id}/firestore/usage` : 'https://console.firebase.google.com/'; };
+  function renderStorage() {
+    const box = $('#dash-storage'); if (!box) return;
+    const P = state.profiles, quota = dbQuota();
+    const measured = P.filter(p => p.storage && typeof p.storage === 'object' && stTotal(p.storage) > 0);
+    const sum = k => measured.reduce((n, p) => n + stN(p.storage[k]), 0);
+    const used = measured.reduce((n, p) => n + stTotal(p.storage), 0);
+    const ratio = used / quota, pc = Math.round(ratio * 1000) / 10;
+    const tone = ratio < 0.7 ? 'ok' : ratio < 0.9 ? 'warn' : 'bad';
+    const left = quota - used;
+    const ats = measured.map(p => stN(p.storage.at)).filter(Boolean).sort((a, b) => a - b);
+    const day = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const span = !ats.length ? 'dates de mesure inconnues' : day(ats[0]) === day(ats[ats.length - 1]) ? `mesures du ${day(ats[0])}` : `mesures du ${day(ats[0])} au ${day(ats[ats.length - 1])}`;
+    const missing = P.length - measured.length;
+    const top = measured.slice().sort((a, b) => stTotal(b.storage) - stTotal(a.storage)).slice(0, 5), topMax = top.length ? stTotal(top[0].storage) : 1;
+    const who = p => (p.pseudo ? '@' + p.pseudo : 'uid ' + String(p.uid).slice(0, 10) + (String(p.uid).length > 10 ? '…' : ''));
+    const parts = [['Séances', sum('docs'), 'c2'], ['Images', sum('imgs'), 'c5'], ['Fichiers', sum('files'), 'c6']];
+    /* Part non ventilée (total déclaré sans détail, ou supérieur à la somme des parts) : segment gris « Autre ». */
+    const rest = used - parts.reduce((n, x) => n + x[1], 0);
+    if (rest > used * 0.005) parts.push(['Autre', rest, 'c-other']);
+    let room = 100;
+    const segs = parts.map(([l, v, c]) => { const w = Math.min(room, Math.max(v > 0 ? 0.6 : 0, v / quota * 100)); room -= w; return w > 0 ? `<i style="width:${+w.toFixed(3)}%;background:var(--${c})" title="${l} : ${esc(fmtBytes(v))}"></i>` : ''; }).join('');
+    box.innerHTML = `<div class="chead"><div class="ctitle"><span class="cic"><svg class="ic"><use href="#i-db"/></svg></span><h3>Stockage de la base</h3><span class="chip dim">Firestore</span></div>
+        <button class="btn ghost small" id="st-quota" type="button" title="Régler le quota de référence">Quota : ${esc(fmtQuota(quota))}</button></div>
+      <div class="st-grid"><div class="st-main">
+        <div class="hero-num"><b>${esc(fmtBytes(used))}</b><span class="st-of">sur ${esc(fmtQuota(quota))}</span><span class="pill st-${tone}">${esc(String(pc).replace('.', ','))} %</span></div>
+        <p class="st-left st-${tone}">${left >= 0 ? `<b>${esc(fmtBytes(left))}</b> restants` : `Quota dépassé de <b>${esc(fmtBytes(-left))}</b>`}</p>
+        <div class="st-bar" role="meter" aria-label="Stockage de la base utilisé (estimation)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, pc)}" aria-valuetext="${esc(fmtBytes(used))} sur ${esc(fmtQuota(quota))}, ${esc(String(pc).replace('.', ','))} %">${segs}<span class="st-tick" style="left:70%"></span><span class="st-tick" style="left:90%"></span></div>
+        <div class="st-legend">${parts.map(([l, v, c]) => `<span><i style="background:var(--${c})"></i>${l} <b>${esc(fmtBytes(v))}</b></span>`).join('')}</div>
+        <p class="muted small st-meta">${nf(measured.length)} compte${measured.length > 1 ? 's' : ''} mesuré${measured.length > 1 ? 's' : ''}${missing > 0 ? ` · ${nf(missing)} sans mesure (non comptés)` : ''} · ${esc(span)}</p>
+      </div><div class="st-top">
+        <div class="st-top-h">Comptes les plus lourds</div>
+        ${top.length ? `<div class="st-rows">${top.map((p, i) => `<button class="st-row" type="button" data-stuid="${esc(p.uid)}" title="Détail du stockage"><span class="st-rk">${i + 1}</span><span class="st-who">${esc(who(p))}</span><span class="st-mini"><i style="width:${pct(stTotal(p.storage), topMax)}%"></i></span><span class="st-sz">${esc(fmtBytes(stTotal(p.storage)))}</span></button>`).join('')}</div>` : '<div class="empty">Aucune mesure remontée pour l’instant (applications 1.26+).</div>'}
+      </div></div>
+      <p class="sr-only" id="st-live" role="status" aria-live="polite"></p>
+      <p class="muted small st-note">Estimation : somme des tailles déclarées par les applications (Paramètres › Compte), pas l’usage réel. Firebase ne le communique pas au navigateur ; les index, métadonnées, partages et journaux n’y figurent pas, le vrai chiffre est donc plus élevé. Usage exact : <a href="${esc(consoleUsageUrl())}" target="_blank" rel="noopener noreferrer">console Firebase › Firestore › Utilisation</a>.</p>`;
+  }
+  $('#dash-storage').addEventListener('click', e => {
+    const r = e.target.closest('[data-stuid]');
+    if (r) { const p = state.profiles.find(x => x.uid === r.dataset.stuid); if (p) openStorageModal(p); return; }
+    if (!e.target.closest('#st-quota')) return;
+    const q = dbQuota(), inGo = q >= GIB;
+    modal(`<h3>Quota de stockage de la base</h3>
+      <p class="muted">Référence de la jauge du tableau de bord. Forfait Spark (gratuit) : <b>1 Go</b> stocké dans Firestore (1 Gio). Avec le forfait Blaze, ce même 1 Gio est gratuit, puis facturé : indiquez le plafond que vous vous fixez. Réglage gardé dans ce navigateur seulement.</p>
+      <div class="st-qrow"><label class="field">Quota<input id="stq-v" type="number" min="1" max="1000000" step="any" inputmode="decimal" value="${+(q / (inGo ? GIB : MIB)).toFixed(2)}"></label>
+      <label class="field">Unité<select id="stq-u"><option value="mo"${inGo ? '' : ' selected'}>Mo</option><option value="go"${inGo ? ' selected' : ''}>Go</option></select></label></div>
+      <div class="modal-foot"><button class="btn ghost" id="stq-def" type="button">Rétablir 1 Go</button><button class="btn ghost" data-close>Annuler</button><button class="btn" id="stq-ok">Enregistrer</button></div>`, (c, close) => {
+      const save = v => { try { if (v === null) localStorage.removeItem(DB_QUOTA_LS); else localStorage.setItem(DB_QUOTA_LS, String(v)); } catch { toast('Réglage impossible à enregistrer dans ce navigateur'); return; } close(); renderStorage();
+        /* Confirmation sur place (bouton mis en évidence + annonce lecteur d'écran) plutôt qu'un toast, qui cachait la note en 390 px. */
+        const b = $('#st-quota'), live = $('#st-live');
+        if (b) { b.classList.add('st-saved'); b.focus(); }
+        if (live) setTimeout(() => { live.textContent = `Quota de référence enregistré : ${fmtQuota(dbQuota())}`; }, 60); };
+      c.querySelector('#stq-def').onclick = () => save(null);
+      c.querySelector('#stq-ok').onclick = () => {
+        const n = parseFloat(String(c.querySelector('#stq-v').value).replace(',', '.')), u = c.querySelector('#stq-u').value === 'go' ? GIB : MIB;
+        const v = Math.round(n * u);
+        if (!Number.isFinite(n) || v < MIB || v > 1e6 * GIB) { toast('Indiquez un quota entre 1 Mo et 1 000 000 Go'); return; }
+        save(v);
+      };
+    });
+  });
 
   /* courbe : nombre de comptes dont la dernière ouverture tombe sur chaque jour de la période */
   function renderActivity() {

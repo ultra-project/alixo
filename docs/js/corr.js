@@ -57,7 +57,82 @@ window.AlixoCorr = (() => {
     entrepirse: 'entreprise', entrerpise: 'entreprise', gouvernemnet: 'gouvernement', gouvernment: 'gouvernement', coment: 'comment', commetn: 'comment', pourquio: 'pourquoi', pourqoi: 'pourquoi', pourquoit: 'pourquoi',
     perosnne: 'personne', persone: 'personne', pesonne: 'personne', enfnat: 'enfant', pouvior: 'pouvoir', droti: 'droit', dorit: 'droit', pensse: 'pense', cest: 'c’est', jai: 'j’ai',
     /* 1.52 */
-    parmis: 'parmi', malgrés: 'malgré', malgre: 'malgré', malgres: 'malgré', bienque: 'bien que', language: 'langage', dilemne: 'dilemme', connection: 'connexion'
+    parmis: 'parmi', malgrés: 'malgré', malgre: 'malgré', malgres: 'malgré', bienque: 'bien que', language: 'langage', dilemne: 'dilemme', connection: 'connexion',
+    /* 1.66 : fautes fréquentes du français (≈ 380 entrées). Chaque clé a été vérifiée absente des dictionnaires français ET latin
+       (js/dico.js) : aucune n'est un mot valable ; les graphies identiques à un mot anglais courant (« experience », « general »,
+       « hazard »…) sont écartées, car des notes peuvent citer de l'anglais. */
+    'dévelloper': 'développer', 'dévelloppement': 'développement', 'développemment': 'développement', envellope: 'enveloppe',
+    apeller: 'appeler', 'apellé': 'appelé', 'apellée': 'appelée', rappeller: 'rappeler', apercevoire: 'apercevoir', languages: 'langages',
+    acceuil: 'accueil', acceuillir: 'accueillir', acceuilli: 'accueilli', recceuil: 'recueil', receuil: 'recueil', receuillir: 'recueillir',
+    cueuillir: 'cueillir', orgueuil: 'orgueil', aggresser: 'agresser', aggression: 'agression', aggressif: 'agressif', aggressive: 'agressive',
+    addresse: 'adresse', addresser: 'adresser', 'adresssé': 'adressé', apartement: 'appartement', apparament: 'apparemment', apparemmment: 'apparemment',
+    apparement: 'apparemment', appercevoir: 'apercevoir', 'apperçu': 'aperçu', 'aprés': 'après', auparavent: 'auparavant', autrefoi: 'autrefois',
+    aujourdhui: 'aujourd’hui', baignoir: 'baignoire', bizzare: 'bizarre', bizare: 'bizarre', boulvard: 'boulevard', cauchemard: 'cauchemar',
+    conaissance: 'connaissance', connaisance: 'connaissance', conaissances: 'connaissances', consciencieu: 'consciencieux', couri: 'couru',
+    dabord: 'd’abord', dailleurs: 'd’ailleurs', davantages: 'davantage', 'déceptionné': 'déçu', dilemnes: 'dilemmes', dissonnance: 'dissonance',
+    'dévellopement': 'développement', 'éxagérer': 'exagérer', exagerer: 'exagérer', exagere: 'exagère', 'éxemple': 'exemple', examplaire: 'exemplaire',
+    exemplair: 'exemplaire', 'éxercice': 'exercice', 'éxiger': 'exiger', 'éxigence': 'exigence', exigeance: 'exigence', exigeances: 'exigences',
+    'éxistence': 'existence', existance: 'existence', 'éxpérience': 'expérience', 'éxpliquer': 'expliquer', faneant: 'fainéant', familliale: 'familiale',
+    familliaux: 'familiaux', famillial: 'familial', 'indépendemment': 'indépendamment', independamment: 'indépendamment', indispensible: 'indispensable',
+    interressant: 'intéressant', interressante: 'intéressante', interesser: 'intéresser', 'intérressant': 'intéressant', interessant: 'intéressant',
+    interessante: 'intéressante', 'interressé': 'intéressé', litterature: 'littérature', 'litérature': 'littérature', 'litéraire': 'littéraire',
+    litteraire: 'littéraire', mourrir: 'mourir', mourrant: 'mourant', nourir: 'nourrir', occurence: 'occurrence', occurences: 'occurrences',
+    occurrance: 'occurrence', ormis: 'hormis', 'paralèle': 'parallèle', 'parralèle': 'parallèle', 'parrallèle': 'parallèle', plusieures: 'plusieurs',
+    'rationnalité': 'rationalité', rationel: 'rationnel', rationelle: 'rationnelle', recevoire: 'recevoir', raisonnemment: 'raisonnement',
+    raisonement: 'raisonnement', rennaissance: 'renaissance', 'réfléxion': 'réflexion', succintement: 'succinctement', sintaxe: 'syntaxe',
+    tranquile: 'tranquille', 'tranquilité': 'tranquillité', tranquilement: 'tranquillement', vraisemblablemment: 'vraisemblablement',
+    visavis: 'vis-à-vis', 'voiçi': 'voici', abscence: 'absence', absance: 'absence', abscent: 'absent', accomoder: 'accommoder',
+    accomodation: 'accommodation', accompte: 'acompte', 'acquérire': 'acquérir', 'aquérir': 'acquérir', aquise: 'acquise', acquisistion: 'acquisition',
+    adolecent: 'adolescent', adolecence: 'adolescence', alcolique: 'alcoolique', amendemment: 'amendement', amendemant: 'amendement', ammener: 'amener',
+    'amménager': 'aménager', amenagement: 'aménagement', anniverssaire: 'anniversaire', apuyer: 'appuyer', arguement: 'argument',
+    arguements: 'arguments', argumment: 'argument', batiment: 'bâtiment', batiments: 'bâtiments', 'bénifice': 'bénéfice', 'calendrié': 'calendrier',
+    calandrier: 'calendrier', carriere: 'carrière', collegue: 'collègue', 'collégue': 'collègue', commision: 'commission', commisaire: 'commissaire',
+    comission: 'commission', comparaision: 'comparaison', comparason: 'comparaison', completement: 'complètement', concurrance: 'concurrence',
+    concurence: 'concurrence', concurents: 'concurrents', consience: 'conscience', conscienc: 'conscience', convaicre: 'convaincre',
+    corespondre: 'correspondre', courrament: 'couramment', 'critére': 'critère', 'critéres': 'critères', dangeureux: 'dangereux',
+    dangeureuse: 'dangereuse', 'déffinition': 'définition', 'dépendemment': 'dépendamment', dernierement: 'dernièrement', 'désagrable': 'désagréable',
+    'dévouemment': 'dévouement', 'différement': 'différemment', differement: 'différemment', 'différament': 'différemment', 'diférence': 'différence',
+    differance: 'différence', 'différance': 'différence', dificile: 'difficile', 'dificulté': 'difficulté', 'difficultée': 'difficulté',
+    dimention: 'dimension', dimentions: 'dimensions', discution: 'discussion', disponnible: 'disponible', 'disponnibilité': 'disponibilité',
+    efficacemment: 'efficacement', 'éfficace': 'efficace', 'élémént': 'élément', 'élements': 'éléments', embarasser: 'embarrasser',
+    embarassant: 'embarrassant', emmenager: 'emménager', enmener: 'emmener', entrainner: 'entraîner', environement: 'environnement',
+    environnemment: 'environnement', envirronnement: 'environnement', 'éroné': 'erroné', 'évenement': 'événement', 'évènemment': 'événement',
+    evenements: 'événements', excelent: 'excellent', excelente: 'excellente', exellent: 'excellent', fesait: 'faisait', fesons: 'faisons',
+    fesais: 'faisais', fesaient: 'faisaient', finalemment: 'finalement', fonctionnemment: 'fonctionnement', fonctionement: 'fonctionnement',
+    fontionnement: 'fonctionnement', franchemment: 'franchement', gouvernemment: 'gouvernement', grammaticalemment: 'grammaticalement',
+    grammer: 'grammaire', gramaire: 'grammaire', habituelemment: 'habituellement', habituelement: 'habituellement', 'hièrarchie': 'hiérarchie',
+    hierarchie: 'hiérarchie', honnete: 'honnête', 'honètement': 'honnêtement', honnetement: 'honnêtement', 'immédiatemment': 'immédiatement',
+    immediatement: 'immédiatement', 'indépendament': 'indépendamment', individuelement: 'individuellement', 'inquiètude': 'inquiétude',
+    'intérressé': 'intéressé', juridiquemment: 'juridiquement', lorsqueil: 'lorsqu’il', manifestemment: 'manifestement', 'médicamment': 'médicament',
+    mentallement: 'mentalement', naturelement: 'naturellement', naturellemment: 'naturellement', 'néammoins': 'néanmoins', neanmoins: 'néanmoins',
+    'néamoins': 'néanmoins', nottament: 'notamment', notamement: 'notamment', notammment: 'notamment', obtenire: 'obtenir', occassion: 'occasion',
+    ocasion: 'occasion', occassionnel: 'occasionnel', offciel: 'officiel', officiellemment: 'officiellement', 'opportunitée': 'opportunité',
+    'oportunité': 'opportunité', ortographe: 'orthographe', orthograhe: 'orthographe', 'paralèllement': 'parallèlement',
+    'particulièremment': 'particulièrement', particulierement: 'particulièrement', 'particuliérement': 'particulièrement',
+    personnelement: 'personnellement', personellement: 'personnellement', personel: 'personnel', personelle: 'personnelle', plutot: 'plutôt',
+    bientot: 'bientôt', aussitot: 'aussitôt', tantot: 'tantôt', pratiquemment: 'pratiquement', 'précedemment': 'précédemment',
+    'précédement': 'précédemment', professionel: 'professionnel', professionelle: 'professionnelle', proffesionnel: 'professionnel',
+    proffesseur: 'professeur', proffeseur: 'professeur', publiquemment: 'publiquement', quotidienement: 'quotidiennement',
+    quotidiennemment: 'quotidiennement', rapidemment: 'rapidement', 'réccurent': 'récurrent', recommender: 'recommander', recomender: 'recommander',
+    recomandation: 'recommandation', 'réguliérement': 'régulièrement', regulierement: 'régulièrement', remerciemment: 'remerciement',
+    remerciment: 'remerciement', remerciments: 'remerciements', 'résponsabilité': 'responsabilité', 'réusir': 'réussir', reussite: 'réussite',
+    rythm: 'rythme', rytme: 'rythme', rhytme: 'rythme', 'sérieusemment': 'sérieusement', silouhette: 'silhouette', silhouete: 'silhouette',
+    simplemment: 'simplement', socialemment: 'socialement', suffisemment: 'suffisamment', suffisament: 'suffisamment', suffisammment: 'suffisamment',
+    'symmétrie': 'symétrie', 'syntèse': 'synthèse', temporairemment: 'temporairement', 'théorèmme': 'théorème', toutefoi: 'toutefois',
+    toutesfois: 'toutefois', traditionel: 'traditionnel', traditionelle: 'traditionnelle', tranquillemment: 'tranquillement',
+    vraissemblable: 'vraisemblable', vraisemblabe: 'vraisemblable', nottion: 'notion', quelquechose: 'quelque chose', peutetre: 'peut-être',
+    'peutêtre': 'peut-être', 'ceçi': 'ceci', 'celà': 'cela', meme: 'même', memes: 'mêmes', etais: 'étais', etions: 'étions', etiez: 'étiez',
+    evaluer: 'évaluer', eventuel: 'éventuel', eventuellement: 'éventuellement', eventuelle: 'éventuelle', evoluer: 'évoluer', 'egalité': 'égalité',
+    emettre: 'émettre', epoque: 'époque', equipement: 'équipement', etat: 'état', etats: 'états', evident: 'évident', experimentation: 'expérimentation',
+    hesiter: 'hésiter', 'interessé': 'intéressé', lumiere: 'lumière', maniere: 'manière', manieres: 'manières', matiere: 'matière', matieres: 'matières',
+    pieces: 'pièces', premierement: 'premièrement', deuxiemement: 'deuxièmement', troisiemement: 'troisièmement', deuxieme: 'deuxième',
+    troisieme: 'troisième', quatrieme: 'quatrième', cinquieme: 'cinquième', critere: 'critère', criteres: 'critères', systemes: 'systèmes',
+    theme: 'thème', themes: 'thèmes', derriere: 'derrière', progres: 'progrès', acces: 'accès', exces: 'excès', reussir: 'réussir',
+    reflechir: 'réfléchir', repeter: 'répéter', legaux: 'légaux', legislatif: 'législatif', penale: 'pénale', societes: 'sociétés', reel: 'réel',
+    reelle: 'réelle', reellement: 'réellement', precise: 'précise', precisement: 'précisément', prealable: 'préalable', precedente: 'précédente',
+    preferer: 'préférer', privee: 'privée', recemment: 'récemment', redaction: 'rédaction', regime: 'régime', regulier: 'régulier',
+    'remunération': 'rémunération', remuneration: 'rémunération', representer: 'représenter', republique: 'république', requerir: 'requérir',
+    etablie: 'établie', 'thérapeuthique': 'thérapeutique', therapeutique: 'thérapeutique', symptomes: 'symptômes', diagnotic: 'diagnostic'
   };
 
   /* ---------------- stockage local ---------------- */
@@ -482,6 +557,9 @@ window.AlixoCorr = (() => {
      lettre doublée ou manquante, lettres inversées) dont le résultat est un mot du lexique et le mot tapé n'en est pas
      un — jamais un homophone grammatical (a/à, et/est), ni une reformulation : ceux-là restent proposés (Tab). */
   function sureTypo(f) {
+    /* 1.66 : règles de grammaire / typographie marquées « sûres » par js/grammaire.js (« d'ou » → « d'où », « je peut » → « je peux »,
+       double espace…) : appliquées d'office comme une faute de frappe — jamais un homophone ambigu (« il à », « ses / ces ») */
+    if (f && (f.kind === 'grammaire' || f.kind === 'typographie')) { const G = GRAMMAR(); return !!(G && G.SURE && G.SURE.has(f.regle) && !ignored.has(String(f.avant).toLowerCase())); }
     if (!f || (f.kind !== 'frappe' && f.kind !== 'orthographe')) return false;
     const a = String(f.avant).trim(), b = String(f.apres).trim();
     if (!a || !b || /\s/.test(a) || /\s/.test(b) || a.length < 3) return false;

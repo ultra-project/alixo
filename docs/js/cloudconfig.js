@@ -180,6 +180,9 @@ window.AlixoCloud = (() => {
     switch: async (plan, opts) => { const o = opts || {}; return bapi('/api/switch', Object.assign({ idToken: await idToken(), plan: plan === 'yearly' ? 'yearly' : 'monthly', preview: !!o.preview }, o.preview ? {} : { cgv: o.cgv === true, immediate: o.immediate === true })); },
     pause: async months => bapi('/api/pause', { idToken: await idToken(), months: [1, 2, 3].includes(+months) ? +months : 1 }),
     resume: async () => bapi('/api/resume', { idToken: await idToken() }),
+    /* 1.66.0 : lecture d'un calendrier publié (Google Agenda, iCloud, Outlook) par le serveur — le navigateur ne peut pas la
+       faire lui-même (CORS). Le serveur n'accepte que ces hôtes ; il renvoie { text, etag } ou { notModified: true } */
+    ical: async (url, etag) => bapi('/api/ical', { idToken: await idToken(), url: String(url || '').slice(0, 2000), etag: String(etag || '').slice(0, 200) }),
     /* e-mails transactionnels envoyés par le serveur (Resend) : liste fermée ; le serveur relit lui-même le destinataire
        (jamais d'adresse, d'objet ni de contenu fournis ici) — welcome : {} ; share : { sid, email } ; account : { uid } (admin) */
     mail: async (kind, extra) => {

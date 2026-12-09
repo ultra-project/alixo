@@ -66,26 +66,46 @@ body.mode-editor .tb-sq, body.mode-editor .tb-kbd { display: none; }
 }
 
 /* ============================================================
-   Onglets des séances ouvertes — 40px, pastille carrée de la couleur du dossier
+   Onglets des séances ouvertes — 1.66 : plus discrets (barre de 31 px, onglets de 26 px, 12,5 px),
+   pastille carrée de la couleur du dossier
    ============================================================ */
-/* barre de 41px = onglets de 40px + la bordure basse, que l'onglet actif recouvre (margin-bottom -1px) pour se raccorder à la page */
-body.has-tabs { --tabbar-h: 41px; }
-#tabbar { height: 41px; padding: 0 12px; gap: 2px; background: var(--topbar-bg); }
+/* barre de 31px = onglets de 26px posés en bas (5px d'air au-dessus) + la bordure basse, que l'onglet actif recouvre
+   (margin-bottom -1px) pour se raccorder à la page */
+body.has-tabs { --tabbar-h: 31px; }
+#tabbar { height: 31px; padding: 0 10px; gap: 1px; align-items: flex-end; background: var(--topbar-bg); }
 .tab {
-  height: 40px; padding: 0 8px 0 14px; gap: 8px; font-size: 13px; color: var(--ink-2);
-  border-radius: 10px 10px 0 0; border: none; align-items: center;
+  height: 26px; padding: 0 3px 0 10px; gap: 6px; font-size: 12.5px; line-height: 1; color: var(--ink-2);
+  max-width: 200px; border-radius: 6px 6px 0 0; border: none; align-items: center;
 }
-.tab::before { content: ""; width: 7px; height: 7px; border-radius: 2px; flex: none; background: var(--mc, var(--tint)); }
+.tab::before { content: ""; width: 6px; height: 6px; border-radius: 2px; flex: none; background: var(--mc, var(--tint)); }
 .tab.lib::before { display: none; }
-.tab.lib { padding: 0 16px; }
-.tab:hover { background: var(--hover); color: var(--ink-2); }
-.tab.active, .tab.active:hover { background: var(--bg); color: var(--ink); font-weight: 500; top: 0; border: none; position: relative; margin-bottom: -1px; }
+.tab.lib { padding: 0 11px; }
+.tab:hover { background: var(--hover); color: var(--ink); }
+/* onglet actif : fond de la page, filet fin sur les côtés et en haut, texte à pleine encre — pas de gras appuyé */
+.tab.active, .tab.active:hover { background: var(--bg); color: var(--ink); font-weight: 500; top: 0; border: none; position: relative; margin-bottom: -1px; height: 27px;
+  box-shadow: inset 1px 0 0 var(--border), inset -1px 0 0 var(--border), inset 0 1px 0 var(--border); }
+.tab:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .tab.lib.active .tab-name, .tab.lib .tab-name { font-weight: 500; }
-.tab .tab-ico { width: 15px; height: 15px; color: var(--ink-2); }
+.tab .tab-ico { width: 13px; height: 13px; color: var(--ink-2); }
+.tab .tab-vico svg { width: 13px; height: 13px; }
+.tab .tab-sh { width: 11px; height: 11px; }
 .tab.lib.active .tab-ico { color: var(--ink); }
-.tab .tab-x { width: 28px; height: 28px; border-radius: 6px; font-size: 11px; margin-left: 2px; }
-.tab-more { margin-bottom: 0; align-self: center; border-radius: 999px; }
-#tabbar.crowded .tab:not(.active) { padding-left: 10px; }
+/* fermeture : croix de 24 px de cible (glyphe 11 px), lisible sur les onglets inactifs (encre 2, opacité .8), nette au survol
+   et sur l'onglet actif — 1.66 : cible et contraste relevés (revue UX) ; tient dans l'onglet de 26 px, la barre reste à 31 px */
+.tab .tab-x { width: 24px; height: 24px; border-radius: 5px; font-size: 11px; margin-left: 0; opacity: .8; color: var(--ink-2); }
+.tab .tab-x:focus-visible { opacity: 1; outline: 2px solid var(--tint); outline-offset: -2px; }
+.tab:hover .tab-x, .tab.active .tab-x { opacity: 1; }
+.tab .tab-x:hover { opacity: 1; }
+.tab-more { margin: 0 0 3px 4px; align-self: flex-end; height: 20px; padding: 0 7px; font-size: 11px; font-weight: 600; border-radius: 999px; }
+#tabbar.crowded .tab:not(.active) { padding-left: 8px; }
+/* écran tactile : cibles plus hautes (barre de 37 px, croix de 28 px) */
+@media (pointer: coarse) {
+  body.has-tabs { --tabbar-h: 37px; }
+  #tabbar { height: 37px; }
+  .tab { height: 32px; }
+  .tab.active, .tab.active:hover { height: 33px; }
+  .tab .tab-x { width: 28px; height: 28px; opacity: 1; }
+}
 
 /* ============================================================
    Bibliothèque — disposition : barre latérale bordée, contenu sur le fond de page

@@ -421,14 +421,28 @@ window.AlixoAuth = (() => {
       if (user && !mustVerify(user)) askWelcome(user);
       if (user) appleReminder(user);
       if (!user && cached) {
-        // session expirée ou déconnectée ailleurs
+        // session expirée ou déconnectée ailleurs (ou compte supprimé)
+        const sfx = storageSuffix();
         localStorage.removeItem(SESSION_KEY);
-        location.reload();
+        forgetIcal(sfx).then(() => location.reload());
       }
     });
   }
 
   let signingOut = false;   // 1.56.0 : voir isSigningOut
+  /* 1.66.0 (revue juridique) : calendriers externes (js/ical.js) — à la déconnexion, ou quand le compte n'est plus valide
+     (déconnecté ailleurs, supprimé), on efface de l'appareil le cache des événements (IndexedDB « alixo-ical::<uid> ») et la
+     liste des calendriers .ics importés (« alixo.ical.local::<uid> »). La base ouverte se ferme d'elle-même (onversionchange) ;
+     on attend au plus 1,5 s avant de recharger. */
+  function forgetIcal(sfx) {
+    if (!sfx) return Promise.resolve();
+    try { localStorage.removeItem('alixo.ical.local' + sfx); } catch { /* stockage indisponible */ }
+    return new Promise(res => {
+      const t = setTimeout(res, 1500);
+      try { const r = indexedDB.deleteDatabase('alixo-ical' + sfx); r.onsuccess = r.onerror = () => { clearTimeout(t); res(); }; }
+      catch { clearTimeout(t); res(); }
+    });
+  }
   function boot() {
     // Écran de connexion au démarrage : service configuré, personne de connecté,
     // et l'utilisateur n'a pas choisi « continuer sans compte ».
@@ -480,6 +494,7 @@ window.AlixoAuth = (() => {
       try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('alixo.share.pending.v1.')) localStorage.removeItem(k); } } catch { /* stockage indisponible */ }
       /* 1.63 : le rappel « connexion avec Apple arrêtée » ne reste pas dans la cloche de l'appareil après la déconnexion */
       try { const k = 'alixo.notifs' + storageSuffix(), l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && l.some(n => n && /^apple_pw_/.test(String(n.id)))) localStorage.setItem(k, JSON.stringify(l.filter(n => !(n && /^apple_pw_/.test(String(n.id)))))); } catch { /* stockage indisponible */ }
+      await forgetIcal(storageSuffix());   // 1.66.0 : calendriers externes de ce compte effacés de l'appareil
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(LOCAL_MODE_KEY); // ré-affiche l'écran de connexion
       location.reload();

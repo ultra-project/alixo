@@ -89,7 +89,7 @@ window.AlixoGrammar = (() => {
   /* 1.52 : après « A » majuscule en début de phrase, ces mots font de « A » la préposition « À » (jamais le verbe avoir) */
   const AFTER_A_PREP = new Set(['la', 'le', 'les', "l'", 'ce', 'cet', 'cette', 'ces', 'un', 'une', 'des', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'nos', 'votre', 'vos', 'leur', 'leurs',
     'partir', 'propos', 'titre', 'défaut', 'travers', 'terme', 'savoir', 'noter', 'retenir', 'voir', 'lire', 'suivre', 'condition', 'cause', 'chaque', 'tout', 'tous', 'toutes', 'quoi', 'qui', 'quel', 'quelle', 'quelles', 'quels',
-    'moi', 'nous', 'vous', 'lui', 'elle', 'eux', 'peine', 'priori', 'posteriori', 'contrario', 'fortiori', 'côté', 'droite', 'gauche', 'présent', 'plusieurs', 'cet', 'cette', 'force', 'juste', 'court', 'long', 'moyen', 'première', 'quelques', "d'", 'demi', 'nouveau', 'bientôt', 'jamais', 'vrai', 'bas', 'haut', 'bord', 'contre', 'mesure', 'raison', 'tort', 'moins', 'part', 'temps', 'domicile', 'distance']);
+    'moi', 'nous', 'vous', 'lui', 'elle', 'eux', 'peine', 'côté', 'droite', 'gauche', 'présent', 'plusieurs', 'cet', 'cette', 'force', 'juste', 'court', 'long', 'moyen', 'première', 'quelques', "d'", 'demi', 'nouveau', 'bientôt', 'jamais', 'vrai', 'bas', 'haut', 'bord', 'contre', 'mesure', 'raison', 'tort', 'moins', 'part', 'temps', 'domicile', 'distance']);
   /* 1.52 : mots qui peuvent précéder « d'avantage » (nom : « pas d'avantage fiscal ») — on ne touche pas */
   const DAVANTAGE_NO = new Set(['pas', 'plus', 'peu', 'point', 'trop', 'assez', 'beaucoup', 'tant', 'autant', 'moins', 'aucun', 'aucune', 'quel', 'quelle', 'type', 'sorte', 'genre', 'forme', 'espèce', 'notion', 'perte', 'absence', 'sans', 'guère', "l'", 'un', 'une', 'cet', 'ce', 'cette', 'de', "d'", 'et', 'ou', 'ni', 'comme']);
   /* 1.52 : ce qui suit « davantage » (adverbe) ; un adjectif qui suit (« d'avantage fiscal ») ferait un nom */
@@ -97,11 +97,223 @@ window.AlixoGrammar = (() => {
   /* 1.52 : abréviations usuelles suivies d'un point : la minuscule qui suit n'est pas un début de phrase */
   const ABBR = new Set(['etc', 'art', 'arts', 'cass', 'civ', 'com', 'soc', 'crim', 'chap', 'sect', 'suiv', 'préc', 'prec', 'resp', 'fasc', 'ibid', 'idem', 'trad', 'coll', 'spéc', 'spec', 'édit', 'janv', 'févr', 'fevr', 'sept', 'sep', 'oct', 'nov', 'déc', 'dec', 'juil', 'juill', 'plén', 'plen', 'réq', 'req', 'rép', 'rep', 'obs', 'note', 'comm', 'comp', 'cont', 'conf', 'contra', 'concl', 'doctr', 'somm', 'panor', 'chron', 'bull', 'gaz', 'rec', 'mixte', 'min', 'max', 'env', 'approx', 'boul', 'fig', 'tabl', 'ann', 'adde', 'sqq', 'infra', 'supra', 'loc', 'cit', 'vol', 'tome', 'paragr', 'parag', 'alin', 'num', 'nos', 'http', 'https', 'www', 'exp', 'sup', 'inf', 'cf', 'ex', 'vs', 'cad', 'dir', 'éd', 'ed', 'ouvr', 'colloq', 'univ', 'fac', 'prof', 'dr', 'me', 'mme', 'mlle', 'mr', 'mgr', 'st', 'ste', 'sté', 'cie', 'ets', 'sarl', 'sas', 'eurl', 'bd', 'av', 'imp', 'pl', 'rte', 'ch', 'cedex', 'tél', 'tel', 'fax', 'mob', 'port', 'kg', 'mg', 'ml', 'cl', 'km', 'cm', 'mm', 'hab', 'habit', 'pers', 'moy', 'tot', 'nb', 'nbre', 'qté', 'pdt', 'cpdt', 'cpt', 'ms', 'ns', 'vs', 'tjs', 'bcp', 'svt', 'pcq', 'pr', 'ds', 'ac', 'mdr']);
 
+  /* ============================================================
+     1.66 : règles supplémentaires (homophones, conjugaison, accords, participe / infinitif)
+     Toujours le même principe : un contexte qui ne laisse AUCUN doute, sinon rien. Les règles qui demandent de savoir si
+     un mot existe (« mangent », « parties », « mangé ») consultent le dictionnaire complet (js/dico.js) ou, avant son
+     chargement, le lexique courant (js/lexique.js) ; sans l'un ni l'autre, elles se taisent.
+     Les règles marquées « sûres » (SURE) peuvent être appliquées d'office par corr.js (réglage « Corriger d'office ») :
+     orthographe pure, sans lecture possible autre que la faute (« d'ou », « si il », « je peut », « a partir de »…).
+     ============================================================ */
+  let LEXSET = null;
+  function known(w) {
+    const D = window.AlixoDico;
+    if (D && D.ready && D.ready()) return D.has(w);
+    if (!LEXSET) { const src = window.ALIXO_LEXIQUE; if (!src) return false; LEXSET = new Set(String(src).split(' ')); }
+    return LEXSET.has(w);
+  }
+  const SURE = new Set();                       // textes des règles sûres (corr.js : sureTypo)
+  const low = t => !!t && isWord(t) && !isCap(t);
+  const S = words => new Set(words.split(' '));
+  /* pronoms clitiques qui peuvent s'intercaler entre le sujet et le verbe (« ils ne le mangent ») */
+  const CLIT = S("ne n' se s' le la les l' y en me m' te t' lui leur nous vous");
+  /* conjugaisons irrégulières fautives : sujet → forme tapée → forme juste */
+  const CONJ = {
+    je: { peut: 'peux', veut: 'veux', vaut: 'vaux', fait: 'fais', dit: 'dis', doit: 'dois', sait: 'sais', voit: 'vois', vas: 'vais', prend: 'prends', met: 'mets', vient: 'viens', tient: 'tiens', peu: 'peux' },
+    tu: { peut: 'peux', veut: 'veux', vaut: 'vaux', fait: 'fais', dit: 'dis', doit: 'dois', sait: 'sais', voit: 'vois', va: 'vas', est: 'es', a: 'as', ai: 'as', prend: 'prends', met: 'mets', vient: 'viens', tient: 'tiens', peu: 'peux' },
+    il: { peux: 'peut', veux: 'veut', fais: 'fait', dois: 'doit', sais: 'sait', vais: 'va', vas: 'va', suis: 'est', ai: 'a', as: 'a', prends: 'prend', viens: 'vient', tiens: 'tient', mets: 'met' },
+    ils: { peut: 'peuvent', peux: 'peuvent', veut: 'veulent', doit: 'doivent', fait: 'font', va: 'vont', a: 'ont', est: 'sont', sait: 'savent', dit: 'disent', prend: 'prennent', vient: 'viennent', tient: 'tiennent', met: 'mettent', voit: 'voient' }
+  };
+  CONJ.elle = CONJ.on = CONJ.il; CONJ.elles = CONJ.ils;
+  const CONJ_SURE = S('peux peut veux veut dois doit');
+  /* « tu » participe de « se taire » (« il s'est tu ») : pas un sujet */
+  const TU_NOT_SUBJ = S("est était sont ont a avait été fut se s' soit ai as avons avez");
+  /* mots en -e après « ils » qui ne sont pas des verbes (« ils comme… ») */
+  const NOT_VERB_E = S('comme même mêmes ensemble presque encore entre contre parce que quoi lorsque puisque quelque autre autres seule seules simple tout toute');
+  /* auxiliaire avoir (+ participe passé, jamais l'infinitif) */
+  const AVOIR = S('ai as a avons avez ont avais avait avions aviez avaient aurai auras aura aurons aurez auront aurais aurait aurions auriez auraient ayant avoir');
+  const A_SUBJ = S("il elle on qui n' l' m' t' cela ça");   // « a » est le verbe seulement après un sujet sûr (sinon : préposition « a manger » → « à manger »)
+  const ADV1 = S('pas bien mal déjà toujours jamais souvent beaucoup trop enfin vraiment encore aussi tout rien plus point');
+  /* noms et adjectifs en -er dont la forme en -é existe aussi (jamais des infinitifs après « avoir ») */
+  const NOUN_ER = S('hier cher fier amer hiver mer fer enfer ver léger premier dernier entier foyer loyer papier dossier quartier métier danger cancer laser poster leader manager starter super master boxer cocker bunker revolver scooter joker sweater blazer cluster polder éther cuiller clocher rocher boucher plancher berger fermier banquier routier ouvrier officier grenier courrier collier soulier atelier cahier chantier sentier panier pommier palier verger');
+  /* verbes de modalité / futur proche suivis d'un infinitif */
+  const MODAL = S('peux peut peuvent pouvons pouvez pouvait pouvaient pourrait pourraient pourra pourront dois doit doivent devons devez devait devaient devrait devraient devra devront vais vas va vont allons allez allait allaient veux veut veulent voulons voulez voulait voulaient voudrait voudraient faut fallait faudrait faudra');
+  /* noms ou adjectifs en -é dont l'infinitif en -er existe (« pour marché » n'est pas « pour marcher ») */
+  const NOUN_E = S('marché passé député salarié employé associé délégué préposé assuré intéressé condamné accusé blessé invité abonné retraité allié attaché chargé fiancé émigré immigré réfugié licencié diplômé handicapé intimé appelé concerné donné risqué procédé résumé cliché légué curé aîné protégé privé arrêté décédé mandaté libéré été côté gré pré degré carré péché comité café thé bébé clé pâté doigté canapé jeté raté pavé fossé lycée musée né mêlé usé âgé aisé osé rosé fâché décidé dévoué sensé censé doué aimé gâté inné inusité séparé marié divorcé veuf obligé engagé avisé averti averé avéré élevé buté entêté indiqué conseillé recommandé déconseillé contre-indiqué approprié adapté requis préjugé congé liseré');
+  const POUR_INF = S('pour sans');
+  const INF_CPL = S("à au aux en ce cela ça ceci leur lui y que qu' avec sur par dans");
+  /* déterminants pluriels : le nom qui suit prend la marque du pluriel */
+  const DET_PL = S('des ces mes tes ses nos vos aux quelques leurs');
+  const LES_AFTER = S('pour par sur sous dans avec sans entre vers chez contre selon parmi après avant pendant depuis malgré tous toutes');
+  const NO_PLURAL = S('tout bien mal très trop peu assez si tant aussi ainsi mieux que qui quoi lors dont un une deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt trente quarante cinquante soixante cent mille data media curriculum vitae quorum minimum maximum optimum alibi aparté leur plupart');
+  const AIL = { travail: 'travaux', bail: 'baux', corail: 'coraux', émail: 'émaux', vitrail: 'vitraux', soupirail: 'soupiraux' };
+  /* homophones */
+  const SUBJ_OU = S("il ils elle elles on je j' tu nous vous l'on");
+  const OU_NOUNS = S('moment jour époque cas instant endroit mesure pays ville année mois semaine soir matin temps période lieu');
+  const PREP_SON = S('pour par dans avec sans sur sous de à chez contre selon malgré vers entre depuis pendant');
+  const ON_VERB = S('peut doit va sait est a pourrait devrait voit trouve parle utilise appelle remarque constate observe considère retrouve obtient ne');
+  const ON_BEFORE = S(', si et mais donc car quand lorsque puis ensuite alors');
+  const CE_NOT = S("matin soir jour midi mois moment week lundi mardi mercredi jeudi vendredi samedi dimanche faisant que qui qu' dont sont n' ne est était sera fut - , .");
+  const SES_CEST = S("un une le la ça cela pourquoi");
+  const MES_MAIS = S("il elle on ils elles je j' nous vous tu ce c' cela ça si pas plutôt aussi surtout non oui alors encore également quand lorsque pourquoi comment");
+  const PREP_MES = S('avec pour sur chez par dans entre contre vers selon');
+  const PEU_PEUT = S("être avoir ne n' se s' y en le la les l' lui leur nous vous me m' te t' faire dire aller voir");
+  const PEUT_PEU = S('un très trop assez depuis sous quelque');
+  const SA_CA = S('fait dépend veut peut doit permet suffit sert montre prouve signifie explique arrive devient reste semble vaut coûte prend existe concerne correspond implique consiste');
+  const LEURS_SUBJ = S("je tu il on ils ne n'");
+  const LEUR_INVAR = S('biais gros mois fois fils cours os sens temps corps bras dos cas pas tas gras bois poids prix voix choix taux propos repos avis pays procès succès accès progrès excès recours parcours discours concours secours remords puits mépris refus abus');
+  const QUELLE_QU = S('parce alors tandis dès afin');
+  const QUELLE_VERB = S('pense pensent pensait crois croit croient estime estiment considère considèrent affirme affirment soutient prétend dit disent explique précise rappelle');
+  const QUELLE_NEXT = S("ne n' se s' y en lui leur me m' te t'");
+  const QUI_EST = S('très trop toujours souvent déjà parfois désormais vraiment assez plutôt né née nés nées');
+  const X_A_X = S('peu petit pas mot goutte face côte tête coude nez bout porte main un deux trois jour pied corps');
+  const A_LOC = { partir: S("de du des d'"), travers: S("le la les l' un une des ce cet cette ces son sa ses leur leurs") };
+
+  function rules166(T, i, text, add) {
+    const t = T[i], n = T[i + 1], n2 = T[i + 2], p = T[i - 1];
+    const k = t.k;
+    const gl = (a, b) => !!a && !!b && a.e === b.s - 1 && text[a.e] === ' ';
+    const midCap = isCap(t) && !atStart(T, i);
+    const subjOk = j => { const s = T[j]; if (!s || inverted(T, j) || (isCap(s) && !atStart(T, j))) return false; if (T[j - 1] && PREP.has(T[j - 1].k)) return false; if (s.k === 'elle' || s.k === 'elles') return subjectContext(T, j); return true; };
+    /* skip : saute les clitiques après le jeton j (au plus 3) et renvoie l'indice du verbe */
+    const skipClit = j => { let m = j + 1, c = 0; while (T[m] && CLIT.has(T[m].k) && c < 3 && (gl(T[m - 1], T[m]) || T[m - 1].e === T[m].s)) { m++; c++; } return m; };
+
+    /* « d'ou », « jusqu'ou » → « d'où », « jusqu'où » */
+    if ((k === "d'" || k === "jusqu'") && n && n.k === 'ou' && t.e === n.s) { add(t, n, t.w + (n.w === 'Ou' ? 'Où' : 'où'), '« Où » (le lieu) prend un accent : « d’où », « jusqu’où »', 'grammaire', true); return 1; }
+    /* « n'et » → « n'est » */
+    if (k === "n'" && n && n.k === 'et' && t.e === n.s) { add(t, n, t.w + 'est', 'Verbe être : « n’est »', 'grammaire', true); return 1; }
+    /* « des que / des lors / des qu'il » → « dès » */
+    if (k === 'des' && n && gl(t, n) && (n.k === 'que' || n.k === "qu'" || n.k === 'lors')) { add(t, t, sameCase(t.w, 'dès'), '« Dès que », « dès lors » : préposition « dès » (accent grave)', 'grammaire', true); return 1; }
+    /* « se qui / se que / se dont » → « ce » */
+    if (k === 'se' && n && gl(t, n) && (n.k === 'qui' || n.k === 'que' || n.k === "qu'" || n.k === 'dont')) { add(t, t, sameCase(t.w, 'ce'), '« Ce qui », « ce que » : pronom démonstratif « ce »', 'grammaire', true); return 1; }
+    /* « peu a peu », « petit a petit », « pas a pas » : X a X → « à » */
+    if (n && n.k === 'a' && n.w === 'a' && n2 && low(t) && n2.k === k && X_A_X.has(k) && gl(t, n) && gl(n, n2)) { add(t, n2, t.w + ' à ' + n2.w, `Locution « ${k} à ${k} » : préposition « à »`, 'grammaire', true); return 2; }
+    /* « au fur et a mesure » */
+    if (k === 'fur' && n && n.k === 'et' && n2 && n2.w === 'a' && T[i + 3] && T[i + 3].k === 'mesure') { add(n2, n2, 'à', '« Au fur et à mesure » : préposition « à »', 'grammaire', true); return 3; }
+    /* « a partir de », « a travers le » → « à » ; « a peu près » ; « a cause de » en tête de proposition */
+    if (t.w === 'a' && n && gl(t, n) && !(p && A_SUBJ.has(p.k))) {
+      if (A_LOC[n.k] && n2 && A_LOC[n.k].has(n2.k)) { add(t, n, 'à ' + n.w, `Préposition « à » : « à ${n.k} »`, 'grammaire', true); return 1; }
+      if (n.k === 'peu' && n2 && n2.k === 'près') { add(t, n2, 'à peu près', '« À peu près » : préposition « à »', 'grammaire', true); return 2; }
+      if ((n.k === 'côté' || n.k === 'cote' || n.k === 'coté') && n2 && (n2.k === 'de' || n2.k === 'du' || n2.k === 'des' || n2.k === "d'")) { add(t, n, 'à côté', '« À côté de » : préposition « à », « côté » avec accents', 'grammaire'); return 1; }
+      if (n.k === 'cause' && n2 && (n2.k === 'de' || n2.k === 'du' || n2.k === 'des' || n2.k === "d'") && (atStart(T, i) || (p && [',', 'et', 'mais', 'ou', 'donc', 'notamment', 'surtout', 'justement', 'seulement', 'uniquement', 'ni', 'est', 'était', 'sont', 'étaient', 'pas', 'non'].includes(p.k)))) { add(t, n, 'à cause', '« À cause de » : préposition « à »', 'grammaire'); return 1; }
+      if (n.k === 'propos' && n2 && (n2.k === 'de' || n2.k === 'du' || n2.k === 'des' || n2.k === "d'")) { add(t, n, 'à propos', '« À propos de » : préposition « à »', 'grammaire'); return 1; }
+    }
+    /* « qui à été / eu / fait… » → « qui a » */
+    if (k === 'qui' && n && n.k === 'à' && gl(t, n) && n2 && ['été', 'eu', 'fait', 'pu', 'dû', 'su', 'vu', 'dit', 'pris', 'mis', 'permis', 'rendu', 'obtenu', 'reçu', 'subi', 'commis'].includes(n2.k)) { add(t, n, t.w + ' a', 'Verbe avoir : « qui a » (on peut dire « qui avait »)', 'grammaire'); return 1; }
+    /* « là ou il », « au moment ou elle », « dans le cas ou on » → « où » */
+    if (n && n.k === 'ou' && n.w === 'ou' && gl(t, n) && n2 && SUBJ_OU.has(n2.k) && (k === 'là' || (OU_NOUNS.has(k) && low(t) && p && ['le', 'la', 'l\'', 'du', 'au', 'ce', 'cette', 'un', 'une', 'même', 'dernier', 'premier', 'jour', 'à'].includes(p.k)))) { add(t, n, t.w + ' où', '« Où » (le lieu, le moment) prend un accent', 'grammaire'); return 1; }
+
+    /* conjugaison : sujet + forme fautive d'un verbe irrégulier (« je peut » → « je peux », « ils va » → « ils vont ») */
+    if (CONJ[k] && n && !midCap && subjOk(i) && !(k === 'tu' && p && TU_NOT_SUBJ.has(p.k)) && !(k === 'je' && p && ['le', 'du', 'un', 'ce', 'au', 'mon', 'son'].includes(p.k))) {
+      const j = skipClit(i), v = T[j];
+      if (v && low(v) && (gl(T[j - 1], v) || T[j - 1].e === v.s) && !(T[j + 1] && T[j + 1].w === '-' && T[j + 1].s === v.e)) {
+        const fix = CONJ[k][v.k];
+        if (fix && j === i + 1) { add(t, v, t.w + ' ' + fix, `Conjugaison : « ${k} ${fix} »`, 'grammaire', CONJ_SURE.has(v.k) && (k === 'je' || k === 'tu' || k === 'il' || k === 'on')); return 1; }
+        if (fix) { add(v, v, fix, `Conjugaison : « ${k} … ${fix} »`, 'grammaire'); return j - i; }
+        if (k === 'je' && v.k === 'a' && j === i + 1) { add(t, v, sameCase(t.w, 'j’ai'), 'Conjugaison : « j’ai »', 'grammaire', true); return 1; }
+      }
+    }
+    /* conjugaison des verbes réguliers (dictionnaire) : « ils mange » → « mangent », « ils mangeait » → « mangeaient »,
+       « tu mange » → « manges », « je manges » → « mange » */
+    if ((k === 'ils' || k === 'elles' || k === 'tu' || k === 'je') && n && !midCap && subjOk(i) && !(k === 'tu' && p && TU_NOT_SUBJ.has(p.k)) && !(k === 'je' && p && ['le', 'du', 'un', 'ce', 'au', 'mon', 'son'].includes(p.k))) {
+      const j = skipClit(i); const v = T[j];
+      if (v && low(v) && v.k.length >= 3 && (j === i + 1 ? gl(t, v) : gl(T[j - 1], v) || T[j - 1].e === v.s) && !NOT_VERB_E.has(v.k) && !CLIT.has(v.k) && !DETS.has(v.k) && !(T[j + 1] && T[j + 1].w === '-' && T[j + 1].s === v.e) && !(T[j + 1] && /^['’]/.test(T[j + 1].w))) {
+        let fix = '';
+        const w = v.k;
+        if (k === 'ils' || k === 'elles') {
+          if (/[^é]e$/.test(w) && known(w) && known(w + 'nt')) fix = w + 'nt';
+          else if (/[^é]es$/.test(w) && known(w) && known(w.slice(0, -1) + 'nt')) fix = w.slice(0, -1) + 'nt';
+          else if (/ait$/.test(w) && known(w) && known(w.slice(0, -3) + 'aient')) fix = w.slice(0, -3) + 'aient';
+        } else if (k === 'tu') {
+          if (/[^é]e$/.test(w) && known(w) && known(w + 's') && w !== 'me' ) fix = w + 's';
+        } else if (/[^é]es$/.test(w) && known(w) && known(w.slice(0, -1)) && !DET_PL.has(w)) fix = w.slice(0, -1);
+        if (fix) { add(v, v, v.w.slice(0, 1) + fix.slice(1), `Conjugaison : « ${k} ${fix} »`, 'grammaire'); return j - i; }
+      }
+    }
+    /* participe passé après « avoir » : « il a manger » → « il a mangé » (on peut dire « il a pris ») */
+    if (AVOIR.has(k) && (k !== 'a' || (p && A_SUBJ.has(p.k))) && n) {
+      let j = i + 1; if (T[j] && ADV1.has(T[j].k) && T[j + 1] && gl(T[j], T[j + 1])) j++;
+      const v = T[j];
+      if (v && low(v) && gl(T[j - 1], v) && /er$/.test(v.k) && v.k.length >= 4 && !NOUN_ER.has(v.k) && !(T[j + 1] && (T[j + 1].w === '-' || /^['’]/.test(T[j + 1].w)) && T[j + 1].s === v.e) && known(v.k) && known(v.k.slice(0, -2) + 'é')) {
+        const fix = v.w.slice(0, -2) + 'é';
+        add(v, v, fix, `Participe passé après « avoir » : « ${k} ${fix} » (on peut dire « ${k} pris »)`, 'grammaire'); return j - i;
+      }
+    }
+    /* infinitif après un verbe de modalité ou « pour / sans / afin de » : « il va mangé » → « manger » (on peut dire « il va prendre ») */
+    {
+      let ok = false, j = i + 1;
+      if (MODAL.has(k) && low(t) && !(p && p.w === '-' && p.e === t.s) && !(n && n.w === '-' && n.s === t.e)) { ok = true; while (T[j] && CLIT.has(T[j].k) && j < i + 3) j++; }
+      else if (POUR_INF.has(k) && low(t)) { ok = 'cpl'; if (T[j] && (T[j].k === 'se' || T[j].k === "s'")) j++; }
+      else if (k === 'de' && p && (p.k === 'afin' || p.k === 'avant') && gl(p, t)) ok = true;
+      const v = T[j];
+      if (ok === 'cpl' && !(T[j + 1] && gl(T[j], T[j + 1]) && (DETS.has(T[j + 1].k) || INF_CPL.has(T[j + 1].k)))) ok = false;   // « pour validé son semestre » ; « sans liseré blanc » (nom) reste
+      if (ok && v && low(v) && (gl(T[j - 1], v) || T[j - 1].e === v.s) && /[^é]é$/.test(v.k) && v.k.length >= 4 && !NOUN_E.has(v.k) && !(T[j + 1] && (T[j + 1].w === '-' || /^['’]/.test(T[j + 1].w)) && T[j + 1].s === v.e) && known(v.k) && known(v.k.slice(0, -1) + 'er')) {
+        const fix = v.w.slice(0, -1) + 'er';
+        add(v, v, fix, `Infinitif après « ${k} » : « ${fix} » (on peut dire « ${k} prendre »)`, 'grammaire'); return j - i;
+      }
+    }
+    /* accord : déterminant pluriel + nom au singulier (« les partie » → « les parties », « des contrat ») */
+    if ((DET_PL.has(k) || (k === 'les' && (atStart(T, i) || (p && LES_AFTER.has(p.k))))) && !midCap && n && low(n) && gl(t, n) && !(k === 'leurs' && !atStart(T, i) && !(p && PREP_SON.has(p.k)))) {
+      const w = n.k;
+      const nx = T[i + 2];
+      const glued = nx && nx.s === n.e && (nx.w === '-' || nx.w === '.' || /^['’]/.test(nx.w));   // « chef-d'œuvre », « art. » (abréviation)
+      if (w.length >= 3 && !/[sxz]$/.test(w) && !NO_PLURAL.has(w) && !glued && !(k === 'les' && /(?:er|ir|oir|re)$/.test(w)) && known(w)) {
+        let pl = '';
+        if (AIL[w]) pl = AIL[w];
+        else if (known(w + 's')) pl = w + 's';
+        else if (/al$/.test(w) && known(w.slice(0, -2) + 'aux')) pl = w.slice(0, -2) + 'aux';
+        else if (/(?:eau|eu)$/.test(w) && known(w + 'x')) pl = w + 'x';
+        if (pl) { add(n, n, n.w.slice(0, 1) + pl.slice(1), `Accord : « ${k} » est pluriel, le nom aussi (« ${k} ${pl} »)`, 'grammaire'); return 1; }
+      }
+    }
+    /* « ils son » → « ils sont » ; « pour sont livre » → « pour son livre » */
+    if ((k === 'ils' || k === 'elles') && n && n.k === 'son' && gl(t, n) && subjOk(i)) { add(t, n, t.w + ' sont', `Verbe être : « ${k} sont »`, 'grammaire'); return 1; }
+    if (PREP_SON.has(k) && low(t) && n && n.k === 'sont' && gl(t, n) && n2 && low(n2) && !CLIT.has(n2.k)) { add(n, n, 'son', '« Son » (possessif), pas « sont » (verbe être)', 'grammaire'); return 1; }
+    /* « Ont peut » → « On peut » (en tête de proposition) */
+    if (k === 'ont' && n && gl(t, n) && ON_VERB.has(n.k) && !(n2 && n2.w === '-' && n2.s === n.e) && (atStart(T, i) || (p && ON_BEFORE.has(p.k)))) { add(t, t, sameCase(t.w, 'on'), '« On » (pronom sujet), pas « ont » (verbe avoir)', 'grammaire'); return 1; }
+    /* « il ce trompe » → « il se trompe » */
+    if ((k === 'il' || k === 'ils' || k === 'elle' || k === 'elles' || k === 'on') && n && n.k === 'ce' && gl(t, n) && n2 && low(n2) && gl(n, n2) && !CE_NOT.has(n2.k) && !DETS.has(n2.k) && subjOk(i)) { add(n, n, 'se', '« Se » (pronom réfléchi devant un verbe), pas « ce »', 'grammaire'); return 1; }
+    /* « S'est un » en tête de phrase → « C'est un » */
+    if (k === "s'" && n && n.k === 'est' && t.e === n.s && atStart(T, i) && n2 && gl(n, n2) && (DETS.has(n2.k) || ['ça', 'cela', 'pourquoi', 'vrai', 'faux', 'important', 'possible', 'impossible', 'nécessaire', 'là', 'ici', 'pas'].includes(n2.k))) { add(t, n, (t.w[0] === 'S' ? 'C' : 'c') + t.w.slice(1) + n.w, '« C’est » (cela est), pas « s’est »', 'grammaire'); return 1; }
+    /* « ses un… », « ces la… » → « c'est » */
+    if ((k === 'ses' || k === 'ces') && n && gl(t, n) && SES_CEST.has(n.k) && !(n2 && n2.w === '-' && n2.s === n.e)) { add(t, t, sameCase(t.w, 'c’est'), '« C’est » (cela est), pas « ' + k + ' »', 'grammaire'); return 1; }
+    /* « mes il » → « mais il » ; « avec mais amis » → « avec mes amis » */
+    if (k === 'mes' && n && gl(t, n) && MES_MAIS.has(n.k) && !(n2 && n2.w === '-' && n2.s === n.e)) { add(t, t, sameCase(t.w, 'mais'), '« Mais » (conjonction), pas le possessif « mes »', 'grammaire'); return 1; }
+    if (PREP_MES.has(k) && low(t) && n && n.k === 'mais' && gl(t, n) && n2 && low(n2) && gl(n, n2) && !MES_MAIS.has(n2.k) && !CLIT.has(n2.k) && !DETS.has(n2.k) && !['ni', 'non', 'aussi', 'plutôt', 'encore', 'bien', 'sans', 'avec', 'pour', 'pas'].includes(n2.k)) { add(n, n, 'mes', '« Mes » (possessif), pas « mais »', 'grammaire'); return 1; }
+    /* « il peu venir » → « il peut venir » ; « un peut » → « un peu » ; « à peut près » ; « peu à peut » */
+    if ((k === 'il' || k === 'elle' || k === 'on' || k === 'ça' || k === 'cela') && n && n.k === 'peu' && gl(t, n) && n2 && low(n2) && gl(n, n2) && (PEU_PEUT.has(n2.k) || /(?:er|ir|re|oir)$/.test(n2.k) && n2.k.length >= 4) && (k === 'ça' || k === 'cela' || subjOk(i))) { add(n, n, 'peut', 'Verbe pouvoir : « ' + k + ' peut »', 'grammaire'); return 1; }
+    if (k === 'peut' && p && gl(p, t) && !(n && n.w === '-' && n.s === t.e)) {
+      if (PEUT_PEU.has(p.k) && !(p.k === 'un' && (atStart(T, i - 1) || (T[i - 2] && T[i - 2].k === "l'")))) { if (p.k === 'très' || p.k === 'trop') add(t, t, 'peu', `« ${p.k === 'très' ? 'Très' : 'Trop'} peu » : adverbe « peu », pas « peut » (verbe pouvoir)`, 'grammaire', true); else add(t, t, 'peu', '« Peu » (adverbe de quantité), pas « peut » (verbe pouvoir)', 'grammaire'); return 0; }
+      if (p.k === 'à' && n && n.k === 'près') { add(t, t, 'peu', '« À peu près » : adverbe « peu »', 'grammaire', true); return 0; }
+      if (p.k === 'à' && T[i - 2] && T[i - 2].k === 'peu') { add(t, t, 'peu', '« Peu à peu » : adverbe « peu »', 'grammaire', true); return 0; }
+    }
+    /* « sa fait », « sa dépend » → « ça » */
+    if (k === 'sa' && n && gl(t, n) && SA_CA.has(n.k) && !(n2 && n2.w === '-' && n2.s === n.e)) { add(t, t, sameCase(t.w, 'ça'), '« Ça » (cela), pas le possessif « sa »', 'grammaire'); return 1; }
+    /* « il leurs donne » → « leur » (pronom, invariable) */
+    if (k === 'leurs' && p && gl(p, t) && n && low(n) && (LEURS_SUBJ.has(p.k) || ((p.k === 'elle' || p.k === 'elles') && subjectContext(T, i - 1))) && !inverted(T, i - 1)) { add(t, t, 'leur', '« Leur » devant un verbe est un pronom : il ne prend jamais de « s »', 'grammaire'); return 0; }
+    /* « pour leur enfants » → « leurs » (possessif devant un nom pluriel) */
+    if (k === 'leur' && p && PREP_SON.has(p.k) && gl(p, t) && n && low(n) && gl(t, n) && /s$/.test(n.k) && n.k.length >= 4 && !LEUR_INVAR.has(n.k) && !/(?:ons|ez)$/.test(n.k) && known(n.k) && known(n.k.slice(0, -1)) && !/(?:er|ir|re|oir)$/.test(n.k)) { add(t, t, 'leurs', '« Leurs » : possessif devant un nom pluriel', 'grammaire'); return 0; }
+    /* « parce quelle » → « parce qu'elle » ; « il pense quelle ne » → « qu'elle » */
+    if (k === 'quelle' && p && gl(p, t) && n && gl(t, n) && low(n) && n.k !== 'que' && n.k !== "qu'" && (QUELLE_QU.has(p.k) || (QUELLE_VERB.has(p.k) && QUELLE_NEXT.has(n.k)))) { add(t, t, 'qu’elle', '« Qu’elle » (que + elle), pas « quelle »', 'grammaire'); return 0; }
+    /* « qui et très… » → « qui est » */
+    if (k === 'qui' && n && n.k === 'et' && gl(t, n) && n2 && low(n2) && QUI_EST.has(n2.k)) { add(t, n, t.w + ' est', 'Verbe être : « qui est »', 'grammaire'); return 1; }
+    /* « quelques soit » → « quel(le) que soit » */
+    if (k === 'quelques' && n && n.k === 'soit' && gl(t, n) && n2 && (MASC.has(n2.k) || FEM.has(n2.k))) { add(t, n, sameCase(t.w, (FEM.has(n2.k) ? 'quelle' : 'quel') + ' que soit'), '« Quel(le) que soit » s’accorde avec le nom qui suit', 'grammaire'); return 1; }
+    /* « celui la », « ce jour la » en fin de groupe → « celui-là », « ce jour-là » */
+    if (n && n.w === 'la' && gl(t, n) && (!n2 || /^[,.;:!?)»]$/.test(n2.w))) {
+      if (['celui', 'celle', 'ceux', 'celles'].includes(k)) { add(t, n, t.w + '-là', '« Celui-là » : trait d’union et accent sur « là »', 'grammaire'); return 1; }
+      if (low(t) && p && ['ce', 'cet', 'cette', 'ces'].includes(p.k) && gl(p, t) && !['que', 'qui', 'dont', 'sont', 'est', 'fut', 'sera', 'était', 'serait'].includes(k)) { add(t, n, t.w + '-là', '« Ce ' + k + '-là » : trait d’union et accent sur « là »', 'grammaire'); return 1; }
+    }
+    /* « tout a fait » → « tout à fait » */
+    if (k === 'tout' && n && n.w === 'a' && n2 && n2.k === 'fait' && gl(t, n) && gl(n, n2) && !atStart(T, i) && !(p && (DETS.has(p.k) || p.w === ',')) && !(T[i + 3] && (DETS.has(T[i + 3].k) || T[i + 3].k === "l'"))) { add(n, n, 'à', '« Tout à fait » : préposition « à »', 'grammaire'); return 2; }
+    return -1;
+  }
+
   /* ---------------- règles ---------------- */
   function check(text, opts) {
     text = String(text || ''); const level = (opts && opts.level) || 'standard';
     const T = tokens(text); const out = [];
-    const add = (a, b, apres, regle, kind) => { const avant = span(text, a, b); if (avant !== apres) out.push({ avant, apres, kind: kind || 'grammaire', regle, at: a.s }); };
+    const add = (a, b, apres, regle, kind, sure) => { const avant = span(text, a, b); if (avant === apres) return; if (sure) SURE.add(regle); out.push(sure ? { avant, apres, kind: kind || 'grammaire', regle, at: a.s, sure: true } : { avant, apres, kind: kind || 'grammaire', regle, at: a.s }); };
     for (let i = 0; i < T.length; i++) {
       const t = T[i], n = T[i + 1], n2 = T[i + 2];
       if (!isWord(t)) continue;
@@ -198,6 +410,8 @@ window.AlixoGrammar = (() => {
         const rep = n.k === 'été' ? sameCase(t.w, 'ça') + ' a été' : sameCase(t.w, 'ça') + (n.k === "n'" ? ' ' : ' ') + n.w;
         add(t, n, rep, '« Ça » (cela), pas le possessif « sa »'); continue;
       }
+      /* 1.66 : règles supplémentaires (voir rules166) */
+      { const r = rules166(T, i, text, add); if (r >= 0) { i += r; continue; } }
       /* mot outil répété : « le le », « de de » (même casse, ou majuscule de début de phrase) */
       if (n && glue && DUP.has(k) && n.k === k && (n.w === t.w || (atStart(T, i) && n.w === t.w.toLowerCase()))) {
         out.push({ avant: span(text, t, n), apres: t.w, kind: 'grammaire', regle: 'Mot répété', at: t.s }); i++; continue;
@@ -225,6 +439,31 @@ window.AlixoGrammar = (() => {
         out.push({ avant: word + '..', apres: word + '.', kind: 'typographie', regle: 'Deux points à la suite : un seul point (ou des points de suspension « … »)', at: m.index + 1 - word.length });
       }
     }
+    /* 1.66 : typographie (niveaux standard et strict) — doubles espaces entre deux mots, espace avant le point,
+       virgule collée entre deux mots (jamais entre deux chiffres : « 1,5 ») */
+    if (level !== 'leger') {
+      const nextWord = from => { const w = text.slice(from, from + 60).match(/^[A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’-]+/); return w ? w[0] : ''; };
+      /* exactement deux espaces entre deux mots (trois ou plus, ou après un chiffre ou « : » : alignement voulu) */
+      let re = /([A-Za-zÀ-ÖØ-öø-ÿŒœ.,;!?»)\]'’]) {2}(?=[A-Za-zÀ-ÖØ-öø-ÿŒœ«(])/g, m;
+      while ((m = re.exec(text))) {
+        const word = /[A-Za-zÀ-ÖØ-öø-ÿŒœ]/.test(m[1]) ? wordEnding(text, m.index + 1, m[1]) : m[1];
+        if (/[\s]/.test(text[m.index - 1] || '') && !/[A-Za-zÀ-ÖØ-öø-ÿŒœ]/.test(m[1])) continue;
+        const after = nextWord(m.index + m[0].length);
+        const regle = 'Double espace : une seule espace entre deux mots';
+        SURE.add(regle);
+        out.push({ avant: word + m[0].slice(1) + after, apres: word + ' ' + after, kind: 'typographie', regle, at: m.index + 1 - word.length, sure: true });
+      }
+      re = /([A-Za-zÀ-ÖØ-öø-ÿŒœ]) \.(?=\s*$|\s+[A-ZÀ-ÖØ-ÞŒ«"“(])/g;   // fin de phrase seulement (pas « serve-web.js . 4180 »)
+      while ((m = re.exec(text))) {
+        const word = wordEnding(text, m.index + 1, m[1]);
+        out.push({ avant: word + ' .', apres: word + '.', kind: 'typographie', regle: 'Pas d’espace avant le point', at: m.index + 1 - word.length });
+      }
+      re = /(^|[^A-Za-zÀ-ÖØ-öø-ÿŒœ\d.\/@:_-])([A-Za-zÀ-ÖØ-öø-ÿŒœ]{2,}),([A-Za-zÀ-ÖØ-öø-ÿŒœ]{2,})(?=[\s.;:!?)]|$)/g;
+      while ((m = re.exec(text))) {
+        const at = m.index + m[1].length;
+        out.push({ avant: m[2] + ',' + m[3], apres: m[2] + ', ' + m[3], kind: 'typographie', regle: 'Une espace après la virgule', at });
+      }
+    }
     /* 1.52 : minuscule après un point — quand le mot d'avant a au moins quatre lettres et n'est pas une abréviation
        (« art. 1240 », « C. civ. », « etc. », « Cass. soc. »), que le point est suivi d'un seul espace puis d'un mot en minuscules */
     for (let i = 1; i < T.length - 1; i++) {
@@ -248,5 +487,5 @@ window.AlixoGrammar = (() => {
     out.sort((a, b) => a.at - b.at);
     return out;
   }
-  return { check, tokens };
+  return { check, tokens, SURE, known };
 })();

@@ -142,6 +142,21 @@ html[data-theme="dark"] .wn-art .fr { background: color-mix(in srgb, var(--surfa
 .wn-art.spell .fx b { color: var(--wn-acc, var(--tint)); font-weight: 800; }
 .wn-art.spell .fx kbd { font: inherit; font-size: .75em; font-weight: 700; padding: 1px 7px; border-radius: 5px; border: 1px solid var(--border); border-bottom-width: 2px; color: var(--ink-2); background: var(--bg); }
 html[data-theme="dark"] .wn-art.spell .fx b { color: color-mix(in srgb, var(--wn-acc, var(--tint)) 60%, #fff); }
+/* complétion : la suite en gris clair après le curseur, puis acceptée par Tab (elle prend la couleur du texte) */
+.wn-art.ghost .in { overflow: hidden; }
+.wn-art.ghost .gh { position: relative; display: flex; align-items: baseline; height: 9%; margin-bottom: 3%; font-size: 4.8cqw; font-weight: 600; white-space: nowrap; animation: wn-up .5s .6s both; }
+.wn-art.ghost .ty { color: var(--ink); }
+.wn-art.ghost .gs { position: relative; color: var(--ink-3); opacity: .55; font-weight: 500; animation: wn-gs-in .4s 1.2s both, wn-gs-ok .35s 2.6s forwards; }
+.wn-art.ghost .gs::before { content: ''; position: absolute; left: -.2cqw; top: 8%; width: 2px; height: 95%; background: var(--wn-acc, var(--tint)); animation: wn-blink 1s step-end infinite, wn-gs-car .01s 2.6s forwards; }
+.wn-art.ghost .gs::after { content: ''; position: absolute; right: -.6cqw; top: 8%; width: 2px; height: 95%; background: var(--wn-acc, var(--tint)); opacity: 0; animation: wn-gs-end .01s 2.6s forwards; }
+.wn-art.ghost .gk { margin: 0 0 5% 46%; animation: wn-card .5s cubic-bezier(.2, .9, .25, 1.2) 1.5s both, wn-gs-key .3s 2.4s ease-in-out both; }
+.wn-art.ghost .gk kbd { display: inline-block; font: inherit; font-size: 4.2cqw; font-weight: 700; padding: 1px 9px; border-radius: 6px; border: 1px solid var(--border); border-bottom-width: 3px; color: var(--ink-2); background: var(--surface); box-shadow: 0 8px 20px rgba(0, 0, 0, .14); }
+.wn-art.ghost .ln:last-child::after { display: none; }
+@keyframes wn-gs-in { from { opacity: 0; } }
+@keyframes wn-gs-ok { to { color: var(--ink); opacity: 1; font-weight: 600; } }
+@keyframes wn-gs-car { to { opacity: 0; } }
+@keyframes wn-gs-end { to { opacity: 1; } }
+@keyframes wn-gs-key { 50% { transform: translateY(3px); } }
 /* tableau : le quadrillage se remplit jusqu'à 5 × 4 */
 .wn-art.grid .in { display: flex; flex-direction: column; gap: 5%; }
 .wn-art .gg { flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(6, 1fr); gap: 2.2%; }

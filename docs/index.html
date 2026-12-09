@@ -435,6 +435,9 @@
 
 <!-- Suggestion de résultat de calcul (Tab pour accepter) -->
 <div id="calc-ghost" hidden></div>
+<!-- 1.66 : fin de mot / de phrase proposée en fantôme (js/complete.js, Tab pour l’insérer) -->
+<div id="complete-ghost" hidden aria-hidden="true"></div>
+<div id="complete-live" class="sr-live" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
@@ -459,6 +462,7 @@
 <script src="js/graphs.js"></script>
 <script src="js/editions.js"></script>
 <script src="js/med.js"></script>
+<script src="js/specblocks.js"></script>   <!-- 1.66.0 : blocs par spécialité (après med.js, avant app.js) -->
 <script src="js/charts.js"></script>
 <script src="js/lexique.js"></script>
 <script src="js/aiengine.js"></script>
@@ -515,6 +519,7 @@
 <script src="js/whatsnew.js"></script>
 <script src="js/whatsnew-scenes.js"></script>
 <script src="js/todo.js"></script>
+<script src="js/ical.js"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/widgets-catalog.js"></script>
 <script src="js/stats.js"></script>
 <script src="js/widgets.js"></script>
@@ -525,6 +530,7 @@
 <script src="js/wallpaper.js"></script>
 <script src="js/blockpicker.js"></script>
 <script src="js/inlineicon.js"></script>
+<script src="js/complete.js"></script>
 <script src="js/toolbarprefs.js"></script>
 <script src="js/split.js"></script>
 <script src="js/photodrop.js"></script>

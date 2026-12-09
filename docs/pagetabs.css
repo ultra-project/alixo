@@ -26,7 +26,7 @@ html[data-theme="dark"] #page-tabs, html[data-theme="dark"] .pgt-panel, html[dat
 #page-tabs {
   position: relative; z-index: 3;
   display: flex; align-items: center; gap: 12px;
-  width: min(794px, 100%); margin: 0 auto 14px; padding: 0;
+  width: min(794px, 100%); margin: 0 auto 12px; padding: 0;
   font-family: var(--font-ui);
 }
 /* 1.60.0 : la barre reste calée sur le bord gauche de la feuille à tout zoom et à toute taille du texte. Seule la feuille (#doc)
@@ -41,22 +41,22 @@ html[data-theme="dark"] #page-tabs, html[data-theme="dark"] .pgt-panel, html[dat
   padding-left: clamp(0px, calc(24px - (100% - var(--pgt-doc-w)) / 2), 24px);
 }
 body.pages-mode #page-tabs { --pgt-doc-w: calc(796px * var(--doc-zoom, 1)); }   /* vue par pages : 796 px non zoomés (bordure comprise) */
-#page-tabs .pg-strip { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+#page-tabs .pg-strip { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
 #page-tabs .pg-strip::-webkit-scrollbar { display: none; }
 
 /* pastille « ① Principal » */
 #page-tabs .pg-tab, #page-tabs .pg-cur {
-  flex: none; display: inline-flex; align-items: center; gap: 10px;
-  height: 48px; padding: 0 16px 0 12px;
-  border: 1px solid var(--pgt-line); border-radius: var(--pgt-r);
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  height: 32px; padding: 0 12px 0 7px;                                          /* 1.66 : 48 → 32 px, plus discret */
+  border: 1px solid var(--pgt-line); border-radius: 8px;
   background: var(--surface); color: var(--ink-2);
-  font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
-  max-width: 260px; cursor: pointer;
+  font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap;
+  max-width: 220px; cursor: pointer;
   transition: background .12s, border-color .12s, color .12s;
 }
 #page-tabs .pg-tab:hover, #page-tabs .pg-cur:hover { border-color: var(--pgt-line-hover); color: var(--ink); }
 #page-tabs .pg-tab:focus-visible, #page-tabs .pg-cur:focus-visible, #page-tabs .pg-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#page-tabs .pg-tab.active, #page-tabs .pg-cur[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+#page-tabs .pg-tab.active, #page-tabs .pg-cur[aria-expanded="true"] { border-color: color-mix(in srgb, var(--accent) 70%, var(--surface)); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 #page-tabs .pg-name, .pgt-card .pg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* numéro dans un carré ; le chiffre est posé par CSS (attribut data-n) pour que le texte de l'onglet reste son seul nom
@@ -64,30 +64,30 @@ body.pages-mode #page-tabs { --pgt-doc-w: calc(796px * var(--doc-zoom, 1)); }   
    réduit à un carré de 22 px collé à gauche, par-dessus le texte */
 #page-tabs .pg-num, .pgt-card .pg-num {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 6px;
+  width: 18px; height: 18px; border-radius: 5px;
   background: var(--surface-2); color: var(--ink-2);
-  font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
 #page-tabs .pg-num::before, .pgt-card .pg-num::before { content: attr(data-n); }
 #page-tabs .pg-tab.active .pg-num, .pgt-card.active .pg-num { background: var(--accent); color: #fff; }
 
 /* bouton compact (plus de 3 onglets) : « ▦ Onglet 7  7 sur 7  ⌄ » */
-#page-tabs .pg-cur { padding: 0 14px; color: var(--ink); font-weight: 700; }
+#page-tabs .pg-cur { padding: 0 11px; color: var(--ink); font-weight: 600; }
 #page-tabs .pg-cur .pg-ico { display: flex; color: var(--accent-ink); }
-#page-tabs .pg-cur .pg-ico svg, #page-tabs .pg-cur .pg-chev { width: 18px; height: 18px; stroke-width: 2; }
+#page-tabs .pg-cur .pg-ico svg, #page-tabs .pg-cur .pg-chev { width: 15px; height: 15px; stroke-width: 2; }
 #page-tabs .pg-cur .pg-count { font-weight: 500; color: var(--ink-2); }
-#page-tabs .pg-cur .pg-chev { width: 15px; height: 15px; }
+#page-tabs .pg-cur .pg-chev { width: 13px; height: 13px; }
 
 /* « + » en pointillé */
 #page-tabs .pg-add {
   flex: none; display: flex; align-items: center; justify-content: center;
-  width: 48px; height: 48px; padding: 0;
-  border: 1px dashed var(--pgt-line); border-radius: var(--pgt-r);
+  width: 32px; height: 32px; padding: 0;
+  border: 1px dashed var(--pgt-line); border-radius: 8px;
   background: transparent; color: var(--ink-2); cursor: pointer;
   transition: background .12s, border-color .12s, color .12s;
 }
 #page-tabs .pg-add:hover { background: var(--hover); border-color: var(--pgt-line-hover); color: var(--ink); }
-#page-tabs .pg-add svg { width: 18px; height: 18px; stroke-width: 2; }
+#page-tabs .pg-add svg { width: 15px; height: 15px; stroke-width: 2; }
 
 /* ---------- fenêtre « ONGLETS · N » ---------- */
 .pgt-panel {
@@ -195,5 +195,10 @@ body.readonly #page-tabs .pg-add, body.readonly .pgt-new, body.readonly .pgt-mor
   .pgt-panel { padding: 14px; border-radius: 14px; }
   .pgt-grid { justify-content: center; }
   .pgt-foot { padding-left: 52px; }   /* dégage la pastille du plan (coin inférieur gauche) */
+}
+/* 1.66 : au doigt, les pastilles gardent une cible de 40 px */
+@media (pointer: coarse) {
+  #page-tabs .pg-tab, #page-tabs .pg-cur { height: 40px; }
+  #page-tabs .pg-add { width: 40px; height: 40px; }
 }
 @media print { .pgt-panel, .pgt-menu, .pgt-drag { display: none !important; } }

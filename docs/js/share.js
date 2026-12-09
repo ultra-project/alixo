@@ -54,6 +54,34 @@ window.AlixoShare = (() => {
   function randomPseudo() {
     return PSEUDO_ADJ[rnd(PSEUDO_ADJ.length)] + PSEUDO_NOUN[rnd(PSEUDO_NOUN.length)] + String(100 + rnd(900));   // trois chiffres (1.53.0 : moins de collisions)
   }
+  /* 1.66 : pseudo par défaut tiré de l'adresse e-mail — la partie avant « @ » (zoro.nouveaux@gmail.com → zoro.nouveaux).
+     Mêmes contraintes que PSEUDO_RE (ASCII [A-Za-z0-9 ._-], 3 à 24 caractères) : accents retirés (é → e), sous-adresse
+     « +étiquette » ôtée, autres caractères supprimés, suites de 4 chiffres ou plus retirées (année de naissance, numéro :
+     jean.dupont1998 → jean.dupont), séparateurs (. _ -) dédoublés et retirés aux extrémités, casse de
+     l'adresse gardée (minuscules : l'application la reçoit en minuscules). Moins de 3 caractères : complété (« jo » →
+     « jo-alixo »). '' si rien d'utilisable — adresse absente, relais masqué d'Apple (privaterelay.appleid.com, partie
+     locale aléatoire), partie locale sans lettre : l'appelant tire alors un pseudo au sort. */
+  const PSEUDO_MAX = 24;
+  const tidyPseudo = s => s.replace(/[._-]{2,}/g, m => m[0]).replace(/^[._-]+|[._-]+$/g, '');
+  function pseudoFromEmail(email) {
+    const m = /^([^@\s]+)@([^@\s]+)$/.exec(String(email || '').trim());
+    if (!m || /(^|\.)privaterelay\.appleid\.com$/i.test(m[2])) return '';
+    let base = m[1].replace(/^"|"$/g, '').split('+')[0];
+    try { base = base.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch { /* normalize indisponible */ }
+    base = tidyPseudo(base.replace(/[^A-Za-z0-9._-]+/g, '').replace(/\d{4,}/g, ''));
+    if (!/[A-Za-z]/.test(base)) return '';   // « 0612345678@… » : un numéro de téléphone ne fait pas un pseudo
+    base = tidyPseudo(base.slice(0, PSEUDO_MAX));
+    if (base.length < 3) base = base + '-alixo';
+    return base;
+  }
+  /* candidats successifs pour l'adresse (pseudo déjà pris → suffixe numérique : zoro.nouveaux, zoro.nouveaux2, …), coupés
+     pour tenir en 24 caractères avec leur suffixe ; [] sans pseudo d'adresse */
+  function emailPseudoCandidates(email, n) {
+    const base = pseudoFromEmail(email); if (!base) return [];
+    const out = [base];
+    for (let i = 2; out.length < (n || 5); i++) { const sfx = String(i); out.push(tidyPseudo(base.slice(0, PSEUDO_MAX - sfx.length)) + sfx); }
+    return out;
+  }
   /* code d'un lien de partage : 20 caractères [A-Za-z0-9] tirés de crypto.getRandomValues */
   function randomCode(len) {
     const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -161,7 +189,7 @@ window.AlixoShare = (() => {
     return out.buffer;
   }
 
-  const OFF = { enabled: false, hasEventShares: () => false, docById: () => null, sharedDocs: () => [], canWrite: () => false, infoFor: () => null, onLocalSave() {}, invites: () => [], tintFor: () => null, labelFor: () => '', renderSharedHome() {}, openShareFor() {}, openShareDialog() {}, openInfo() {}, setPseudo() {}, pseudo: () => '', pendingCount: () => 0, leaveEvent() {}, fetchImage: async () => null, eventDeleted() {}, accessFor: () => null, sharedFolders: () => [], sharedFolderView: () => null, setPresence() {}, peersFor: () => [], syncStatus: () => null, colorFor: () => '#33658a', sharedFilesIn: () => [], sharedFileById: () => null, shareMeta: () => null, fetchFile: async () => null, openSharedFile() {}, ensurePseudo: async () => '', randomPseudo, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
+  const OFF = { enabled: false, hasEventShares: () => false, docById: () => null, sharedDocs: () => [], canWrite: () => false, infoFor: () => null, onLocalSave() {}, invites: () => [], tintFor: () => null, labelFor: () => '', renderSharedHome() {}, openShareFor() {}, openShareDialog() {}, openInfo() {}, setPseudo() {}, pseudo: () => '', pendingCount: () => 0, leaveEvent() {}, fetchImage: async () => null, eventDeleted() {}, accessFor: () => null, sharedFolders: () => [], sharedFolderView: () => null, setPresence() {}, peersFor: () => [], syncStatus: () => null, colorFor: () => '#33658a', sharedFilesIn: () => [], sharedFileById: () => null, shareMeta: () => null, fetchFile: async () => null, openSharedFile() {}, ensurePseudo: async () => '', freeEmailPseudo: async () => '', offerEmailPseudo: async () => 'skip', randomPseudo, pseudoFromEmail, emailPseudoCandidates, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
     /* 1.59.0 : sans compte, un lien ?join=<code> ou alixo://join/<code> s'ouvre en lecture par js/shareview.js (connexion anonyme) */
     joinByCode: async code => (window.AlixoShareView && AlixoShareView.available() ? AlixoShareView.open(code) : false),
     /* 1.59.0 : fonctions pures partagées avec js/shareview.js */
@@ -225,7 +253,7 @@ window.AlixoShare = (() => {
     } catch (err) { console.error('Share (profil) :', err); }
   }
   async function loadProfile() {
-    try { const s = await db.collection('profiles').doc(uid).get(); const d = s.exists ? s.data() : null; profile.pseudo = (d && d.pseudo) || ''; } catch { /* hors ligne */ }
+    try { const s = await db.collection('profiles').doc(uid).get(); const d = s.exists ? s.data() : null; profile.pseudo = (d && d.pseudo) || ''; profile.pseudoOffered = !!(d && d.pseudoOffered); } catch { /* hors ligne */ }
   }
   /* message lisible pour une erreur Firestore (règles non publiées, hors ligne…) */
   function friendly(err) {
@@ -249,21 +277,70 @@ window.AlixoShare = (() => {
     /* 1.53 : champ vide → un nouveau pseudo au hasard (il n'y a plus de compte sans pseudo) */
     if (!p) { try { const n = await ensurePseudo(true); toast(`Nouveau pseudo : ${n}`); return true; } catch (err) { console.error('Share (pseudo) :', err); toast(friendly(err), { duration: 7000 }); return false; } }
     if (!PSEUDO_RE.test(p)) { toast('Pseudo : 3 à 24 caractères — lettres sans accent, chiffres, espace, . _ -'); return false; }
-    const h = norm2(p), old = profile.pseudo ? norm2(profile.pseudo) : '';
-    try {
-      const s = await handles().doc(h).get();
-      if (s.exists && s.data().uid !== uid) { toast('Ce pseudo est déjà pris'); return false; }
-      await handles().doc(h).set(handleDoc(p));
-      if (old && old !== h) await handles().doc(old).delete().catch(() => {});
-      await writeProfilePseudo(p, h);
-    } catch (err) { console.error('Share (pseudo) :', err); toast(friendly(err), { duration: 7000 }); return false; }
-    profile.pseudo = p;
+    try { if (!(await claimPseudo(p))) { toast('Ce pseudo est déjà pris'); return false; } }
+    catch (err) { console.error('Share (pseudo) :', err); toast(friendly(err), { duration: 7000 }); return false; }
     toast(`Pseudo « ${p} » enregistré — les personnes qui le connaissent peuvent vous inviter`);
     return true;
   }
-  /* 1.53 : tout compte a un pseudo — généré au hasard au premier démarrage (ou à la demande : force). Un `set` sur
+  /* réserve le pseudo p (déjà validé) : false s'il appartient à un autre membre ; ancien handle supprimé, profil mis à jour */
+  async function claimPseudo(p) {
+    const h = norm2(p), old = profile.pseudo ? norm2(profile.pseudo) : '';
+    const s = await handles().doc(h).get();
+    if (s.exists && s.data().uid !== uid) return false;
+    try { await handles().doc(h).set(handleDoc(p)); }
+    catch (err) { if (/permission-denied/.test((err && err.code) || '')) return false; throw err; }
+    if (old && old !== h) await handles().doc(old).delete().catch(() => {});
+    await writeProfilePseudo(p, h);
+    profile.pseudo = p;
+    return true;
+  }
+  /* 1.66 : premier candidat libre tiré de l'adresse e-mail (zoro.nouveaux, puis zoro.nouveaux2 à 5) — '' si aucun */
+  async function freeEmailPseudo() {
+    for (const c of emailPseudoCandidates(me.email, 5).filter(x => PSEUDO_RE.test(x))) {
+      if (profile.pseudo && norm2(profile.pseudo) === norm2(c)) return c;
+      try { const s = await handles().doc(norm2(c)).get(); if (!s.exists || s.data().uid === uid) return c; } catch { return ''; }
+    }
+    return '';
+  }
+  /* 1.66 (revue juridique, RGPD art. 25 §2) : le pseudo tiré de l'adresse n'est jamais publié d'office — il est PROPOSÉ une
+     seule fois (fenêtre « Votre pseudo Alixo »), aux 15 ans et plus seulement (tranche d'âge connue), aux comptes dont le
+     pseudo est encore un pseudo tiré au sort. « Garder » est le choix par défaut (Échap, clic à côté). La proposition est
+     mémorisée (profiles/{uid}.pseudoOffered + localStorage par uid) : elle n'est jamais refaite, sur aucun appareil.
+     Âge inconnu ou moins de 15 ans : rien n'est mémorisé, la proposition attend un démarrage où l'âge le permet. */
+  const OFFER_LS = 'alixo.pseudoOffer.' + uid;
+  const isDrawnPseudo = p => { const m = /^([A-Z][a-z]+)([A-Z][a-z]+)(\d{2,3})$/.exec(String(p || '')); return !!m && PSEUDO_ADJ.includes(m[1]) && PSEUDO_NOUN.includes(m[2]); };
+  function offerDone() { try { if (localStorage.getItem(OFFER_LS)) return true; } catch { /* stockage indisponible */ } return !!profile.pseudoOffered; }
+  function markOffered() {
+    try { localStorage.setItem(OFFER_LS, '1'); } catch { /* stockage indisponible */ }
+    profile.pseudoOffered = true;
+    db.collection('profiles').doc(uid).set({ pseudoOffered: true, updatedAt: now() }, { merge: true }).catch(err => console.error('Share (profil) :', err));
+  }
+  /* renvoie 'skip' (rien proposé), 'kept' (pseudo tiré au sort gardé) ou 'used' (pseudo de l'adresse enregistré) */
+  async function offerEmailPseudo() {
+    if (offerDone() || !profile.pseudo || !pseudoFromEmail(me.email)) return 'skip';
+    if (!isDrawnPseudo(profile.pseudo)) { markOffered(); return 'skip'; }   // pseudo choisi par l'utilisateur : on n'y touche pas
+    const ag = AlixoApp.ageGroup ? AlixoApp.ageGroup() : '';
+    if (ag !== '15-17' && ag !== 'adult') return 'skip';
+    const c = await freeEmailPseudo(); if (!c) return 'skip';
+    const pop = document.getElementById('popover');
+    if (pop && !pop.hidden) return 'skip';   // une autre fenêtre est ouverte : la proposition attend le prochain démarrage
+    markOffered();
+    const kept = profile.pseudo;
+    const yes = await confirmDialog({ title: 'Votre pseudo Alixo', text: `Nous vous proposons @${c}, tiré du début de votre adresse e-mail. Les autres membres le verront dans les partages, le Workspace et les liens publics. Si cette adresse contient votre nom, préférez un autre pseudo.`, ok: `Utiliser @${c}`, cancel: `Garder @${kept}`, danger: false });
+    if (!yes) return 'kept';
+    /* le candidat a pu être pris entre-temps : suffixes 2 à 5 */
+    const cands = [c].concat(emailPseudoCandidates(me.email, 5).filter(x => x !== c && PSEUDO_RE.test(x)));
+    try {
+      for (const p of cands) if (await claimPseudo(p)) { toast(`Pseudo « ${p} » enregistré — modifiable dans Paramètres › Compte`); return 'used'; }
+      toast('Ce pseudo est déjà pris — vous gardez @' + kept);
+    } catch (err) { console.error('Share (pseudo) :', err); toast(friendly(err), { duration: 7000 }); }
+    return 'kept';
+  }
+  /* 1.53 : tout compte a un pseudo — généré au premier démarrage (ou à la demande : force). Un `set` sur
      un handle qui appartient à quelqu'un d'autre est refusé par les règles (permission-denied) : c'est une collision,
-     on retire un autre nom (5 essais). Renvoie le pseudo, ou lève une erreur. */
+     on essaie le nom suivant. Renvoie le pseudo, ou lève une erreur.
+     1.66 : toujours tiré au sort (rien d'identifiant n'est publié d'office) ; le pseudo tiré de l'adresse e-mail est
+     seulement proposé ensuite (offerEmailPseudo). Les comptes qui ont déjà un pseudo le gardent. */
   async function ensurePseudo(force) {
     if (profile.pseudo && !force) return profile.pseudo;
     const old = profile.pseudo ? norm2(profile.pseudo) : '';
@@ -1967,25 +2044,42 @@ window.AlixoShare = (() => {
   if (window.alixoDesktop && window.alixoDesktop.onDeepLink) window.alixoDesktop.onDeepLink(handleDeepLink);
   if (/#share=/.test(location.hash)) setTimeout(() => handleDeepLink(location.hash.replace('#share=', 'share/')), 600);
 
+  /* 1.66 : Paramètres › Compte, « Proposer depuis mon e-mail » (bouton rendu par app.js) : remplit le champ avec le premier
+     candidat libre — rien n'est enregistré sans « Enregistrer ». Écoute déléguée : la carte est reconstruite à chaque rendu */
+  document.addEventListener('click', async e => {
+    const btn = e.target && e.target.closest ? e.target.closest('#po-pseudo-mail') : null;
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const c = await freeEmailPseudo(), f = document.getElementById('po-pseudo');
+      if (c && f) { f.value = c; f.focus(); toast(`Proposition : @${c} — cliquez sur « Enregistrer » pour l’utiliser`); }
+      else toast('Aucun pseudo libre ne peut être tiré de votre adresse e-mail');
+    } finally { btn.disabled = false; }
+  });
+
   /* ---------------- démarrage ---------------- */
   (async () => {
     await loadProfile();
-    /* 1.53 : tout compte a un pseudo — tiré au sort au premier démarrage (message unique), sinon annuaire nettoyé si besoin */
+    /* 1.53 : tout compte a un pseudo — tiré au sort au premier démarrage (message unique), sinon annuaire nettoyé si besoin.
+       1.66 : puis, une seule fois, proposition du pseudo tiré de l'adresse e-mail (offerEmailPseudo) */
+    let fresh = '';
     if (!profile.pseudo) {
-      try {
-        const p = await ensurePseudo();
-        toast(`Votre pseudo Alixo : ${p} — c’est ce que voient les autres membres. Modifiable dans Paramètres › Compte.`, { duration: 10000 });
-      } catch (err) { console.error('Share (pseudo) :', err); saveProfile(); }
+      try { fresh = await ensurePseudo(); } catch (err) { console.error('Share (pseudo) :', err); saveProfile(); }
     } else migrateHandle();
+    setTimeout(async () => {
+      let r = 'skip';
+      try { r = await offerEmailPseudo(); } catch (err) { console.error('Share (pseudo) :', err); }
+      if (fresh && r === 'skip') toast(`Votre pseudo Alixo : ${fresh} — c’est ce que voient les autres membres. Modifiable dans Paramètres › Compte.`, { duration: 10000 });
+    }, 1200);
     ready = true;
     start();
     setTimeout(push, 2500);
   })();
 
-  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, noteOpened, leaveEvent, mySharesOf, hasEventShares, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
+  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, freeEmailPseudo, offerEmailPseudo, noteOpened, leaveEvent, mySharesOf, hasEventShares, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
     sharedFilesIn, sharedFileById, shareMeta, fetchFile, openSharedFile,
     /* 1.53 : lien de partage, pseudo aléatoire, rendu pur de la boîte (tests) */
-    setLink, joinByCode, randomPseudo, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
+    setLink, joinByCode, randomPseudo, pseudoFromEmail, emailPseudoCandidates, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },
     /* 1.32 : Alixo Business */
     setOrg, orgShares, openShared, inviteDirect: (sid, who, role) => invite(sid, who, role, { direct: true }), afterInvite: (sid, inv) => { const sh = shares.get(sid); if (sh) afterInvite(sh, inv); } };
 })();

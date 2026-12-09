@@ -134,7 +134,8 @@
     let res = []; try { res = c.out(vals); } catch { res = []; }
     const rows = c.inputs.map(inp => { const v = vals[inp.k]; const lab = inp.sel ? ((inp.sel.find(x => x[0] === v) || [])[1] || '') : (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : String(v ?? '')); return [inp.l, lab + (inp.u && lab ? ' ' + inp.u : '')]; });
     const total = res.map(r => `${r.l} : ${typeof r.v === 'number' && !isFinite(r.v) ? '—' : String(r.v).replace('.', ',')}${r.u ? ' ' + r.u : ''}${r.note ? ' (' + r.note + ')' : ''}`).join(' · ');
-    return { title: c.name, sub: c.sub || '', rows, total };
+    /* 1.66.0 : couleur de la spécialité et avertissement de pied (js/specblocks.js) */
+    return { title: c.name, sub: c.sub || '', rows, total, color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : '', foot: typeof c.foot === 'string' ? c.foot : '' };
   }
   const clock = secs => { secs = Math.max(0, Math.round(+secs || 0)); const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
   const timerText = b => `⏱ ${b.mode === 'up' ? 'Chronomètre' : 'Compte à rebours ' + clock(b.secs)}${b.label ? ' — ' + b.label : ''}`;
@@ -481,7 +482,7 @@
         case 'score':
         case 'mcalc': {
           const sl = b.type === 'score' ? scoreLines(b) : calcLines(b);
-          const cc = parseColor('#c04343');
+          const cc = parseColor(sl.color || '#c04343');
           pdf.y += 8; pdf.ensure(60);
           const top = pdf.y;
           pdf.rect(pdf.M, top, pdf.cw, 22, blend(cc, 0.12));
@@ -498,6 +499,7 @@
           }
           pdf.y += 3; pdf.rect(pdf.M, pdf.y, pdf.cw, 0.6, blend(cc, 0.3)); pdf.y += 5;
           layoutRuns(pdf, [{ text: (b.type === 'score' ? 'Total : ' : 'Résultat : '), b: true, color: cc }, { text: sl.total, b: true }], { size: 10.5, x: pdf.M + 10, width: pdf.cw - 20, lineH: 14 });
+          if (sl.foot) { pdf.y += 4; layoutRuns(pdf, [{ text: sl.foot, color: INK2 }], { size: 9, x: pdf.M + 10, width: pdf.cw - 20, lineH: 12 }); }
           pdf.y += 8;
           break;
         }
@@ -833,12 +835,13 @@
   /* score clinique / calculateur → tableau Word à deux colonnes */
   function scoreTableXml(b) {
     const sl = b.type === 'score' ? scoreLines(b) : calcLines(b);
-    const cc = parseColor('#c04343'), bc = hex(blend(cc, 0.3));
+    const cc = parseColor(sl.color || '#c04343'), bc = hex(blend(cc, 0.3));
     const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${bc}"/>`).join('');
     const cell = (inner, w, fill, span) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span ? `<w:gridSpan w:val="${span}"/>` : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:tcPr>${inner}</w:tc>`;
     let rows = `<w:tr>${cell(para(runXml({ text: sl.title }, { b: true, color: hex(blend(cc, 0.85)) }) + runXml({ text: sl.sub ? '   ' + sl.sub : '', color: INK3 })), 9000, hex(blend(cc, 0.12)), 2)}</w:tr>`;
     for (const [l, v] of sl.rows) rows += `<w:tr>${cell(para(runXml({ text: l })), 6300)}${cell(para(runXml({ text: v }, { b: true }), '<w:jc w:val="right"/>'), 2700)}</w:tr>`;
     rows += `<w:tr>${cell(para(runXml({ text: (b.type === 'score' ? 'Total : ' : 'Résultat : ') }, { b: true, color: hex(cc) }) + runXml({ text: sl.total }, { b: true })), 9000, hex(blend(cc, 0.05)), 2)}</w:tr>`;
+    if (sl.foot) rows += `<w:tr>${cell(para(runXml({ text: sl.foot, color: INK2 })), 9000, '', 2)}</w:tr>`;
     return `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblCellMar><w:left w:w="110" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="6300"/><w:gridCol w:w="2700"/></w:tblGrid>${rows}</w:tbl>${para('')}`;
   }
 
