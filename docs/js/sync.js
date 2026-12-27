@@ -76,6 +76,17 @@ window.AlixoSync = (() => {
   const suspects = new Set();       // séances d'un lot refusé : renvoyées une par une (une seule fautive ne bloque plus les autres)
   let inFlight = 0, roundFailed = false, again = false, failN = 0, retryTm = null;
   let metaErr = '', bigErr = '', lastShown = '';
+  /* 1.68.0 (quota d'écritures, partagé par tous les comptes) : une séance de cours déjà dans le compte n'y repart pas plus d'une
+     fois toutes les 20 s pendant la frappe. `deferred` (id → échéance) est refaite à chaque push ; ce qui y figure est
+     enregistré sur l'appareil, PAS dans le compte : ni « synchronisé », ni alixo.sync.clean n'en tiennent compte. Départ
+     immédiat (push(true)) quand la page se cache ou se ferme, au retour du réseau et à la déconnexion. Dès qu'un autre
+     appareil écrit la même séance, plus aucun report pendant 2 min. Tests : window.ALIXO_SYNC_WAIT (0 : pas de report). */
+  const WAIT = Number.isFinite(window.ALIXO_SYNC_WAIT) && window.ALIXO_SYNC_WAIT >= 0 ? window.ALIXO_SYNC_WAIT : 20000;
+  const OTHER_MS = 2 * 60000;
+  const deferred = new Map();       // id → heure de l'envoi différé
+  const lastSentAt = new Map();     // id → départ du dernier envoi (retiré s'il échoue : reprise sans report)
+  const remoteSeen = new Map();     // id → heure de réception de la dernière version d'un autre appareil
+  let deferTm = null, forceNext = false;
   let metaBigWarned = false, badMetaLogged = false;
   const META_BIG = 'erreur — trop de dossiers, de tâches ou d’événements pour votre compte (plus de 1 Mo) : les derniers changements restent sur cet appareil';
   const DOC_MAX = 1000000;          // octets : un document Firestore est limité à 1 Mio (marge pour les autres champs)
@@ -84,12 +95,17 @@ window.AlixoSync = (() => {
   const SEND_ERR = 'erreur — envoi en échec, nouvel essai automatique';
   const OFFLINE = 'hors ligne — modifications gardées sur cet appareil, envoyées au retour de la connexion';
   const isOffline = err => (typeof navigator !== 'undefined' && navigator.onLine === false) || !!(err && (err.code === 'unavailable' || /offline|hors ligne/i.test(String(err.message || ''))));
-  const status = () => metaErr || (suspects.size ? SEND_ERR : '') || bigErr || imgErr() || statusTxt;
+  const SOON = 'envoi à votre compte dans quelques secondes';
+  const status = () => {
+    const e = metaErr || (suspects.size ? SEND_ERR : '') || bigErr || imgErr(); if (e) return e;
+    if (statusTxt !== 'synchronisé' || !(deferred.size || sendingDocs.size || sendingMeta !== null)) return statusTxt;
+    return navigator.onLine === false ? OFFLINE : SOON;   // en cours ou différé : pas encore dans le compte
+  };
   const showStatus = () => { const s = status(); if (s === lastShown) return; lastShown = s; try { if (app.refreshSaveStatus) app.refreshSaveStatus(); } catch { /* indicateur absent */ } };
 
   /* mémoire de l'appareil, par compte (clés hors du stockage principal) */
   const lsGet = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch { return def; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage plein ou indisponible */ } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* stockage plein ou indisponible */ } };
   const SFX = A.storageSuffix ? A.storageSuffix() : '';
   /* éléments de la méta déjà vus dans le compte (kind → id → updatedAt de la version vue) : un élément présent ici, absent
      du compte, n'est gardé que s'il n'y a jamais été vu ou s'il a été modifié ici depuis — sinon il a été supprimé ailleurs
@@ -142,6 +158,63 @@ window.AlixoSync = (() => {
   let late = (() => { const l = lsGet(LATE_LS, null), out = {}; if (l && typeof l === 'object' && !Array.isArray(l)) for (const id of Object.keys(l).slice(0, 2000)) { const v = l[id]; if (!UNSAFE_KEYS.includes(id) && Array.isArray(v) && +v[0] > 0 && +v[1] > 0) out[id] = [+v[0], +v[1]]; } return out; })();
   const unsent = d => cleanAt > 0 && (+d.updatedAt || 0) > cleanAt && (+d.updatedAt || 0) <= Date.now();
   const sentLate = d => { const l = Object.prototype.hasOwnProperty.call(late, d.id) ? late[d.id] : null; const tomb = app.state.deleted && app.state.deleted.docs ? +app.state.deleted.docs[d.id] || 0 : 0; return !!l && l[0] === (+d.updatedAt || 0) && tomb > 0 && tomb < l[1]; };
+  /* 1.68.0 : versions pas encore confirmées par le compte (envoi différé, ou parti à la fermeture) : id → updatedAt. Écrit au
+     report, effacé à la confirmation. Au démarrage, une séance ainsi notée et remplacée par une version plus récente d'un
+     autre appareil n'est pas perdue : elle est gardée en copie (la base commune n'est plus connue, on ne peut pas fusionner). */
+  const WAIT_LS = 'alixo.sync.wait' + SFX;
+  const waiting = (() => { const w = lsGet(WAIT_LS, null), out = {}; if (w && typeof w === 'object' && !Array.isArray(w)) for (const id of Object.keys(w).slice(0, 2000)) if (!UNSAFE_KEYS.includes(id) && +w[id] > 0) out[id] = +w[id]; return out; })();
+  const waitOf = id => (Object.prototype.hasOwnProperty.call(waiting, id) ? waiting[id] : 0);
+  const noteWait = (id, at) => { if (UNSAFE_KEYS.includes(id) || !(at > 0)) return false; if (waitOf(id) === at) return true; waiting[id] = at; if (lsSet(WAIT_LS, waiting)) return true; delete waiting[id]; return false; };
+  const clearWait = (id, at) => { if (waitOf(id) && waitOf(id) <= at) { delete waiting[id]; lsSet(WAIT_LS, waiting); } };
+  /* 1.68.0 : LIGNÉE des versions d'une séance. users/{uid}/docs/{id} porte, à côté de `data`, `ver` (identifiant de cette
+     version : 6 caractères au hasard propres à cette page ouverte + 8 d'heure, toujours croissants) et `anc` (versions dont elle
+     tient compte : les 12 dernières, et la dernière de chaque page au-delà, 40 au plus). Les versions d'une même page se
+     suivent : citer l'une, c'est tenir compte de toutes ses précédentes. Une écriture n'est tenue pour une suite de la nôtre
+     que si elle la cite ainsi : une date ne le prouve pas (écriture en file rejouée au retour du réseau). Une version d'Alixo
+     antérieure écrit sans ces champs : lignée inconnue. Le serveur MCP les laisse en place et n'écrit que si la séance n'a pas
+     bougé depuis sa lecture : même `ver`, autre contenu = suite de cette version.
+     Sur l'appareil : `lineage` (id → { ver, anc, own, sum }), pour la version tenue pour base (lastPushedDocs) — own : écrite
+     d'ici ; sum : empreinte du texte du compte ; et, d'un lancement à l'autre, id → [ver, own, ver du dernier envoi parti, date
+     de la séance envoyée, sum, sum du dernier envoi parti]. */
+  const VER_RE = /^[A-Za-z0-9]{6,24}$/, ANC_NEAR = 12, ANC_MAX = 40, TAG = 6;
+  const rand = n => { const c = 'abcdefghijklmnopqrstuvwxyz0123456789'; let out = ''; try { const a = new Uint8Array(n); crypto.getRandomValues(a); for (const x of a) out += c[x % 36]; } catch { while (out.length < n) out += c[Math.floor(Math.random() * 36)]; } return out; };
+  const hashOf = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const x = s.charCodeAt(i); h1 = Math.imul(h1 ^ x, 2654435761); h2 = Math.imul(h2 ^ x, 1597334677); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36); };
+  const VERS_LS = 'alixo.sync.vers' + SFX;
+  const pageTag = rand(TAG);        // propre à cette page ouverte, jamais gardé : deux onglets du même navigateur ne se suivent pas
+  let verTime = 0;
+  const newVer = () => { verTime = Math.max(Date.now(), verTime + 1); return pageTag + verTime.toString(36).padStart(8, '0'); };
+  const okVer = v => (typeof v === 'string' && VER_RE.test(v) ? v : '');
+  function joinAnc(...lists) {
+    const all = [...new Set(lists.flat().filter(okVer))], out = all.slice(0, ANC_NEAR), last = new Map();
+    for (const v of all) { const t = v.slice(0, TAG); if (!last.has(t) || v > last.get(t)) last.set(t, v); }
+    for (const v of last.values()) if (out.length < ANC_MAX && !out.includes(v)) out.push(v);
+    return out;
+  }
+  const readVer = raw => { const ver = okVer(raw && raw.ver); return { ver, anc: ver && Array.isArray(raw.anc) ? joinAnc(raw.anc.slice(0, 64)) : [], sum: raw && typeof raw.data === 'string' ? hashOf(raw.data) : '' }; };
+  /* la version `line` tient-elle compte de `ver` ? */
+  const descends = (line, ver) => !!ver && [line.ver, ...line.anc].some(v => v === ver || (!!v && v.length === ver.length && v.slice(0, TAG) === ver.slice(0, TAG) && v > ver));
+  const NO_LIN = { ver: '', anc: [], own: false, sum: '' };
+  const versDisk = (() => { const v = lsGet(VERS_LS, null), out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const id of Object.keys(v).slice(0, 5000)) { const e = v[id]; if (!UNSAFE_KEYS.includes(id) && Array.isArray(e)) out[id] = [okVer(e[0]), e[1] ? 1 : 0, okVer(e[2]), +e[3] || 0, String(e[4] || '').slice(0, 40), String(e[5] || '').slice(0, 40)]; } return out; })();
+  const diskOf = id => (Object.prototype.hasOwnProperty.call(versDisk, id) ? versDisk[id] : null);
+  const lineage = new Map();
+  for (const id of Object.keys(versDisk)) if (versDisk[id][0]) lineage.set(id, { ver: versDisk[id][0], anc: [], own: !!versDisk[id][1], sum: versDisk[id][4] });
+  const linOf = id => lineage.get(id) || NO_LIN;
+  const lineToSave = new Set();     // lignées à écrire une fois la séance elle-même enregistrée (onLocalSave)
+  function saveLines(ids) {
+    let ch = false;
+    for (const id of ids) {
+      if (UNSAFE_KEYS.includes(id)) continue;
+      const l = lineage.get(id), e = diskOf(id);
+      if (!l) { if (e) { delete versDisk[id]; ch = true; } continue; }
+      if (!e || e[0] !== l.ver || !!e[1] !== l.own || e[2] || e[4] !== l.sum) { const busy = !!e && sendingDocs.has(id); versDisk[id] = [l.ver, l.own ? 1 : 0, busy ? e[2] : '', busy ? e[3] : 0, l.sum || '', busy ? e[5] : '']; ch = true; }
+    }
+    if (ch) lsSet(VERS_LS, versDisk);
+  }
+  /* `raw` (reçu du compte) devient la base ; notre lignée est ajoutée à la sienne : ce que nous tenions y est, ou en copie */
+  function adoptLine(id, line, own) { const h = linOf(id); lineage.set(id, { ver: line.ver, anc: joinAnc(line.anc, [h.ver], h.anc).filter(v => v !== line.ver), own: !!own, sum: line.sum }); lineToSave.add(id); }
+  const seenRaw = new Map();        // id → dernier texte reçu et traité (redonné par l'écoute : pas une nouvelle version)
+  /* note levée seulement une fois l'état écrit sur l'appareil (onLocalSave) : fermé entre les deux, le démarrage la retrouve */
+  const settledWaits = new Set();
   /* séance gardée malgré sa pierre tombale : redatée, et la pierre tombale est ramenée juste AVANT elle au lieu d'être
      seulement levée. Levée, une pierre tombale du compte datée du futur (horloge en avance, donnée forgée) était reposée à
      « maintenant » par la fusion suivante de la méta (app.js › mergeTombstones : aucune date retenue ici → nouvelle date),
@@ -264,13 +337,28 @@ window.AlixoSync = (() => {
     clearTimeout(pushTm);
     pushTm = setTimeout(push, 1200);
   }
+  function onLocalSave() {
+    for (const id of settledWaits) clearWait(id, Infinity);
+    settledWaits.clear();
+    saveLines(lineToSave); lineToSave.clear();
+    schedulePush();
+  }
+  /* heure à laquelle envoyer cette séance, ou 0 : tout de suite */
+  function deferUntil(d, force, now) {
+    if (app.saveFailed && app.saveFailed()) return 0;   // rien n'est gardé sur l'appareil : le compte est la seule copie
+    if (force || !WAIT || WHOLE_KINDS.includes(d.kind) || suspects.has(d.id)) return 0;
+    if (!cloudIds.has(d.id) || !lastPushedDocs.has(d.id)) return 0;
+    if (now - (remoteSeen.get(d.id) || 0) < OTHER_MS) return 0;
+    const due = (lastSentAt.get(d.id) || 0) + WAIT;
+    return now < due ? due : 0;
+  }
 
   /* fin d'une écriture. Échec : nouvel essai après 2, 4, 8… s (2 min au plus), programmé sans attendre les autres écritures
      (hors ligne, celles des séances restent en attente dans Firestore). Succès : nouvel envoi si l'état a changé entre-temps. */
   function settle(ok) {
     inFlight = Math.max(0, inFlight - 1);
     if (!ok && !retryTm) { failN++; retryTm = setTimeout(push, Math.min(120, 2 ** Math.min(failN, 7)) * 1000); }
-    if (ok) { if (!metaErr && !suspects.size) failN = 0; if (again) schedulePush(); }
+    if (ok) { if (!metaErr && !suspects.size) failN = 0; if (again) { if (forceNext) push(true); else schedulePush(); } }
     showStatus();
   }
   /* méta reçue du compte (écoute en direct, ou relue par la transaction d'envoi) : fusion élément par élément (app.js ›
@@ -366,15 +454,21 @@ window.AlixoSync = (() => {
     const batch = db.batch();
     for (const o of group) {
       if (o.del) { batch.delete(docsRef.doc(o.id)); sendingDels.add(o.id); }
-      else { batch.set(docsRef.doc(o.id), { updatedAt: o.at, data: o.json }); sendingDocs.set(o.id, o.json); }
+      else {
+        const h = linOf(o.id);
+        o.ver = newVer(); o.sum = hashOf(o.json); o.anc = joinAnc([h.ver], h.anc);
+        if (!UNSAFE_KEYS.includes(o.id)) versDisk[o.id] = [h.ver, h.own ? 1 : 0, o.ver, +o.at || 0, h.sum || '', o.sum];
+        batch.set(docsRef.doc(o.id), { updatedAt: o.at, data: o.json, ver: o.ver, anc: o.anc }); sendingDocs.set(o.id, o.json); lastSentAt.set(o.id, Date.now()); }
     }
+    lsSet(VERS_LS, versDisk);   // l'envoi peut aboutir sans que la réponse nous parvienne (fermeture)
     inFlight++;
     Promise.resolve().then(() => batch.commit()).then(() => {
       for (const o of group) {
         suspects.delete(o.id);
-        if (o.del) { sendingDels.delete(o.id); lastPushedDocs.delete(o.id); cloudIds.delete(o.id); cloudAt.delete(o.id); }
-        else { sendingDocs.delete(o.id); lastPushedDocs.set(o.id, o.json); cloudIds.add(o.id); }
+        if (o.del) { sendingDels.delete(o.id); lastPushedDocs.delete(o.id); cloudIds.delete(o.id); cloudAt.delete(o.id); lastSentAt.delete(o.id); lineage.delete(o.id); seenRaw.delete(o.id); clearWait(o.id, Infinity); }
+        else { sendingDocs.delete(o.id); lastPushedDocs.set(o.id, o.json); cloudIds.add(o.id); clearWait(o.id, +o.at || 0); const h = linOf(o.id); lineage.set(o.id, { ver: o.ver, anc: joinAnc([h.ver], o.anc, h.anc), own: true, sum: o.sum }); }
       }
+      saveLines(group.map(o => o.id));
       /* confirmation tardive (plus de 5 s : l'écriture attendait, hors ligne) → notée ; sinon l'ancienne note est levée */
       const now = Date.now(); let lateChanged = false;
       for (const o of group) {
@@ -383,17 +477,21 @@ window.AlixoSync = (() => {
         else if (Object.prototype.hasOwnProperty.call(late, o.id)) { delete late[o.id]; lateChanged = true; }
       }
       if (lateChanged) lsSet(LATE_LS, late);
-      if (!again && !sendingDocs.size && !suspects.size && !tooBig.size) noteClean(t0);   // tout ce qui datait d'avant t0 est dans le compte
+      if (!again && !sendingDocs.size && !suspects.size && !tooBig.size && !deferred.size) noteClean(t0);   // tout ce qui datait d'avant t0 est dans le compte
       settle(true);
     }, err => {
       console.error('Sync (envoi) :', err);
-      for (const o of group) { suspects.add(o.id); if (o.del) sendingDels.delete(o.id); else sendingDocs.delete(o.id); }
+      for (const o of group) { suspects.add(o.id); lastSentAt.delete(o.id); if (o.del) sendingDels.delete(o.id); else sendingDocs.delete(o.id); }
       settle(false);
     });
   }
-  function push() {
+  /* force === true : rien n'est différé (fermeture, page cachée, retour du réseau, déconnexion) */
+  function push(force) {
     if (!started) return;
+    force = force === true || forceNext; forceNext = false;
     clearTimeout(retryTm); retryTm = null;
+    clearTimeout(deferTm); deferTm = null;
+    deferred.clear();
     again = false;
     const t0 = Date.now();
     try {
@@ -420,7 +518,7 @@ window.AlixoSync = (() => {
            avance) : redatée juste après elle, pour que la modification soit bien « la plus récente » partout */
         const ca = cloudAt.get(d.id);
         if (ca !== undefined && (+d.updatedAt || 0) <= ca) { d.updatedAt = app.laterThan(ca); j = docJson(d); redated = true; }
-        if (sendingDocs.has(d.id)) { if (sendingDocs.get(d.id) !== j) again = true; continue; }
+        if (sendingDocs.has(d.id)) { if (sendingDocs.get(d.id) !== j) { again = true; if (force) { forceNext = true; noteWait(d.id, +d.updatedAt || 0); } } continue; }
         if (tooBig.get(d.id) === j) continue;   // déjà refusée telle quelle : renvoyée quand elle aura changé
         if (tooHeavy(j)) {
           tooBig.set(d.id, j);
@@ -428,6 +526,10 @@ window.AlixoSync = (() => {
           continue;
         }
         tooBig.delete(d.id);
+        const due = deferUntil(d, force, t0);
+        if (imeWait.has(d.id) && !force) { deferred.set(d.id, t0 + 400); continue; }   // une version reçue attend la fin d'une composition
+        if (due && noteWait(d.id, +d.updatedAt || 0)) { deferred.set(d.id, due); continue; }   // (note impossible à écrire : pas de report)
+        if (force) noteWait(d.id, +d.updatedAt || 0);   // la page peut disparaître avant la réponse du compte
         ops.push({ id: d.id, json: j, at: d.updatedAt || Date.now() });
       }
       for (const id of [...tooBig.keys()]) if (!seenIds.has(id) || lastPushedDocs.get(id) === tooBig.get(id)) tooBig.delete(id);
@@ -449,14 +551,23 @@ window.AlixoSync = (() => {
         cur.push(o); size += len;
       }
       if (cur.length) sendDocs(cur, t0);
-      if (!ops.some(o => !o.del) && !sendingDocs.size && !suspects.size && !tooBig.size) noteClean(t0);   // rien à envoyer : tout est dans le compte
+      if (!ops.some(o => !o.del) && !sendingDocs.size && !suspects.size && !tooBig.size && !deferred.size) noteClean(t0);   // rien à envoyer : tout est dans le compte
       /* une séance d'un lot refusé qui n'est plus à envoyer (retirée, revenue à l'état du compte) ne retient plus l'erreur */
       const live = new Set(ops.map(o => o.id));
       for (const id of [...suspects]) if (!live.has(id) && !sendingDocs.has(id) && !sendingDels.has(id)) suspects.delete(id);
       if (!inFlight && !metaErr && !suspects.size) failN = 0;
       if (redated) app.save();   // la nouvelle date est aussi gardée sur l'appareil (le renvoi qui suit ne trouve plus rien à envoyer)
     } catch (err) { console.error('Sync (envoi) :', err); }
+    if (deferred.size) deferTm = setTimeout(push, Math.max(50, Math.min(...deferred.values()) - Date.now()));   // première échéance
     showStatus();
+  }
+  /* tout ce qui attend part maintenant → promesse tenue une fois le compte à jour, sur un échec, ou après `ms` (3 s) */
+  function flush(ms) {
+    if (!started) return Promise.resolve();
+    clearTimeout(pushTm);
+    push(true);
+    const end = Date.now() + (ms > 0 ? ms : 3000);
+    return new Promise(done => { const look = () => { if ((!inFlight && !again) || retryTm || Date.now() >= end) done(); else setTimeout(look, 40); }; look(); });
   }
 
   /* 1.56.0 (sécurité) : une séance reçue de users/{uid}/docs (autre appareil, serveur MCP) est réassainie avant d'atteindre
@@ -470,7 +581,8 @@ window.AlixoSync = (() => {
      les types. Avant, il ne l'était que pour les séances de cours : un tableur, une planche, un quiz ou une présentation à
      l'identifiant forgé (« x"><img onerror=…> ») entrait dans l'état et s'exécutait dans la bibliothèque (XSS stockée). */
   const DOC_ID = /^[\w-]{1,64}$/;
-  function cleanRemote(remote) {
+  /* same (1.68.0) : Set de JSON de blocs de NOTRE copie, repris sans nouvel examen (AlixoSanitize.doc, opts.same) */
+  function cleanRemote(remote, same) {
     if (!remote || typeof remote !== 'object' || Array.isArray(remote) || typeof remote.id !== 'string') return null;
     if (!DOC_ID.test(remote.id) || UNSAFE_KEYS.includes(remote.id)) return null;
     const local = app.state.docs.find(d => d.id === remote.id) || null;
@@ -487,17 +599,194 @@ window.AlixoSync = (() => {
     } else {
       const AS = window.AlixoSanitize;
       if (!AS || typeof AS.doc !== 'function') return null;
-      try { out = AS.doc(remote, { keepIds: true, keepMeta: true }); } catch (err) { console.error('Sync (assainissement) :', err); return null; }
+      try { out = AS.doc(remote, { keepIds: true, keepMeta: true, same: same || null }); } catch (err) { console.error('Sync (assainissement) :', err); return null; }
       if (out.id !== remote.id) return null;   // identifiant hors format : ignorée
     }
     for (const k of DEVICE_KEYS) { delete out[k]; if (local && local[k] !== undefined) out[k] = JSON.parse(JSON.stringify(local[k])); }
     return out;
   }
 
+  /* ---------------- 1.68.0 : deux versions d'une même séance ----------------
+     Une version reçue qui DESCEND de celle que nous tenions (lignée, plus haut) est reprise ; si nous avions des modifications
+     pas encore envoyées, elle est fusionnée avec elles (js/coedit.js), quelles que soient les dates. Sinon — écriture restée
+     en file sur un appareil hors ligne, ancienne version d'Alixo sans lignée — ce qui manque dans l'une des deux ne prouve
+     aucune suppression : la plus récente reste en place, l'autre est gardée en copie, sauf si la première contient déjà tout
+     son texte. */
+  const canonOf = d => (window.AlixoCoedit ? AlixoCoedit.canon(d) : docJson(d));
+  const copyOf = v => JSON.parse(JSON.stringify(v));
+  /* tout le texte de `d` est-il dans `into` (blocs identiques, tous onglets) ? */
+  function holdsAll(into, d) {
+    if (canonOf(into) === canonOf(d)) return true;
+    const C = window.AlixoCoedit;
+    if (!C || WHOLE_KINDS.includes(into.kind) || WHOLE_KINDS.includes(d.kind)) return false;
+    const sigs = x => C.pagesOf(x).pages.flatMap(p => p.blocks.filter(b => b && b.id).map(b => b.id + ' ' + C.sig(b)));
+    const has = new Set(sigs(into));
+    return sigs(d).every(s => has.has(s));
+  }
+  /* copie d'une version écartée, ou null si elle existe déjà ou a été supprimée. Son identifiant est tiré du contenu, sa date
+     et son titre de la version : deux appareils qui gardent la même version écrivent la même copie, une seule fois */
+  function copyVersion(d) {
+    const c = copyOf(d);
+    for (const k of DEVICE_KEYS) delete c[k];
+    c.id = 'cp' + hashOf(canonOf(c));
+    if (app.state.docs.some(x => x.id === c.id) || tombstoned('docs', c.id, 0)) return null;
+    const at = Math.min(+d.updatedAt || Date.now(), Date.now()), t = new Date(at), p2 = n => String(n).padStart(2, '0');
+    c.titre = `${String(d.titre || 'Sans titre').replace(/ \(copie du \d\d\/\d\d à \d\d:\d\d\)$/, '').slice(0, 170)} (copie du ${p2(t.getDate())}/${p2(t.getMonth() + 1)} à ${p2(t.getHours())}:${p2(t.getMinutes())})`;
+    c.updatedAt = at;
+    return c;
+  }
+  /* version reçue SANS lignée (ancienne version d'Alixo ouverte en même temps) : une seule copie de secours par séance et par
+     période de 24 h. Elle est COMPLÉTÉE : les passages écartés qui ne sont ni dans la séance en place ni déjà dans la copie s'y
+     ajoutent, rien n'en est retiré (sauf un passage dont la suite contient tout le texte). Copie modifiée par l'utilisateur,
+     supprimée ou trop lourde : on n'y touche pas, une autre est créée. id → [copie, date, empreinte de la copie écrite] */
+  const RESC_LS = 'alixo.sync.resc' + SFX, RESC_MS = 86400000;
+  const rescued = (() => { const v = lsGet(RESC_LS, null), out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const id of Object.keys(v).slice(0, 500)) { const e = v[id]; if (!UNSAFE_KEYS.includes(id) && Array.isArray(e) && typeof e[0] === 'string' && Date.now() - e[1] < RESC_MS) out[id] = [e[0], +e[1], String(e[2])]; } return out; })();
+  function noteRescue(id, c, at) { if (UNSAFE_KEYS.includes(id)) return; rescued[id] = [c.id, at, hashOf(canonOf(c))]; lsSet(RESC_LS, rescued); }
+  function extendCopy(prev, winner, loser) {
+    const C = window.AlixoCoedit, c = copyOf(prev), blocks = x => C.pagesOf(x).pages.flatMap(p => p.blocks.filter(b => b && b.id));
+    const body = b => { const o = copyOf(b); delete o.id; return C.sig(o); }, root = v => String(v).replace(/-r[a-z0-9]+$/, '');
+    const have = new Set([...blocks(c), ...blocks(winner)].map(body));
+    if (!Array.isArray(c.blocks)) c.blocks = [];
+    for (const b of blocks(loser)) {
+      if (have.has(body(b))) continue;
+      const add = copyOf(b), rest = x => { const o = copyOf(x); delete o.text; return body(o); };
+      add.id = root(b.id).slice(0, 38) + '-r' + hashOf(body(b)).slice(0, 22);
+      const i = c.blocks.findIndex(x => root(x.id) === root(b.id).slice(0, 38) && typeof x.text === 'string' && x.text && typeof b.text === 'string' && b.text.includes(x.text) && rest(x) === rest(b));
+      if (i >= 0) c.blocks[i] = add; else if (!c.blocks.some(x => x.id === add.id)) c.blocks.push(add);
+      have.add(body(b));
+    }
+    return c;
+  }
+  /* garde `loser` en copie, sauf si `winner` contient tout ; copies : nouvelles copies ; copies.more : copies complétées */
+  function keepVersion(id, winner, loser, line, copies) {
+    if (holdsAll(winner, loser)) return;
+    const e = !line.ver && Object.prototype.hasOwnProperty.call(rescued, id) ? rescued[id] : null;
+    const prev = e && Date.now() - e[1] < RESC_MS ? app.state.docs.find(d => d.id === e[0]) : null;
+    if (prev && window.AlixoCoedit && hashOf(canonOf(prev)) === e[2]) {
+      const c = extendCopy(prev, winner, loser);
+      if (canonOf(c) === canonOf(prev)) return;
+      if (!tooHeavy(docJson(c))) { c.updatedAt = app.laterThan(prev.updatedAt); (copies.more = copies.more || []).push(c); noteRescue(id, c, e[1]); return; }
+    }
+    const c = copyVersion(loser);
+    if (c) { copies.push(c); if (!line.ver) noteRescue(id, c, Date.now()); }
+  }
+  const bell = (title, text) => { try { if (window.AlixoNotify) AlixoNotify.push({ id: 'syncver_' + Date.now().toString(36) + rand(3), kind: 'info', title, text, silent: true }); } catch (err) { console.error(err); } };
+  function announceCopies(copies) {
+    const n = copies.length;
+    const msg = n > 1 ? `${n} séances ont été modifiées ici et sur un autre appareil : les deux versions de chacune sont gardées, les plus anciennes sous un titre « … (copie du …) »` : `Une séance a été modifiée ici et sur un autre appareil : les deux versions sont gardées, la plus ancienne sous le titre « ${copies[0].titre} »`;
+    bell('Deux versions gardées', msg);
+    if (app.toastAfterModals) app.toastAfterModals(msg, { duration: 10000 }); else if (app.toast) app.toast(msg, { duration: 10000 });
+  }
+  /* séance affichée, avec une saisie en cours de composition (touche morte, IME) */
+  const composingIn = d => { const cur = app.currentDoc ? app.currentDoc() : null; return !!cur && cur === d && !!app.isComposing && app.isComposing(); };
+  const imeWait = new Map();        // id → version reçue pendant une composition (la dernière)
+  let imeTm = null;
+  function retryIme() {
+    imeTm = null;
+    const list = [...imeWait].map(([id, raw]) => ({ id, raw }));
+    imeWait.clear();
+    receiveDocs(list, []);
+    showStatus();
+  }
+  /* une version reçue : la séance à appliquer telle quelle, ou null (rien à faire, ou déjà fait) ; `copies` : versions à garder */
+  function receiveOne(id, raw, copies) {
+    if (lastPushedDocs.get(id) === raw.data || sendingDocs.get(id) === raw.data) return null;
+    const parse = () => { let r = null; try { r = JSON.parse(raw.data); } catch { r = null; } if (!r || typeof r !== 'object' || Array.isArray(r)) return null; r.id = id; return r; };   // (sécurité) « null », nombre, liste : ignorée
+    const remote = parse(); if (!remote) return null;
+    if (tombstoned('docs', id, remote.updatedAt || 0)) { schedulePush(); return null; }   // supprimée ici : on ne la reprend pas
+    const local = app.state.docs.find(d => d.id === id), line = readVer(raw), h = linOf(id);
+    /* le compte tient déjà exactement notre version */
+    if (local && raw.data === docJson(local)) { lastPushedDocs.set(id, raw.data); noteCloudAt(id, remote.updatedAt); adoptLine(id, line, h.own); saveLines([id]); deferred.delete(id); clearWait(id, +local.updatedAt || 0); return null; }
+    if (local && composingIn(local)) { imeWait.set(id, raw); if (!imeTm) imeTm = setTimeout(retryIme, 300); return null; }
+    const known = seenRaw.get(id) === raw.data;
+    if (known && !h.own) return null;   // redonnée par l'écoute, rien d'envoyé d'ici depuis
+    if (local && (known || (line.ver && line.ver !== h.ver && descends(h, line.ver)))) {
+      /* version dont la nôtre descend, revenue dans le compte (écriture en file rejouée) : la nôtre repart */
+      lastPushedDocs.set(id, raw.data); noteCloudAt(id, remote.updatedAt); schedulePush(); return null;
+    }
+    remoteSeen.set(id, Date.now());
+    seenRaw.set(id, raw.data);
+    if (!local) return cleanRemote(remote);
+    const cur = app.currentDoc ? app.currentDoc() : null;
+    if (cur && cur === local) app.syncCurrentFromDom();   // les dernières frappes
+    const whole = WHOLE_KINDS.includes(local.kind) || WHOLE_KINDS.includes(remote.kind);
+    const child = descends(line, h.ver);
+    const dirty = lastPushedDocs.has(id) ? docJson(local) !== lastPushedDocs.get(id) : waitOf(id) > 0 || unsent(local) || (+local.updatedAt || 0) > (+remote.updatedAt || 0);   // (sans base : démarrage en échec)
+    let clean = null;
+    if (child) {
+      if (!dirty) return cleanRemote(remote);   // suite de la nôtre, rien en attente ici : reprise, quelle que soit sa date
+      if (!whole) { try { if (mergeUnsent(id, local, remote, line)) return null; } catch (err) { console.error('Sync (fusion) :', err); } }
+    }
+    clean = cleanRemote(parse()); if (!clean) return null;   // (la fusion a pu modifier l'objet reçu)
+    const localWins = (+local.updatedAt || 0) > (+clean.updatedAt || 0);
+    /* suite d'un document entier (présentation, tableur…) modifié aussi ici, ou lignée inconnue : la plus récente, comme avant */
+    const keepBoth = whole ? !child && !!line.ver && !!h.ver : localWins || dirty || h.own || (!child && !!line.ver && !!h.ver);   // deux lignées connues et séparées : même un texte venu d'ailleurs (serveur MCP) est gardé
+    if (keepBoth) keepVersion(id, localWins ? local : clean, localWins ? clean : local, line, copies);
+    if (!localWins) return clean;
+    lastPushedDocs.set(id, raw.data); noteCloudAt(id, clean.updatedAt); adoptLine(id, line, true); schedulePush();
+    return null;
+  }
+  function receiveDocs(list, removed) {
+    const upserts = [], copies = [], lines = new Map();
+    for (const { id, raw } of list) { try { const c = receiveOne(id, raw, copies); if (c) { upserts.push(c); lines.set(c.id, readVer(raw)); } } catch (err) { console.error('Sync (réception d’une séance) :', err); } }
+    const more = copies.more || [];
+    if (upserts.length || copies.length || more.length || removed.length) app.applyRemoteDocs(upserts.concat(copies, more), removed);
+    for (const c of upserts) { noteReceived(c.id, c, lines.get(c.id)); noteCloudAt(c.id, c.updatedAt); }   // version assainie, notée une fois appliquée : pas de renvoi tant qu'elle n'est pas modifiée ici
+    if (copies.length) announceCopies(copies);   // (une copie complétée a déjà été annoncée)
+    if (copies.length || more.length) schedulePush();
+  }
+  /* fusion à partir de la dernière version commune (lastPushedDocs), que la version reçue doit avoir pour ancêtre. → true si
+     c'est fait ; false : fusion impossible */
+  function mergeUnsent(id, local, remote, line) {
+    const C = window.AlixoCoedit, AS = window.AlixoSanitize, last = lastPushedDocs.get(id);
+    if (!C || !AS || !AS.cleanMerged || last === undefined) return false;
+    if (WHOLE_KINDS.includes(local.kind) || WHOLE_KINDS.includes(remote.kind)) return false;
+    let raw = null; try { raw = JSON.parse(last); } catch { raw = null; }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || WHOLE_KINDS.includes(raw.kind)) return false;
+    const cur = app.currentDoc ? app.currentDoc() : null, shown = !!cur && cur === local;
+    const mine = copyOf(local), trusted = AS.blockJsonSet(mine);
+    /* base et version reçue passent par le même assainissement : ce que l'autre appareil n'a pas touché y reste identique */
+    const clean = cleanRemote(remote, trusted);
+    const base = cleanRemote(Object.assign(copyOf(raw), { id }), trusted);
+    if (!clean || !base) return false;
+    /* … et un champ simple inchangé ici reste « inchangé » même si l'assainissement en modifie la forme (prof: '' retiré…) */
+    const J = v => JSON.stringify(v);
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(raw)])) {
+      if (UNSAFE_KEYS.includes(k) || ['id', 'blocks', 'pages', 'page'].includes(k) || J(mine[k]) !== J(raw[k])) continue;
+      if (mine[k] === undefined) delete base[k]; else base[k] = copyOf(mine[k]);
+    }
+    const tab = (d, pid) => (Array.isArray(d.pages) ? d.pages : []).find(p => p && p.id === pid);
+    for (const p of Array.isArray(base.pages) ? base.pages : []) { const a = tab(mine, p.id), b = tab(raw, p.id); if (a && b && a.titre === b.titre) p.titre = a.titre; }
+    const caret = shown && app.caretInfo ? app.caretInfo() : null;
+    const { doc: merged, report } = C.merge3Doc(base, mine, clean, { typingId: shown && app.typingBlockId ? app.typingBlockId() : null, caretId: caret && caret.id, caret: caret ? caret.off : null, caretKey: caret ? caret.key : '', keepBoth: true, preferLocal: (+mine.updatedAt || 0) > (+clean.updatedAt || 0) });
+    AS.cleanMerged(merged, AS.blockJsonSet(mine, clean));
+    const conflict = report.conflicts.length > 0 || report.otherConflicts > 0;
+    if (shown && report.otherConflicts) bell('Deux versions gardées', `« ${merged.titre || 'Sans titre'} » : un passage d’un autre onglet a été modifié ici et sur un autre appareil. Les deux versions sont gardées, à relire.`);
+    if (shown) app.applyMergedDoc(merged, report, { account: true, byName: report.pageGone ? 'un autre appareil' : '' });
+    else {
+      app.applyRemoteDocs([merged], []);
+      if (conflict) { const msg = `« ${merged.titre || 'Sans titre'} » : un passage a été modifié ici et sur un autre appareil. Les deux versions sont gardées, à relire.`; bell('Deux versions gardées', msg); if (app.toast) app.toast(msg, { duration: 10000 }); }
+    }
+    noteCloudAt(id, clean.updatedAt);
+    noteReceived(id, clean, line);
+    const now = app.state.docs.find(d => d.id === id);
+    if (now && lastPushedDocs.get(id) !== docJson(now)) { now.updatedAt = app.laterThan(Math.max(+now.updatedAt || 0, +clean.updatedAt || 0)); app.save(); schedulePush(); }
+    return true;
+  }
+  /* version reçue (assainie) appliquée : elle devient la base. Même contenu ici, à l'onglet affiché ou à la date près : rien à
+     renvoyer — sinon deux appareils ouverts sur des onglets différents se renverraient la séance sans fin */
+  function noteReceived(id, clean, line) {
+    adoptLine(id, line, false);
+    const now = app.state.docs.find(d => d.id === id);
+    if (now && now !== clean && canonOf(now) === canonOf(clean)) { if (clean.updatedAt !== undefined) now.updatedAt = clean.updatedAt; lastPushedDocs.set(id, docJson(now)); }
+    else lastPushedDocs.set(id, docJson(clean));
+    if (now && lastPushedDocs.get(id) === docJson(now)) { deferred.delete(id); settledWaits.add(id); }
+  }
+
   /* ---------------- réception (temps réel) ---------------- */
   function listen() {
     docsRef.onSnapshot(snap => {
-      const upserts = [];
+      const news = [];
       const removed = [];
       const kept = [];
       snap.docChanges().forEach(ch => { try {
@@ -507,7 +796,7 @@ window.AlixoSync = (() => {
           if (sendingDels.has(id)) return;                    // 1.63.0 : notre propre suppression, en cours de confirmation
           const last = lastPushedDocs.get(id);
           if (last === undefined) return;
-          lastPushedDocs.delete(id); cloudAt.delete(id);
+          lastPushedDocs.delete(id); cloudAt.delete(id); imeWait.delete(id); seenRaw.delete(id); lineage.delete(id); lineToSave.add(id);
           /* 1.63.0 : supprimée ailleurs, mais modifiée ici depuis son dernier envoi → la modification n'est pas perdue : la
              séance est gardée, redatée (plus récente que la suppression) et renvoyée au compte */
           const mine = app.state.docs.find(d => d.id === id);
@@ -518,23 +807,16 @@ window.AlixoSync = (() => {
         const raw = ch.doc.data();
         if (!raw || !raw.data) return;
         cloudIds.add(id);
-        if (lastPushedDocs.get(id) === raw.data || sendingDocs.get(id) === raw.data) return;      // déjà à jour (1.63.0 : ou notre envoi en cours de confirmation)
-        let remote; try { remote = JSON.parse(raw.data); } catch { return; }
-        if (!remote || typeof remote !== 'object' || Array.isArray(remote)) return;   // (sécurité) « null », nombre, liste : ignorée — avant, l'exception interrompait la réception
-        if (tombstoned('docs', id, remote.updatedAt || 0)) { schedulePush(); return; }   // supprimée ici : on ne la reprend pas
-        const local = app.state.docs.find(d => d.id === id);
-        if (local && (local.updatedAt || 0) > (remote.updatedAt || 0)) {
-          /* le local est plus récent : la version du compte est notée, et la nôtre repart — avant, rien n'était renvoyé
-             (lastPushedDocs valait encore notre texte) : le compte gardait l'ancienne version jusqu'au redémarrage */
-          lastPushedDocs.set(id, raw.data); noteCloudAt(id, remote.updatedAt); schedulePush(); return;
+        if (sendingDocs.get(id) === raw.data) return;      // 1.63.0 : notre envoi en cours de confirmation
+        if (lastPushedDocs.get(id) === raw.data) {         // déjà à jour (même texte écrit ailleurs : sa lignée s'ajoute à la nôtre)
+          imeWait.delete(id);
+          const line = readVer(raw), h = linOf(id);
+          if (line.ver && line.ver !== h.ver && !descends(h, line.ver)) { adoptLine(id, line, h.own); saveLines([id]); }
+          return;
         }
-        if (remote && typeof remote === 'object') remote.id = id;
-        const clean = cleanRemote(remote);
-        if (!clean) return;
-        upserts.push(clean);
+        news.push({ id, raw });
       } catch (err) { console.error('Sync (réception d’une séance) :', err); } });
-      if (upserts.length || removed.length) app.applyRemoteDocs(upserts, removed);
-      for (const c of upserts) { lastPushedDocs.set(c.id, docJson(c)); noteCloudAt(c.id, c.updatedAt); }   // version assainie, notée une fois appliquée : pas de renvoi tant qu'elle n'est pas modifiée ici
+      receiveDocs(news, removed);
       if (kept.length) {
         for (const d of kept) { cloudIds.delete(d.id); keepDoc(d); }
         if (metaJson() !== cloudMeta) lastPushedMeta = cloudMeta;   // la méta repart : celle du compte ne doit pas garder une pierre tombale (datée du futur) posée sur une séance gardée
@@ -567,7 +849,7 @@ window.AlixoSync = (() => {
         let d = null; try { d = JSON.parse(raw.data); } catch { d = null; }
         /* (sécurité) contenu illisible, « null », nombre ou liste : ignorée, et jamais notée « connue » — avant, « null » levait
            une exception qui interrompait le démarrage à mi-chemin, et les séances déjà notées étaient ensuite supprimées du compte */
-        if (d && typeof d === 'object' && !Array.isArray(d)) remoteDocs.push({ id: s.id, json: raw.data, d });
+        if (d && typeof d === 'object' && !Array.isArray(d)) remoteDocs.push({ id: s.id, json: raw.data, d, line: readVer(raw) });
       });
 
       /* 1.63.0 : méta lue d'abord, et ses pierres tombales fusionnées avant tout — ce qui a été supprimé sur un autre appareil
@@ -600,20 +882,41 @@ window.AlixoSync = (() => {
       }
       /* (les séances gardées sont redatées plus bas, APRÈS la fusion de la méta — keepDoc) */
 
-      const upserts = [], known = new Map();
+      const upserts = [], known = new Map(), copies = [];
+      for (const id of Object.keys(waiting)) if (!app.state.docs.some(d => d.id === id)) clearWait(id, Infinity);
+      { const gone = Object.keys(versDisk).filter(id => !app.state.docs.some(d => d.id === id)); for (const id of gone) lineage.delete(id); saveLines(gone); }   // lignées de séances qui n'existent plus ici
+      const ownNow = new Set();   // séances dont la version d'ici a été écrite par cet appareil
       for (const r of remoteDocs) {
-        cloudIds.add(r.id);
+        cloudIds.add(r.id); seenRaw.set(r.id, r.json);
         if (tombstoned('docs', r.id, r.d.updatedAt || 0)) continue;   // supprimée ici : sera effacée du nuage au push
         const local = app.state.docs.find(d => d.id === r.id);
-        if (!local || (r.d.updatedAt || 0) > (local.updatedAt || 0)) {
-          if (r.d && typeof r.d === 'object') r.d.id = r.id;
+        r.d.id = r.id;
+        if (!local) {
           const clean = cleanRemote(r.d);
-          if (clean) { upserts.push(clean); known.set(r.id, docJson(clean)); continue; }
           /* 1.63.0 : séance du compte illisible ici (assainissement en échec, format inconnu) et sans copie locale : on
              l'ignore SANS la noter « connue » — sinon le premier envoi la supprimait du compte (absente d'ici = supprimée) */
-          if (!local) continue;
+          if (clean) { upserts.push(clean); known.set(r.id, docJson(clean)); }
+          continue;
         }
-        known.set(r.id, r.json);
+        const h = linOf(r.id), e = diskOf(r.id), v = r.line;
+        if (r.json === docJson(local) || (app.isLocalOnly && app.isLocalOnly(local))) { known.set(r.id, r.json); if (h.own || (e && e[2] && e[2] === v.ver)) ownNow.add(r.id); clearWait(r.id, +local.updatedAt || 0); continue; }
+        /* 1.68.0 : mêmes règles qu'en direct (receiveOne), mais la base commune n'est plus connue : pas de fusion.
+           landed : notre dernier envoi, jamais confirmé ici, avait bien abouti — la version du compte en tient compte */
+        const landed = !!e && !!e[2] && descends(v, e[2]) && (+local.updatedAt || 0) <= e[3];
+        /* same : le compte tient encore le texte que nous avions (ou notre dernier envoi) — à `ver` égal, un autre contenu est un
+           ajout du serveur MCP */
+        const same = (!!h.ver && v.ver === h.ver && (!h.sum || h.sum === v.sum)) || (!!e && !!e[2] && v.ver === e[2] && e[5] === v.sum), child = landed || same || descends(v, h.ver);
+        const dirty = !landed && waitOf(r.id) > 0 && (+local.updatedAt || 0) >= waitOf(r.id);
+        const whole = WHOLE_KINDS.includes(local.kind) || WHOLE_KINDS.includes(r.d.kind);
+        let localWins = (+local.updatedAt || 0) >= (+r.d.updatedAt || 0);
+        if (localWins && !whole && (landed || (child && !same && !dirty && cleanAt > 0 && !unsent(local)))) localWins = false;   // suite de la nôtre, rien en attente ici
+        const clean = cleanRemote(r.d);
+        if (!clean) { known.set(r.id, r.json); continue; }
+        const keepBoth = whole ? !child && !!v.ver && !!h.ver : localWins ? !same && (dirty || !!h.ver) : dirty || (!child && (h.own || (!!v.ver && !!h.ver)));
+        if (keepBoth) keepVersion(r.id, localWins ? local : clean, localWins ? clean : local, v, copies);
+        if (localWins) { known.set(r.id, r.json); ownNow.add(r.id); continue; }
+        settledWaits.add(r.id);
+        upserts.push(clean); known.set(r.id, docJson(clean));
       }
       // docs locaux absents du nuage → seront poussés par le premier push()
       if (meta) {
@@ -642,11 +945,12 @@ window.AlixoSync = (() => {
          et la méta repart, pour que le compte ne garde pas cette pierre tombale */
       for (const d of kept) keepDoc(d);
       if (kept.length && cloudMeta && lastPushedMeta !== cloudMeta && metaJson() !== cloudMeta) lastPushedMeta = cloudMeta;
-      if (upserts.length || removed.length) app.applyRemoteDocs(upserts, removed);
+      if (upserts.length || copies.length || copies.more || removed.length) app.applyRemoteDocs(upserts.concat(copies, copies.more || []), removed);
+      if (copies.length) setTimeout(() => announceCopies(copies), 1500);
       /* (sécurité) séances « connues du compte » notées APRÈS une fusion réussie seulement : un démarrage interrompu ne laisse
          derrière lui aucune liste d'où le premier envoi déduirait des suppressions */
       for (const [id, j] of known) lastPushedDocs.set(id, j);
-      for (const r of remoteDocs) if (known.has(r.id)) noteCloudAt(r.id, r.d.updatedAt);
+      for (const r of remoteDocs) if (known.has(r.id)) { noteCloudAt(r.id, r.d.updatedAt); adoptLine(r.id, r.line, ownNow.has(r.id)); }
       /* accusés tardifs de séances qui n'existent plus ici : oubliés */
       { let ch = false; for (const id of Object.keys(late)) if (!app.state.docs.some(d => d.id === id)) { delete late[id]; ch = true; } if (ch) lsSet(LATE_LS, late); }
       if (kept.length || removed.length) {
@@ -678,11 +982,18 @@ window.AlixoSync = (() => {
   })();
 
   /* 1.63.0 : retour de la connexion — l'envoi en attente (méta en transaction) repart tout de suite */
-  window.addEventListener('online', () => { if (started) schedulePush(); });
+  window.addEventListener('offline', showStatus);
+  window.addEventListener('online', () => { showStatus(); if (started) { forceNext = true; schedulePush(); } });
+  /* 1.68.0 : page cachée ou fermée — ce qui est différé part tout de suite (après l'enregistrement local : app.js › flushOnLeave,
+     écouté avant) */
+  const leave = () => { if (started) { clearTimeout(pushTm); push(true); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+  window.addEventListener('pagehide', leave);
 
   return {
     enabled: true,
-    onLocalSave: schedulePush,
+    onLocalSave,
+    flush,    // 1.68.0 : envoi immédiat de ce qui attend (js/auth.js › signOut)
     status,   // 1.63.0 : « erreur — … » tant qu'un envoi échoue (séance, méta, image) ou qu'une séance dépasse la taille admise
     pushImage,
     fetchImage,

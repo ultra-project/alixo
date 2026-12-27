@@ -149,7 +149,7 @@ window.AlixoBusiness = (() => {
     unsubs.push(store.listenRequests(oid, rs => { requests = rs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); refreshUI(); if (isMod() && rs.length && window.AlixoNotify) rs.forEach(r => AlixoNotify.push({ id: 'bizreq_' + r.id, kind: 'share', title: 'Demande de partage vers l’extérieur', text: `${r.byName || r.byEmail} veut partager « ${r.title} » avec ${r.to}. À valider sur le tableau de bord Alixo Business (Paramètres › Entreprise).`, action: { type: 'settings', cat: 'business' } })); }));
     unsubs.push(store.listenMyRequests(oid, rs => { myRequests = rs; onMyRequests(rs); }));
     if (store.listenBrand) unsubs.push(store.listenBrand(oid, b => { brand = b; refreshUI(); }));
-    beatTm = setInterval(() => { if (active() && !document.hidden) store.beat(oid).catch(() => {}); }, 120000);
+    beatTm = setInterval(() => { if (active() && !document.hidden) store.beat(oid).catch(() => {}); }, 240000);   // 1.68.0 : 4 min (2 avant) — en dessous d'ONLINE_MS
     store.beat(oid).catch(() => {});
   }
   /* une demande approuvée : le demandeur (propriétaire du partage) envoie l'invitation lui-même */

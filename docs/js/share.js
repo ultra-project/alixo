@@ -467,6 +467,7 @@ window.AlixoShare = (() => {
     if (pushing) { pushAgain = true; return; }
     pushing = true;
     if (pendingLocal) { pendingLocal = false; notifySync(); }
+    forcing = forceAll; forceAll = false;
     try {
       for (const sh of [...shares.values()]) {
         // un partage en échec ne bloque pas les autres
@@ -477,7 +478,7 @@ window.AlixoShare = (() => {
         } catch (err) { console.error('Share (envoi) :', sh.title, err); pushErr.set(sh.id, friendly(err)); }
       }
     } finally {
-      pushing = false;
+      pushing = false; forcing = false;
       if (pushAgain) { pushAgain = false; schedulePush(); }
     }
   }
@@ -543,12 +544,15 @@ window.AlixoShare = (() => {
     await pushImgs(sh, docs);
     await pushFiles(sh);
   }
+  function logEdit(sh, id, d) {
+    const k = sh.id + '/' + id;
+    if (now() - (lastLog.get(k) || 0) > 5 * 60000) { lastLog.set(k, now()); log(sh.id, 'edit', id, d.titre || 'Sans titre'); }
+  }
   async function pushEdits(sh) {
     const docs = docsBy.get(sh.id); if (!docs) return;
     if (!docsLoaded.has(sh.id)) return;
     for (const [id, d] of docs) {
-      const k = sh.id + '/' + id;
-      if (pushDoc(sh, d) && now() - (lastLog.get(k) || 0) > 5 * 60000) { lastLog.set(k, now()); log(sh.id, 'edit', id, d.titre || 'Sans titre'); }
+      if (pushDoc(sh, d)) logEdit(sh, id, d);
     }
     await pushImgs(sh, [...docs.values()]);
   }
@@ -567,7 +571,7 @@ window.AlixoShare = (() => {
   function recOf(sid, id) {
     const k = sid + '/' + id;
     let r = syncDocs.get(k);
-    if (!r) { r = { sid, id, base: null, baseJson: '', baseCanon: '', lastRaw: '', v: 0, inflight: null, dirty: false, err: '', offline: false, lastSentAt: 0, denied: 0, pendTs: 0 }; syncDocs.set(k, r); }
+    if (!r) { r = { sid, id, base: null, baseJson: '', baseCanon: '', lastRaw: '', v: 0, inflight: null, dirty: false, err: '', offline: false, lastSentAt: 0, denied: 0, pendTs: 0, waitTill: 0, otherAt: 0, forceNext: false }; syncDocs.set(k, r); }
     return r;
   }
   function notifySync() { try { if (window.AlixoApp && AlixoApp.onSyncStatus) AlixoApp.onSyncStatus(); } catch (err) { console.error('Share (état) :', err); } }
@@ -600,16 +604,56 @@ window.AlixoShare = (() => {
     notifySync();
     if (rec.dirty) { rec.dirty = false; schedulePush(); }
   }
+  /* 1.68.0 (quota d'écritures) : seul sur le partage, on n'écrit pas la même séance plus d'une fois toutes les 15 s — personne
+     n'attend la suite en direct. La modification est gardée sur l'appareil (persistPending) et part à l'échéance (minuteur
+     dédié, jamais schedulePush : boucle), dès qu'un membre arrive, quand la page se cache ou se ferme, au retour du réseau
+     et à la déconnexion. Tests : window.ALIXO_SHARE_WAIT (0 : pas de report). */
+  const WAIT = Number.isFinite(window.ALIXO_SHARE_WAIT) && window.ALIXO_SHARE_WAIT >= 0 ? window.ALIXO_SHARE_WAIT : 15000;
+  let forceAll = false, forcing = false;   // prochain envoi / envoi en cours sans report
+  let waitTm = null, waitDue = 0;
+  function armWait(due) {
+    if (waitTm && waitDue <= due) return;
+    clearTimeout(waitTm); waitDue = due;
+    waitTm = setTimeout(() => { waitTm = null; push(); }, Math.max(50, due - now()));
+  }
+  /* tout de suite, sans attente intermédiaire (la page peut disparaître) : les séances différées et celle qui est affichée */
+  function sendWaiting() {
+    for (const r of [...syncDocs.values()]) {
+      if (!r.waitTill && r.id !== currentDocId) continue;
+      const sh = shares.get(r.sid), d = sh ? localDoc(sh, r.id) : null;
+      if (!d || !docsLoaded.has(r.sid) || (!isOwner(sh) && myRole(sh) !== 'write')) continue;
+      r.forceNext = true;
+      if (pushDoc(sh, d) && !isOwner(sh)) logEdit(sh, r.id, d);
+    }
+  }
+  function forcePush() { forceAll = true; clearTimeout(pushTm); push(); }
+  /* déconnexion (js/auth.js) → promesse tenue quand plus rien n'attend, ou après 3 s */
+  function flush() {
+    forcePush();
+    const end = now() + 3000;
+    const busy = () => pushing || pushAgain || [...syncDocs.values()].some(r => r.inflight || (r.dirty && !r.err));
+    return new Promise(done => { const look = () => { if (!busy() || now() >= end) done(); else setTimeout(look, 40); }; look(); });
+  }
+  /* séances reçues dont une modification n'est pas encore acceptée : perdue si on se déconnecte (sa file est effacée de
+     l'appareil) — les miennes restent dans ma bibliothèque */
+  const unsent = () => [...syncDocs.values()].some(r => { const sh = shares.get(r.sid); return !!sh && !isOwner(sh) && myRole(sh) === 'write' && !!(r.inflight || r.dirty); });
   /* envoi d'une séance → true si une écriture est partie. Jamais deux écritures en vol pour la même séance : la suivante
      attend la réponse (rec.dirty). Hors ligne, la promesse ne se résout qu'au retour du réseau (file du SDK). */
   function pushDoc(sh, d) {
     const rec = recOf(sh.id, d.id);
     const j = publicJSON(d);
     if (j.length > DOC_MAX) { warnTooBig(d); return false; }
-    if (rec.inflight) { rec.dirty = true; return false; }
+    if (rec.inflight) { rec.dirty = true; if (forcing) rec.forceNext = true; return false; }
     let pub; try { pub = JSON.parse(j); } catch { return false; }
     const cj = canonOf(pub);
-    if (rec.baseJson && cj === rec.baseCanon) { if (rec.dirty) { rec.dirty = false; persistPending(); notifySync(); } return false; }
+    if (rec.baseJson && cj === rec.baseCanon) { rec.waitTill = 0; rec.forceNext = false; if (rec.dirty) { rec.dirty = false; persistPending(); notifySync(); } return false; }
+    const due = rec.lastSentAt + WAIT;
+    if (WAIT && !forcing && !rec.forceNext && rec.v > 0 && now() < due && !persistKo && !(AlixoApp.saveFailed && AlixoApp.saveFailed()) && now() - rec.otherAt >= 60000 && alone(sh.id)) {
+      rec.dirty = true; rec.waitTill = due;
+      persistPending(); armWait(due); notifySync();
+      return false;
+    }
+    rec.waitTill = 0; rec.forceNext = false;
     const v = rec.v + 1;
     rec.inflight = { json: j, v }; rec.dirty = false; rec.lastSentAt = now();
     persistPending();
@@ -620,7 +664,7 @@ window.AlixoShare = (() => {
       else if (rec.dirty) { rec.dirty = false; schedulePush(); }
     }).catch(async err => {
       if (!rec.inflight || rec.inflight.v !== v) return;
-      rec.inflight = null;
+      rec.inflight = null; rec.lastSentAt = 0;
       const code = (err && err.code) || '';
       if (/permission-denied/.test(code)) {
         /* refus : soit quelqu'un a écrit entre-temps (version dépassée), soit le droit d'écriture a été retiré */
@@ -661,7 +705,10 @@ window.AlixoShare = (() => {
     });
     return true;
   }
-  window.addEventListener('online', () => { for (const r of syncDocs.values()) { if (r.offline) { r.offline = false; r.dirty = true; } } notifySync(); schedulePush(); });
+  window.addEventListener('online', () => { for (const r of syncDocs.values()) { if (r.offline) { r.offline = false; r.dirty = true; } } notifySync(); forceAll = true; schedulePush(); });
+  const sendOnLeave = () => { sendWaiting(); clearTimeout(persistTm); persistPending(true); };
+  window.addEventListener('pagehide', sendOnLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendOnLeave(); });
   window.addEventListener('offline', () => notifySync());
 
   /* réception d'une version d'une séance partagée (écoute de shares/{sid}/docs) — idempotente */
@@ -672,27 +719,11 @@ window.AlixoShare = (() => {
      simple) ; présentations : AlixoSlides.normalize. Tableurs, planches et quiz : pas encore d'assainisseur dédié (leurs
      modules échappent leurs champs au rendu). → séance sûre, ou null (ignorée). `trusted` : Set de JSON de blocs déjà
      sûrs (base assainie, ou ma propre version) repris sans nouvel examen. */
-  function blockJsonSet(...docs) {
-    const out = new Set();
-    const add = bl => (Array.isArray(bl) ? bl : []).forEach(b => { try { out.add(JSON.stringify(b)); } catch { /* bloc illisible */ } });
-    for (const d of docs) { if (!d || typeof d !== 'object') continue; add(d.blocks); (Array.isArray(d.pages) ? d.pages : []).forEach(p => add(p && p.blocks)); }
-    return out;
-  }
-  /* sortie de la fusion : un bloc qui n'est ni celui de ma version ni celui de la version reçue (assainie) — texte fusionné
-     mot à mot — est réassaini (une fusion peut couper une balise ou coller un texte dans un attribut) */
-  function cleanMerged(m, trusted) {
-    const AS = window.AlixoSanitize;
-    if (!m || kindKey(m) || !AS || typeof AS.blockKeep !== 'function') return m;
-    const fix = bl => (Array.isArray(bl) ? bl.flatMap(b => {
-      let j = null; try { j = JSON.stringify(b); } catch { return []; }
-      if (trusted.has(j)) return [b];
-      let c = null; try { c = AS.blockKeep(b); } catch { c = null; }
-      return c ? [c] : [];
-    }) : bl);
-    m.blocks = fix(m.blocks);
-    if (Array.isArray(m.pages)) m.pages.forEach(p => { if (p && Array.isArray(p.blocks)) p.blocks = fix(p.blocks); });
-    return m;
-  }
+  /* 1.68.0 : communs avec js/sync.js — js/sanitize.js (blockJsonSet : JSON des blocs d'une séance ; cleanMerged : sortie de la
+     fusion, un bloc fusionné mot à mot est réassaini) */
+  const AS_ = () => window.AlixoSanitize || {};
+  const blockJsonSet = (...docs) => (AS_().blockJsonSet ? AS_().blockJsonSet(...docs) : new Set());
+  const cleanMerged = (m, trusted) => (AS_().cleanMerged ? AS_().cleanMerged(m, trusted) : m);
   /* opts.authoritative (1.56.0) : version lue sur le serveur après un refus — elle fait foi même si son numéro est inférieur
      au mien (séance recréée ou restaurée) : rec.v est repris d'elle, sans quoi chaque nouvel essai serait refusé */
   function onRemoteDoc(sh, id, raw, opts) {
@@ -734,6 +765,7 @@ window.AlixoShare = (() => {
       persistPending(); notifySync();
       return;
     }
+    if (by !== uid) rec.otherAt = now();
     const writer = isOwner(sh) || myRole(sh) === 'write';
     const shown = currentDocId === id;
     if (shown && writer) AlixoApp.syncCurrentFromDom();   // les dernières frappes, avant de fusionner
@@ -781,6 +813,7 @@ window.AlixoShare = (() => {
     if (rec && rec.err) return { state: 'error', peers, err: rec.err };
     if (!navigator.onLine && busy) return { state: 'offline', peers, err: '' };
     if (rec && rec.offline) return { state: 'offline', peers, err: '' };
+    if (rec && rec.waitTill && !rec.inflight) return { state: 'waiting', peers, err: '' };   // 1.68.0 : envoi différé, pas une panne
     if (busy) return { state: 'sending', peers, err: '' };
     return { state: 'saved', peers, err: '' };
   }
@@ -791,7 +824,7 @@ window.AlixoShare = (() => {
   const PENDING_LS = 'alixo.share.pending.v1.' + uid;
   const PENDING_MAX = 3 * 1024 * 1024;
   const PENDING_TTL = 30 * 24 * 3600 * 1000;   // 1.56.0 : une modification gardée plus de 30 jours est abandonnée
-  let persistTm = null, pendingTooBig = false;
+  let persistTm = null, pendingTooBig = false, persistKo = false;   // persistKo (1.68.0) : la file n'a pas pu être écrite — plus de report
   /* 1.56.0 : déconnexion en cours (AlixoAuth.signOut) — la file est effacée et n'est plus réécrite (beforeunload) */
   const signingOut = () => !!(A && typeof A.isSigningOut === 'function' && A.isSigningOut());
   function persistPending(immediate) {
@@ -811,12 +844,13 @@ window.AlixoShare = (() => {
     try {
       const j = JSON.stringify(out);
       if (j.length > PENDING_MAX) {
+        persistKo = true;
         if (!pendingTooBig) { pendingTooBig = true; toast('Modifications hors ligne trop volumineuses pour être gardées sur l’appareil : restez connecté jusqu’à leur envoi', { duration: 7000 }); }
         return;
       }
-      pendingTooBig = false;
+      pendingTooBig = false; persistKo = false;
       if (j === '{}') localStorage.removeItem(PENDING_LS); else localStorage.setItem(PENDING_LS, j);
-    } catch (err) { console.error('Share (hors ligne) :', err); }
+    } catch (err) { persistKo = true; console.error('Share (hors ligne) :', err); }
   }
   window.addEventListener('beforeunload', () => { clearTimeout(persistTm); persistPending(true); });
   const pendingRestore = new Map();   // sid → [{ id, local, base, v, ts }]
@@ -847,7 +881,7 @@ window.AlixoShare = (() => {
   function dropPendingIfReadOnly(sh) {
     if (!sh || isOwner(sh) || myRole(sh) === 'write') return;
     let changed = pendingRestore.delete(sh.id);
-    for (const r of syncDocs.values()) if (r.sid === sh.id && (r.dirty || r.pendTs)) { r.dirty = false; r.pendTs = 0; changed = true; }
+    for (const r of syncDocs.values()) if (r.sid === sh.id && (r.dirty || r.pendTs)) { r.dirty = false; r.waitTill = 0; r.pendTs = 0; changed = true; }
     if (changed) { persistPending(); notifySync(); }
   }
   /* au branchement de l'écoute d'un partage : on remet en place les modifications gardées (avant la première réponse) */
@@ -1093,7 +1127,7 @@ window.AlixoShare = (() => {
   }
   function stopDocs(sid) {
     const u = unsubDocs.get(sid); if (u) { try { u(); } catch { /* déjà coupée */ } unsubDocs.delete(sid); }
-    const up = unsubPres.get(sid); if (up) { try { up(); } catch { /* */ } unsubPres.delete(sid); presence.delete(sid); }
+    const up = unsubPres.get(sid); if (up) { try { up(); } catch { /* */ } unsubPres.delete(sid); presence.delete(sid); presSeen.delete(sid); }
     const cur = docsState.get(sid); if (cur) clearTimeout(cur.tm);
     docsState.delete(sid); docsBy.delete(sid); docsLoaded.delete(sid);
     for (const k of [...syncDocs.keys()]) if (k.startsWith(sid + '/')) syncDocs.delete(k);   // 1.56.0 : versions connues de ce partage
@@ -1166,6 +1200,12 @@ window.AlixoShare = (() => {
   const myPres = { sid: null, docId: null, blockId: null, pageId: null, caret: -1, ts: 0 };
   let presTm = null, presBeat = null;
   const PRES_TTL = 60000;
+  /* 1.68.0 : présent = sa fiche a changé depuis moins de 60 s, à l'heure de RÉCEPTION d'ici (son `ts` vient de son horloge, qui
+     peut être décalée : il ne sert qu'à voir que la fiche a changé). Écoute refusée ou pas encore répondue : on ne se croit
+     pas seul. */
+  const presSeen = new Map();    // sid → Map(uid → { ts, at })
+  const here = (sid, u) => { const m = presSeen.get(sid), s = m && m.get(u); return !!s && now() - s.at < PRES_TTL; };
+  const alone = sid => { const m = presSeen.get(sid); return !!m && ![...m.keys()].some(u => here(sid, u)); };
   /* partage qui contient la séance : reçu (membre) ou possédé (le propriétaire est aussi « présent ») */
   function shareForAny(docId) {
     const sh = shareOfDoc(docId); if (sh) return sh;
@@ -1175,10 +1215,13 @@ window.AlixoShare = (() => {
   function listenPresence(sid) {
     if (unsubPres.has(sid)) return;
     const u = sharesRef.doc(sid).collection('presence').onSnapshot(snap => {
-      const m = new Map();
+      const wasAlone = alone(sid);
+      const m = new Map(), before = presSeen.get(sid) || new Map(), seenNow = new Map();
       snap.forEach(s => {
         const p = s.data(); if (!p || s.id === uid) return;
         const q = Object.assign({ uid: s.id }, p);
+        const old = before.get(s.id);
+        seenNow.set(s.id, old && old.ts === p.ts ? old : { ts: p.ts, at: now() });
         /* 1.56.0 : valeurs reçues normalisées (couleur insérée dans un style, curseur numérique, identifiants textuels) */
         if (!/^#[0-9a-f]{6}$/i.test(String(q.color || ''))) q.color = colorFor(s.id);
         q.caret = Number.isInteger(q.caret) && q.caret >= 0 && q.caret < 1e6 ? q.caret : -1;
@@ -1186,7 +1229,9 @@ window.AlixoShare = (() => {
         q.name = authorName(shares.get(sid), s.id) || String(q.name || '').slice(0, 64);   // 1.56.0 : pseudo connu du partage d'abord (jamais usurpé)
         m.set(s.id, q);
       });
-      presence.set(sid, m);
+      presence.set(sid, m); presSeen.set(sid, seenNow);
+      /* quelqu'un arrive : il doit voir où j'en suis, et recevoir ce qui attendait */
+      if (wasAlone && !alone(sid)) { if (myPres.sid === sid) writePresence(false); forcePush(); }
       if (AlixoApp.onPresence) AlixoApp.onPresence();
     }, () => { /* règles « presence » non publiées : silencieux */ });
     unsubPres.set(sid, u);
@@ -1194,6 +1239,7 @@ window.AlixoShare = (() => {
   async function writePresence(remove) {
     const sid = myPres.sid; if (!sid) return;
     const ref = sharesRef.doc(sid).collection('presence').doc(uid);
+    if (!remove) myPres.ts = now();
     try {
       if (remove) await ref.delete();
       else await ref.set({ name: displayName(), color: colorFor(uid), docId: myPres.docId, blockId: myPres.blockId || '', pageId: myPres.pageId || '', caret: Number.isInteger(myPres.caret) ? myPres.caret : -1, ts: now() });   // 1.56.0 : + onglet et position du curseur
@@ -1209,12 +1255,14 @@ window.AlixoShare = (() => {
       if (myPres.sid) writePresence(true);
       myPres.sid = sid; myPres.docId = docId; myPres.blockId = blockId || null; myPres.pageId = pageId || null; myPres.caret = caret;
       clearInterval(presBeat); presBeat = null;
-      if (sid) { writePresence(false); presBeat = setInterval(() => writePresence(false), 25000); }
+      if (sid) { writePresence(false); presBeat = setInterval(() => { if (alone(myPres.sid) && now() - myPres.ts < 49000) return; writePresence(false); }, 25000); }   // 1.68.0 : seul, une fois sur deux
       return;
     }
     if (!sid) return;
     if (myPres.docId === docId && (myPres.blockId || null) === (blockId || null) && (myPres.pageId || null) === (pageId || null) && myPres.caret === caret) return;
+    const sameDoc = myPres.docId === docId;
     myPres.docId = docId; myPres.blockId = blockId || null; myPres.pageId = pageId || null; myPres.caret = caret;
+    if (sameDoc && alone(sid)) return;   // 1.68.0 : personne pour voir le curseur bouger ; écrit à l'arrivée d'un membre
     clearTimeout(presTm); presTm = setTimeout(() => writePresence(false), 900);
   }
   window.addEventListener('beforeunload', () => { if (myPres.sid) { try { sharesRef.doc(myPres.sid).collection('presence').doc(uid).delete(); } catch { /* */ } } });
@@ -1225,7 +1273,7 @@ window.AlixoShare = (() => {
     const m = presence.get(sh.id); if (!m) return [];
     const out = [];
     for (const p of m.values()) {
-      if (now() - (p.ts || 0) > PRES_TTL) continue;
+      if (!here(sh.id, p.uid)) continue;
       if (docId && p.docId !== docId) continue;
       if (pageId && p.pageId && p.pageId !== pageId) continue;
       out.push(p);
@@ -2076,7 +2124,7 @@ window.AlixoShare = (() => {
     setTimeout(push, 2500);
   })();
 
-  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, freeEmailPseudo, offerEmailPseudo, noteOpened, leaveEvent, mySharesOf, hasEventShares, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
+  return { enabled: true, docById, sharedDocs, canWrite, infoFor, tintFor, labelFor, onLocalSave, flush, unsent, syncStatus, invites: () => [...shares.values()].filter(sh => isInvited(sh) && !isMember(sh)), pendingCount, renderSharedHome, openShareFor, openShareDialog, openShareManager, openInfo, setPseudo, pseudo: () => profile.pseudo, ensurePseudo, freeEmailPseudo, offerEmailPseudo, noteOpened, leaveEvent, mySharesOf, hasEventShares, copyToLibrary, fetchImage, eventDeleted, accessFor, sharedFolders, sharedDocsAlone, sharedFolderView, setPresence, peersFor, colorFor, me: () => me,
     sharedFilesIn, sharedFileById, shareMeta, fetchFile, openSharedFile,
     /* 1.53 : lien de partage, pseudo aléatoire, rendu pur de la boîte (tests) */
     setLink, joinByCode, randomPseudo, pseudoFromEmail, emailPseudoCandidates, shareDialogHTML, PSEUDO_WORDS: { adj: PSEUDO_ADJ, noun: PSEUDO_NOUN },

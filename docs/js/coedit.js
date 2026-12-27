@@ -233,12 +233,15 @@
   /* fusion d'un bloc modifié des deux côtés → { block, conflict, caret } */
   function mergeBlock(b, l, r, opts) {
     const id = l.id;
-    const typing = opts.typingId && opts.typingId === id;
+    /* preferLocal (1.68.0, js/sync.js) : quand deux modifications du même bloc ne peuvent pas être fusionnées, la nôtre est gardée */
+    const typing = opts.preferLocal === true || (opts.typingId && opts.typingId === id);
     const sameType = b.type === l.type && l.type === r.type;
     const textual = sameType && (TEXT_TYPES.includes(l.type) || FICHE_TYPES.includes(l.type) || l.type === 'img');
-    if (!textual) return { block: clone(typing ? l : r), conflict: false, caret: null };
+    /* keepBoth (1.68.0, js/sync.js) : lost = version entière du bloc que la fusion n'a pas pu reprendre (tableau, dessin…) */
+    if (!textual) return { block: clone(typing ? l : r), conflict: opts.keepBoth === true, caret: null, lost: typing ? r : l };
     const out = {};
-    let conflict = false, caret = null;
+    let conflict = false, caret = null, lost = null;
+    const drop = () => { if (opts.keepBoth === true) { conflict = true; lost = typing ? r : l; } };
     const keys = new Set([...keysOf(b), ...keysOf(l), ...keysOf(r)]);
     for (const k of keys) {
       if (k === 'id') continue;
@@ -249,7 +252,7 @@
       else if (TEXT_KEYS.includes(k) && (typeof lv === 'string' || lv == null) && (typeof rv === 'string' || rv == null) && String(lv || '').length <= TEXT_MERGE_MAX && String(rv || '').length <= TEXT_MERGE_MAX && String(bv || '').length <= TEXT_MERGE_MAX) {
         const wantCaret = k === 'text' && opts.caretId === id && typeof opts.caret === 'number' && !opts.caretKey;
         const m = merge3Text(typeof bv === 'string' ? bv : '', lv || '', rv || '', { caret: wantCaret ? opts.caret : null, preferLocal: true });
-        if (!m) v = typing ? lv : rv;
+        if (!m) { v = typing ? lv : rv; drop(); }
         else { v = m.text; if (m.conflict) conflict = true; if (wantCaret) caret = m.caret; }
       } else if (k === 'fields' && lv && rv && typeof lv === 'object' && typeof rv === 'object') {
         v = {};
@@ -260,10 +263,10 @@
           else if (J(fr) === J(fb) || J(fl) === J(fr)) { if (fl !== undefined) v[f] = fl; }
           else if ((typeof fl === 'string' || fl == null) && (typeof fr === 'string' || fr == null) && String(fl || '').length <= TEXT_MERGE_MAX && String(fr || '').length <= TEXT_MERGE_MAX) {
             const m = merge3Text(typeof fb === 'string' ? fb : '', fl || '', fr || '', { preferLocal: true });
-            if (!m) v[f] = typing ? fl : fr; else { v[f] = m.text; if (m.conflict) conflict = true; }
-          } else v[f] = typing ? fl : fr;
+            if (!m) { v[f] = typing ? fl : fr; drop(); } else { v[f] = m.text; if (m.conflict) conflict = true; }
+          } else { v[f] = typing ? fl : fr; drop(); }
         }
-      } else v = typing ? lv : rv;
+      } else { v = typing ? lv : rv; if (TEXT_KEYS.includes(k) || k === 'fl' || k === 'iid' || k === 'fields') drop(); }
       if (v !== undefined) out[k] = clone(v);
     }
     out.id = id;
@@ -271,7 +274,7 @@
     const ordered = { id };
     for (const k of keysOf(l)) if (Object.prototype.hasOwnProperty.call(out, k) && k !== 'id') ordered[k] = out[k];
     for (const k of keysOf(out)) if (!Object.prototype.hasOwnProperty.call(ordered, k)) ordered[k] = out[k];
-    return { block: ordered, conflict, caret };
+    return { block: ordered, conflict, caret, lost };
   }
   /* → { blocks, changedIds, removedIds, addedIds, conflicts, caret } ; changed/added/removed : par rapport au local */
   function merge3Blocks(base, local, remote, opts) {
@@ -281,7 +284,7 @@
     remote = Array.isArray(remote) ? remote.filter(x => x && x.id) : [];
     const Bm = new Map(base.map(b => [b.id, b])), Lm = new Map(local.map(b => [b.id, b])), Rm = new Map(remote.map(b => [b.id, b]));
     const res = new Map();
-    const conflicts = [];
+    const conflicts = [], extra = new Map();   // extra : id → version écartée du même bloc (keepBoth)
     let caret = null;
     const ids = [];
     { const s = new Set(); for (const b of [...local, ...remote, ...base]) if (!s.has(b.id)) { s.add(b.id); ids.push(b.id); } }
@@ -296,6 +299,7 @@
           const m = mergeBlock(b || { id, type: l.type }, l, r, opts);
           res.set(id, m.block);
           if (m.conflict) conflicts.push(id);
+          if (opts.keepBoth === true && m.lost) extra.set(id, m.lost);
           if (m.caret !== null && m.caret !== undefined) caret = m.caret;
         }
       } else if (l && !r) {
@@ -307,6 +311,12 @@
     const keep = new Set(res.keys());
     const order = mergeOrder(base.map(b => b.id), local.map(b => b.id), remote.map(b => b.id), keep);
     const blocks = order.map(id => res.get(id));
+    for (const [id, lost] of extra) {   // l'autre version, juste après, sous un identifiant neuf
+      let n = 2, nid = '';
+      do { nid = String(id).slice(0, 58) + '-v' + n++; } while (Bm.has(nid) || Lm.has(nid) || Rm.has(nid));
+      const c = clone(lost); c.id = nid;
+      blocks.splice(blocks.findIndex(x => x.id === id) + 1, 0, c);
+    }
     const changedIds = [], addedIds = [], removedIds = [];
     for (const bl of blocks) { const l = Lm.get(bl.id); if (!l) addedIds.push(bl.id); else if (bl !== l && sig(bl) !== sig(l)) changedIds.push(bl.id); }
     for (const l of local) if (!keep.has(l.id)) removedIds.push(l.id);
@@ -362,7 +372,7 @@
     const bM = new Map(PB.pages.map(p => [p.id, p])), lM = new Map(PL.pages.map(p => [p.id, p])), rM = new Map(PR.pages.map(p => [p.id, p]));
     const tabIds = []; { const s = new Set(); for (const p of [...PL.pages, ...PR.pages, ...PB.pages]) if (!s.has(p.id)) { s.add(p.id); tabIds.push(p.id); } }
     const tabs = new Map();
-    let curRes = null;
+    let curRes = null, otherConflicts = 0;
     for (const id of tabIds) {
       const b = bM.get(id), l = lM.get(id), r = rM.get(id);
       const isCur = id === PL.cur;
@@ -370,9 +380,9 @@
         const bb = b || { id, titre: l.titre, blocks: [], extra: {} };
         const titre = J(l.titre) === J(bb.titre) ? r.titre : l.titre;
         const extra = {}; for (const k of new Set([...keysOf(l.extra), ...keysOf(r.extra)])) { const v = J(l.extra[k]) === J(bb.extra[k]) ? r.extra[k] : l.extra[k]; if (v !== undefined) extra[k] = v; }
-        const mb = merge3Blocks(bb.blocks, l.blocks, r.blocks, isCur ? opts : { typingId: null });
+        const mb = merge3Blocks(bb.blocks, l.blocks, r.blocks, isCur ? opts : { typingId: null, preferLocal: opts.preferLocal === true, keepBoth: opts.keepBoth === true });
         tabs.set(id, { id, titre, blocks: mb.blocks, extra });
-        if (isCur) curRes = mb;
+        if (isCur) curRes = mb; else otherConflicts += mb.conflicts.length;
       } else if (l && !r) {
         if (!b || pageSig(l) !== pageSig(b)) tabs.set(id, l);
       } else if (!l && r) {
@@ -401,6 +411,7 @@
       report.conflicts = curRes.conflicts; report.caret = curRes.caret;
     }
     report.pageGone = pageGone;
+    report.otherConflicts = otherConflicts;   // 1.68.0 : conflits dans les onglets non affichés
     report.titleChanged = (out.titre || '') !== (local.titre || '');
     const tabsSig = arr => J(arr.map(p => [p.id, p.titre, p.extra]));
     report.pagesChanged = pageGone || tabsSig(PL.pages) !== tabsSig(order.map(id => tabs.get(id)))

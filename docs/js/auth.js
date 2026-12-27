@@ -429,7 +429,7 @@ window.AlixoAuth = (() => {
     });
   }
 
-  let signingOut = false;   // 1.56.0 : voir isSigningOut
+  let signingOut = false, leaving = false;   // 1.56.0 : voir isSigningOut
   /* 1.66.0 (revue juridique) : calendriers externes (js/ical.js) — à la déconnexion, ou quand le compte n'est plus valide
      (déconnecté ailleurs, supprimé), on efface de l'appareil le cache des événements (IndexedDB « alixo-ical::<uid> ») et la
      liste des calendriers .ics importés (« alixo.ical.local::<uid> »). La base ouverte se ferme d'elle-même (onversionchange) ;
@@ -487,6 +487,21 @@ window.AlixoAuth = (() => {
     /* 1.56.0 : déconnexion en cours — js/share.js ne réécrit plus sa file hors ligne (beforeunload) */
     isSigningOut: () => signingOut,
     signOut: async () => {
+      /* 1.68.0 : ce qui attend encore l'envoi (compte, séances partagées) part avant de fermer la session — 3 s au plus */
+      if (leaving) return;
+      leaving = true;
+      try {
+        const app = window.AlixoApp, out = [window.AlixoSync, window.AlixoShare].filter(m => m && typeof m.flush === 'function');
+        if (out.length) {
+          if (app && app.toast) app.toast('Envoi de vos dernières modifications, puis déconnexion…', { duration: 4000 });
+          await Promise.race([Promise.all(out.map(m => Promise.resolve().then(() => m.flush()).catch(() => {}))), new Promise(r => setTimeout(r, 3000))]);
+        }
+        const S = window.AlixoShare;
+        /* (compte suspendu : sa fenêtre couvre tout, on ne demande rien) */
+        if (S && S.unsent && S.unsent() && typeof window.confirmDialog === 'function' && !document.getElementById('suspov')) {
+          if (!await window.confirmDialog({ title: 'Se déconnecter maintenant ?', text: 'Des modifications de séances partagées ne sont pas encore envoyées. Si vous vous déconnectez, elles seront perdues.', ok: 'Se déconnecter', cancel: 'Rester connecté' })) { leaving = false; return; }
+        }
+      } catch { /* on déconnecte quand même */ }
       signingOut = true;
       try { if (auth) await auth.signOut(); } catch { /* hors ligne : on déconnecte quand même localement */ }
       /* 1.56.0 : modifications de séances partagées gardées hors ligne (alixo.share.pending.v1.<uid>) — jamais laissées sur

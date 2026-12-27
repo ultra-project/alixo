@@ -1518,16 +1518,17 @@
   });
 
   /* ---------------- présence (1.12) ----------------
-     L'application écrit un battement toutes les 60 s : online, activity (library / editor / idle / background),
-     activeAt (dernière action), lastSeen. Au-delà de 2 min 30 sans battement, l'utilisateur est considéré hors ligne. */
-  const PRES_TTL = 150000;
+     L'application écrit un battement au plus toutes les 5 min, et seulement si l'utilisateur a agi depuis le précédent (1.68) : online, activity
+     (library / editor / idle / background), activeAt (dernière action), lastSeen. Au-delà de 11 min sans battement,
+     l'utilisateur est considéré hors ligne ; une activité vieille de moins de 7 min peut être plus récente que ce qu'on en sait. */
+  const PRES_TTL = 11 * 60000;
   function presence(p) {
     const now = Date.now();
     const fresh = p.lastSeen && now - p.lastSeen < PRES_TTL && p.online !== false;
     if (!fresh) return { on: false, cls: 'off', label: p.lastSeen ? `Hors ligne · vu ${ago(p.lastSeen)}` : 'Jamais connecté', sub: '' };
     const act = p.activity || 'library';
     const idleMin = p.activeAt ? Math.round((now - p.activeAt) / 60000) : 0;
-    if (act === 'idle' || idleMin >= 5) return { on: true, cls: 'on idle', label: 'Connecté · inactif', sub: `sans action depuis ${idleMin} min` };
+    if (act === 'idle' || idleMin >= 7) return { on: true, cls: 'on idle', label: 'Connecté · inactif', sub: `sans action depuis ${idleMin} min` };
     if (act === 'background') return { on: true, cls: 'on idle', label: 'Connecté · en arrière-plan', sub: 'fenêtre masquée' };
     if (act === 'editor') return { on: true, cls: 'on', label: 'Connecté · rédige une séance', sub: 'en cours…' };
     return { on: true, cls: 'on', label: 'Connecté · bibliothèque', sub: 'en cours…' };

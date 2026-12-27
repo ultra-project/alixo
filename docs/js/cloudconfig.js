@@ -293,9 +293,12 @@ window.AlixoCloud = (() => {
   }, () => { /* profil illisible : on ignore */ });
 
   /* ---------------- présence et statistiques d'usage (panneau admin) ----------------
-     Un « battement » toutes les 60 s tant que l'application est ouverte : dernière ouverture, version,
-     nombre de séances, activité en cours (bibliothèque / rédaction / inactif). Aucun contenu de cours. */
-  const HEART_MS = 60000, IDLE_MS = 5 * 60000;
+     Un « battement » : dernière ouverture, version, nombre de séances, activité en cours (bibliothèque / rédaction / inactif).
+     Aucun contenu de cours. 1.68.0 (quota d'écritures) : l'application regarde toutes les 60 s s'il y a quelque chose à
+     écrire, et n'écrit que toutes les 5 min au plus, si l'utilisateur a agi depuis — ou si l'âge, les spécialités, la version,
+     le nom ou l'adresse ne sont pas ceux de la dernière écriture réussie. Inactif : plus aucune écriture. beat() (appelé
+     après un changement de profil) écrit toujours tout de suite. */
+  const HEART_MS = 60000, IDLE_MS = 5 * 60000, BEAT_MS = 5 * 60000;
   let lastInput = Date.now(), lastBeat = 0, ended = false;
   /* 1.43 (minimisation) : lancé caché à l'ouverture de la session (PC, Mac), Alixo ne signale aucune présence tant que
      l'utilisateur ne s'est pas servi de la fenêtre (focus, clic, touche) : l'administrateur ne doit pas voir quand
@@ -317,6 +320,16 @@ window.AlixoCloud = (() => {
     storageBusy = true;
     AlixoApp.storageUsage().then(u => { storageStats = { docs: u.docs + u.meta, imgs: u.imgs, files: u.filesCloud, nDocs: u.nDocs, nFiles: u.nFiles, total: u.docs + u.meta + u.imgs + u.filesCloud, at: Date.now() }; storageAt = Date.now(); }).catch(() => {}).finally(() => { storageBusy = false; });
   }
+  let sentSig = '', sendingSig = '';   // signature de la dernière écriture réussie, et de celle en cours (hors ligne : en file)
+  const sigOf = d => JSON.stringify([d.ageGroup || '', d.specialites || [], d.version || '', d.name || '', d.email || '']);
+  const mySig = () => sigOf({ ageGroup: window.AlixoApp && AlixoApp.ageGroup ? AlixoApp.ageGroup() : '', specialites: state.settings.profil && state.settings.profil.specialites, version: window.AlixoApp ? AlixoApp.version : '', name: acc.name, email: (acc.email || '').toLowerCase() });
+  function tick() {
+    if (ended || quiet) return;
+    const now = Date.now();
+    if (now - lastBeat >= BEAT_MS && lastInput > lastBeat) { beat(); return; }
+    let sig = ''; try { sig = mySig(); } catch { return; }
+    if (sig !== sentSig && sig !== sendingSig) beat();
+  }
   function beat(extra) {
     if (ended || quiet) return;
     lastBeat = Date.now();
@@ -326,7 +339,9 @@ window.AlixoCloud = (() => {
       /* 1.26 : tranche d'âge (jamais la date de naissance) pour le panneau admin : 'u15', '15-17', 'adult' ou '' */
       if (window.AlixoApp && AlixoApp.ageGroup) data.ageGroup = AlixoApp.ageGroup();
       if (storageStats) data.storage = storageStats;
-      profRef.set(Object.assign(data, extra || {}), { merge: true }).catch(() => {});
+      const sig = sendingSig = sigOf(data);
+      const over = ok => { if (ok) sentSig = sig; if (sendingSig === sig) sendingSig = ''; };
+      profRef.set(Object.assign(data, extra || {}), { merge: true }).then(() => over(true), () => over(false));
     } catch { /* hors ligne */ }
   }
   /* 1.26 : trace de l'acceptation des CGV et de la renonciation au droit de rétractation avant un paiement Alixo+
@@ -342,8 +357,8 @@ window.AlixoCloud = (() => {
   window.addEventListener('focus', wake);
   quiet = true;   // rien avant de savoir comment Alixo a démarré
   startupCheck.then(hidden => { if (hidden && !document.hasFocus()) return; quiet = false; beat(); });
-  setInterval(() => { if (!document.hidden || Date.now() - lastBeat > 3 * HEART_MS) beat(); }, HEART_MS);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastInput = Date.now(); beat(); } });
+  setInterval(tick, HEART_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastInput = Date.now(); });   // 1.68.0 : le retour sur l'onglet compte comme une action ; le prochain passage écrira s'il y a lieu
   const bye = () => { if (ended) return; ended = true; if (quiet) return; try { profRef.set({ online: false, activity: 'offline', lastSeen: Date.now() }, { merge: true }).catch(() => {}); } catch { /* ignoré */ } };
   window.addEventListener('pagehide', bye);
   window.addEventListener('beforeunload', bye);

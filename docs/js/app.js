@@ -34,7 +34,7 @@ const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.67.0';
+const ALIXO_VERSION = '1.68.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -141,6 +141,7 @@ if (!ALIXO_AUX) {
   const flushOnLeave = () => { if (saveTm) flushSave(); };
   window.addEventListener('pagehide', flushOnLeave);
   window.addEventListener('beforeunload', flushOnLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnLeave(); });   // 1.68.0 : page cachée (un téléphone peut la fermer sans autre signal) — avant js/sync.js, qui envoie alors ce qui attend
 }
 /* indicateur d'enregistrement dans la barre supérieure (éditeur) — 1.40 : une icône au lieu du texte
    (orange qui tourne : enregistrement en cours ; vert : enregistré ; rouge : échec) ; le détail (« Enregistré à 17:10 ·
@@ -160,7 +161,9 @@ function paintSaveStatus(st, label, text) {
   /* 1.56.0 : séance partagée — l'état d'envoi aux autres membres est aussi écrit en clair à côté de l'icône */
   let lab = el.nextElementSibling && el.nextElementSibling.classList.contains('ss-label') ? el.nextElementSibling : null;
   if (!text) { if (lab) lab.hidden = true; return; }
-  if (!lab) { lab = document.createElement('span'); lab.className = 'ss-label only-editor'; lab.setAttribute('role', 'status'); lab.setAttribute('aria-live', 'polite'); el.after(lab); }
+  if (!lab) { lab = document.createElement('span'); lab.className = 'ss-label only-editor'; el.after(lab); }
+  /* 1.68.0 : seuls une erreur et le passage hors ligne sont annoncés — pas chaque enregistrement pendant la frappe */
+  lab.setAttribute('aria-live', st === 'error' || st === 'offline' ? 'polite' : 'off');
   lab.hidden = false;
   lab.className = 'ss-label only-editor ss-' + st;
   if (lab.textContent !== text) lab.textContent = text;
@@ -173,6 +176,7 @@ function shareSyncLabel() {
   const here = n ? `${n} personne${n > 1 ? 's' : ''} ici` : 'partagé';
   if (s.state === 'sending') return { st: 'sending', label: 'Envoi de vos modifications aux autres membres…', text: 'Envoi aux autres membres…' };
   if (s.state === 'offline' || s.state === 'pending') return { st: 'offline', label: 'Hors ligne : vos modifications sont gardées sur cet appareil et seront envoyées au retour de la connexion', text: 'Hors ligne — modifications en attente' };
+  if (s.state === 'waiting') return { st: 'saved', label: 'Enregistré sur cet appareil — envoi aux membres dans quelques secondes', text: 'Enregistré · envoi aux membres dans quelques secondes' };   // 1.68.0 : seul sur la séance, envois espacés (js/share.js)
   if (s.state === 'error') return { st: 'error', label: `Envoi refusé${s.err ? ' — ' + s.err : ''}`, text: `Envoi refusé${s.err ? ' — ' + s.err : ''}` };
   if (s.state === 'readonly') return { st: 'saved', label: 'Séance partagée en lecture seule', text: 'Lecture seule' };
   return { st: 'saved', label: `Enregistré et envoyé aux membres · ${here}`, text: `Enregistré · ${here}` };
@@ -187,6 +191,7 @@ function setSaveStatus(st) {
   const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (/^erreur/.test(syncErr)) { paintSaveStatus('error', `Enregistré à ${t} sur cet appareil — envoi à votre compte en échec (${syncErr.replace(/^erreur\s*[:—-]?\s*/, '')})`); return; }
   if (/^hors ligne —/.test(syncErr)) { paintSaveStatus('offline', `Enregistré à ${t} sur cet appareil — hors ligne : envoi à votre compte au retour de la connexion`); return; }
+  if (/^envoi/.test(syncErr)) { paintSaveStatus('saved', `Enregistré à ${t} sur cet appareil · ${syncErr}`); return; }   // 1.68.0 : envoi en cours ou différé — même icône (elle ne clignote pas), l'infobulle le dit
   /* 1.45 : une fenêtre de document ne synchronise pas elle-même ; avec un compte, c'est la fenêtre d'accueil qui s'en charge */
   const viaHome = ALIXO_SOLO && !sync && window.AlixoAuth && AlixoAuth.isConfigured && AlixoAuth.account();
   if (viaHome) { paintSaveStatus('saved', `Enregistré à ${t} — synchronisé par la fenêtre d’accueil`); return; }
@@ -2106,7 +2111,8 @@ function applyMergedDoc(merged, report, info) {
   flash.forEach(id => { const el = blocksEl.querySelector(`.block[data-id="${CSS.escape(String(id))}"]`); if (el) { el.classList.add('peer-flash'); setTimeout(() => el.classList.remove('peer-flash'), 1800); } });
   (report.conflicts || []).forEach(id => { const el = blocksEl.querySelector(`.block[data-id="${CSS.escape(String(id))}"]`); if (el) { el.classList.add('peer-conflict'); setTimeout(() => el.classList.remove('peer-conflict'), 3000); } });
   renderPeers();
-  if ((report.conflicts || []).length) toast(`Vous et ${info.byName || 'un autre membre'} avez modifié le même passage : les deux versions sont gardées, à relire`, { duration: 5000 });
+  if ((report.conflicts || []).length && info.account) toast('Ce passage a été modifié ici et sur un autre appareil : les deux versions sont gardées, à relire.', { duration: 10000 });   // 1.68.0 : même compte (js/sync.js)
+  else if ((report.conflicts || []).length) toast(`Vous et ${info.byName || 'un autre membre'} avez modifié le même passage : les deux versions sont gardées, à relire`, { duration: 5000 });
   else if (flash.length && info.byName && !typing) toast(`${info.byName} vient de modifier ${flash.length > 1 ? flash.length + ' blocs' : 'un bloc'}`, { duration: 2500 });
   save();
   return true;
@@ -16132,6 +16138,7 @@ window.AlixoApp = {
   isTombstoned,
   mergeTombstones, syncTombstones, tombsAsMine, untomb, effFolder, orphanDocs, laterThan, isLocalOnly, CLOCK_SLACK, toastAfterModals,
   metaIdOk,   // 1.63.0 (sécurité) : format des identifiants de séance — même contrôle qu'au chargement (migrate), pour la fusion entre fenêtres (js/split.js)
+  saveFailed: () => saveFailed,   // 1.68.0 : dernier enregistrement local en échec (js/sync.js, js/share.js : plus rien n'est différé)
   refreshSaveStatus() { if (!saveTm) setSaveStatus('saved'); },   // 1.63.0 : l'état de l'envoi au compte a changé (js/sync.js)
   /* 1.63.0 : deux modes.
      - extra.replace === true : remplacement en bloc (listes normalisées) — plus utilisé par l'application : même entre fenêtres
@@ -16280,7 +16287,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Les fiches de révision deviennent un plan de métro : une ligne à suivre, une couleur par partie, les pièges signalés et un terminus pour se tester.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Alixo envoie moins souvent vos modifications à votre compte ; elles restent enregistrées tout de suite sur votre appareil. Un cours modifié sur deux appareils est réuni quand c’est possible, sinon une copie datée est gardée.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

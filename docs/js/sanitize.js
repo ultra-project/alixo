@@ -774,6 +774,30 @@ window.AlixoSanitize = (() => {
     return out;
   }
 
+  /* ---------------- sortie d'une fusion à trois versions (js/coedit.js) ----------------
+     Communs à js/share.js (1.56.0) et js/sync.js (1.68.0). */
+  /* JSON des blocs (tous onglets) de séances déjà sûres */
+  function blockJsonSet(...docs) {
+    const out = new Set();
+    const add = bl => (Array.isArray(bl) ? bl : []).forEach(b => { try { out.add(JSON.stringify(b)); } catch { /* bloc illisible */ } });
+    for (const d of docs) { if (!d || typeof d !== 'object') continue; add(d.blocks); (Array.isArray(d.pages) ? d.pages : []).forEach(p => add(p && p.blocks)); }
+    return out;
+  }
+  /* un bloc qui n'est ni celui de ma version ni celui de la version reçue (assainie) — texte fusionné mot à mot — est réassaini
+     (une fusion peut couper une balise ou coller un texte dans un attribut) ; présentations, tableurs, planches, quiz : tels quels */
+  function cleanMerged(m, trusted) {
+    if (!m || ['slides', 'sheet', 'board', 'quiz'].includes(m.kind)) return m;
+    const fix = bl => (Array.isArray(bl) ? bl.flatMap(b => {
+      let j = null; try { j = JSON.stringify(b); } catch { return []; }
+      if (trusted.has(j)) return [b];
+      let c = null; try { c = blockKeep(b); } catch { c = null; }
+      return c ? [c] : [];
+    }) : bl);
+    m.blocks = fix(m.blocks);
+    if (Array.isArray(m.pages)) m.pages.forEach(p => { if (p && Array.isArray(p.blocks)) p.blocks = fix(p.blocks); });
+    return m;
+  }
+
   /* ---------------- 1.63.0 (sécurité) : identifiants internes d'un tableur, d'une planche, d'un quiz ----------------
      Ces trois types sont repris « tels quels » du compte (js/sync.js › cleanRemote) et d'un partage (js/share.js › cleanDoc) ;
      leurs identifiants internes finissent dans des attributs (data-sheet, data-id, data-opt, data-pair, data-res…) et dans des
@@ -830,5 +854,5 @@ window.AlixoSanitize = (() => {
     return d;
   }
 
-  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep, innerIds, label };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition) ; 1.63.0 : innerIds (tableur, planche, quiz) ; 1.64.0 : label (libellé d'une partie de fiche)
+  return { configure, inline, atoms, rich, blocks, parseBlocks, tooBig, text, hex, align, color, fontSize, fontFamily, esc, spanOpen, spanProps, propsSpan, isAlixoClip, doc, blockKeep, blockJsonSet, cleanMerged, innerIds, label };   // 1.52 : fontSize, fontFamily (styles enregistrés, js/textstyles.js) ; 1.56.0 : doc, blockKeep (co-édition) ; 1.63.0 : innerIds (tableur, planche, quiz) ; 1.64.0 : label (libellé d'une partie de fiche)
 })();

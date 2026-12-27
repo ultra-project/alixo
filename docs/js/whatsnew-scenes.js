@@ -11,9 +11,26 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.67.0 (ou nouveautes.html?v=1.67.0 en page seule).
+   Aperçu : index.html?nouveautes=1.68.0 (ou nouveautes.html?v=1.68.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.68 : synchronisation allégée, fusion entre appareils */
+AlixoWhatsNew.register('1.68.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Une synchronisation<br>plus <em>légère</em>', text: 'Moins d’envois pendant que vous écrivez, et des cours réunis entre vos appareils.', dur: 5000 },
+    { title: 'Moins d’envois, <em>toujours enregistré</em>', text: 'Chaque modification reste enregistrée tout de suite sur votre appareil.',
+      bullets: ['<b>Vers votre compte</b> : en général, 20 secondes entre deux envois', '<b>Envoi immédiat</b> si vous changez d’onglet ou fermez Alixo', '<b>Retour du réseau</b> : ce qui attendait part aussitôt'],
+      art: 'list', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 8000 },
+    { title: 'Deux appareils, <em>un seul cours</em>', text: 'Un cours modifié sur l’ordinateur et sur le téléphone est réuni quand c’est possible.',
+      bullets: ['<b>Même passage modifié</b> : les deux versions sont gardées, à relire', '<b>Impossible à réunir ?</b> L’autre version est gardée en copie datée', '<b>Présentations, tableurs, planches, quiz</b> : la plus récente l’emporte'],
+      art: 'cards', accent: '#3d6bb5', accent2: '#b3762a', dur: 9500 },
+    { title: 'Se déconnecter <em>sereinement</em>', text: 'Alixo essaie d’envoyer vos dernières modifications avant de vous déconnecter.',
+      bullets: ['<b>Séance reçue d’un autre membre</b> : un message prévient s’il en reste', '<b>Tout est parti ?</b> La déconnexion se fait comme avant'],
+      art: { icon: '🔒' }, accent: '#8a4b9c', accent2: '#2e8b6a', dur: 7500 },
+    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Rien à régler ici. Pensez à mettre à jour Alixo sur vos autres appareils.', dur: 5500 }
+  ]
+});
 
 /* 1.67 : fiches de révision « plan de métro » */
 AlixoWhatsNew.register('1.67.0', {
@@ -56,25 +73,5 @@ AlixoWhatsNew.register('1.66.0', {
       art: { svg: '<svg viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M12 8c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5ZM12 13c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5ZM12 18c-3 0-4-2-4-5 3 0 4 2 4 5Zm0 0c3 0 4-2 4-5-3 0-4 2-4 5Z"/></svg>' },
       accent: '#2e8b6a', accent2: '#b3762a', dur: 7000 },
     { kind: 'outro', kicker: 'Et aussi', title: 'Une IA <em>plus juste</em>', text: 'Alixo AI colle mieux à votre cours et coûte moins cher, et les onglets sont plus discrets. Bonne séance !', dur: 6500 }
-  ]
-});
-
-/* 1.65 : agenda à quatre vues et cours une semaine sur deux, barre latérale redimensionnable, icônes partout dans le texte */
-AlixoWhatsNew.register('1.65.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Un agenda <em>à votre mesure</em>', text: 'Quatre vues, les cours une semaine sur deux, une barre latérale à la bonne largeur.', dur: 5000 },
-    { title: 'Jour, semaine, mois, <em>année</em>', text: 'L’agenda de la bibliothèque change de vue d’un clic, en haut à droite.',
-      bullets: ['<b>Semaine et jour</b> : vos cours rangés heure par heure', '<b>Année</b> : douze mois d’un coup d’œil', '<b>Double-clic</b> sur un créneau libre pour y ajouter un cours', '<b>Plus de surlignage bleu</b> quand on clique dans la grille'],
-      art: 'agenda', accent: '#3d6bb5', accent2: '#b3762a', dur: 8500 },
-    { title: 'Une semaine <em>sur deux</em>', text: 'Les TD en alternance se notent enfin en une fois.',
-      bullets: ['<b>Nouvelle case</b> sous « Se répète chaque semaine »', '<b>Une seule série</b> : la supprimer retire toutes ses dates', '<b>Annuler</b> dans le message la rétablit tout entière'],
-      art: 'list', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 7500 },
-    { title: 'Une barre latérale <em>ajustable</em>', text: 'Plus de bouton à côté : on attrape le bord de la barre, comme pour une fenêtre.',
-      bullets: ['<b>Glisser le bord</b> pour l’élargir ou la réduire', '<b>Jusqu’au bout</b> ou Ctrl+\\ : elle se ferme', '<b>L’icône</b> revient en haut à gauche pour la rouvrir'],
-      art: 'sidebar', accent: '#8a4b9c', accent2: '#33658a', dur: 7500 },
-    { title: 'Des icônes <em>partout</em>', text: 'La commande « /icon » marche maintenant dans tous les blocs où l’on écrit.',
-      bullets: ['<b>Tableaux, fiches, citations</b> : « / » puis « icon »', '<b>Sélection</b> : les icônes se surlignent avec le texte', '<b>Copier-coller</b> les garde, couleur comprise'],
-      art: 'inlineicon', accent: '#c04343', accent2: '#b3762a', dur: 7500 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });
