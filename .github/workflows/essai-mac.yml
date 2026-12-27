@@ -1,0 +1,13 @@
+# Essai : une machine macOS de GitHub démarre-t-elle sur ce dépôt public ? Aucun secret, rien n'est publié.
+name: Essai Mac
+on:
+  push:
+    branches: [claude/project-thread-s60lt7]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: macos-latest
+    timeout-minutes: 3
+    steps:
+      - run: sw_vers && uname -m
