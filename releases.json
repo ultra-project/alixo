@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-27T16:52:45.720Z",
+ "generatedAt": "2026-12-27T17:00:00.325Z",
  "version": "1.68.0",
  "date": "2026-12-27T16:52:17Z",
  "notes": "Nouveautés 1.68.0 — Une synchronisation plus légère, et des cours réunis entre deux appareils\n\n\n- **Moins d’envois pendant que vous écrivez.** Chaque modification est toujours enregistrée tout de suite sur votre appareil. Pendant que vous écrivez un cours, Alixo attend en général 20 secondes entre deux envois vers votre compte. Sur ordinateur, passez la souris sur l’icône d’enregistrement, en haut de la séance, pour savoir où en est l’envoi.\n- **Envoi immédiat quand il le faut.** Alixo envoie ce qui reste dès que vous changez d’onglet, fermez l’application, retrouvez le réseau ou vous déconnectez. Si l’envoi n’aboutit pas à la fermeture, il reprend à la prochaine ouverture.\n- **Deux appareils, une même séance.** Si vous modifiez un cours sur l’ordinateur et sur le téléphone, Alixo réunit les deux versions quand il le peut. Un passage modifié des deux côtés est gardé en double, à relire. Sinon, par exemple si Alixo a été fermé avant l’envoi, la version la plus récente reste en place et l’autre est gardée à côté, sous le même titre suivi de « (copie du … à …) ».\n- **Présentations, tableurs, planches et quiz** ne sont pas réunis : comme avant, la version la plus récente l’emporte, le plus souvent sans copie. Évitez de les modifier sur deux appareils à la fois.\n- **Déconnexion plus sûre.** Si vos modifications d’une séance qu’on a partagée avec vous ne sont pas encore parties, Alixo vous prévient : en vous déconnectant, vous les perdriez.\n- **Séances partagées.** Quand vous y êtes seul, vos envois sont espacés d’environ 15 secondes ; le rythme normal revient dès qu’un autre membre arrive.\n- **Moins de signaux d’activité.** Pendant que vous utilisez Alixo, votre activité est signalée environ toutes les 5 minutes au lieu de chaque minute, et plus du tout si vous ne touchez à rien. Dans Alixo Business, c’est toutes les 4 minutes tant que la fenêtre est affichée. Dans une séance partagée, les autres membres voient toujours votre présence en direct.\n- **Mettez à jour Alixo sur tous vos appareils** : une ancienne version utilisée en alternance peut créer une copie en trop.\n- Côté technique : `app/js/sync.js` (envois différés par séance, lignée des versions, copies de secours), `app/js/share.js`, `app/js/coedit.js`, `app/js/cloudconfig.js`, `app/js/business.js`, `app/js/auth.js`, `admin/admin.js`, `firestore.indexes.json` (index retirés sur les gros champs jamais interrogés), test `scripts/v1680-allegement-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.68.0\n\n\n\nLa version Mac 1.68.0 arrive un peu après.",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.68.0/Alixo-Mac.dmg",
-   "size": 209487930
+   "size": 209511110
   },
   "macZip": {
-   "name": "Alixo-1.67.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.68.0/Alixo-1.67.0-mac.zip",
-   "size": 201887269
+   "name": "Alixo-1.68.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.68.0/Alixo-1.68.0-mac.zip",
+   "size": 201898542
   }
  },
  "history": [
