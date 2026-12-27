@@ -1,0 +1,19 @@
+{
+  "id": "mobile.html",
+  "name": "Alixo",
+  "short_name": "Alixo",
+  "description": "Vos cours, vos quiz et votre agenda sur le téléphone, même hors connexion.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "mobile.html",
+  "scope": "mobile.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4f66e0",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
