@@ -170,7 +170,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 /* 1.55 : document généré par AlixoAI (aiFrom) */
 .crumbs .crumb-ai { flex: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--ink-3); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .crumbs .crumb-mcp { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }   /* 1.56.0 : nom du client IA (60 car. au plus) */
-@media (max-width: 700px) { .crumbs .crumb-ai { display: none; } }
+.crumbs .crumb-fiche { flex: none; margin-left: 2px; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; white-space: nowrap; cursor: pointer; }
+.crumbs .crumb-fiche:hover { background: var(--hover); }
+.crumbs .crumb-fiche:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* téléphone : le bouton passe devant le titre (déjà écrit dans l'onglet), qui se tronque à sa place */
+@media (max-width: 700px) { .crumbs .crumb-ai { display: none; } .crumbs .crumb-fiche { order: -1; margin: 0; padding: 7px 10px; } .crumbs .crumb-fiche span { display: none; } .crumbs .crumb-fiche::first-letter { text-transform: uppercase; } }
 .crumbs .chip { flex: 0 1 auto; min-width: 90px; max-width: 220px; }
 .crumbs .crumb-more { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--ink-3); font-size: 13.5px; cursor: pointer; }
 .crumbs .crumb-more:hover { background: var(--hover); color: var(--ink); }

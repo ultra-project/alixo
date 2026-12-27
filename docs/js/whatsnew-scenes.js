@@ -11,9 +11,29 @@
      une phrase, 2 à 4 puces commençant par un <b>mot-clé</b>, une illustration `art`), une « outro » ;
    - le texte reprend la section « Nouveautés x.y.z » du README en langage d'utilisateur (jamais de
      nom de fichier ni de fonction).
-   Aperçu : index.html?nouveautes=1.66.0 (ou nouveautes.html?v=1.66.0 en page seule).
+   Aperçu : index.html?nouveautes=1.67.0 (ou nouveautes.html?v=1.67.0 en page seule).
    ============================================================ */
 'use strict';
+
+/* 1.67 : fiches de révision « plan de métro » */
+AlixoWhatsNew.register('1.67.0', {
+  scenes: [
+    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Vos fiches,<br>comme un <em>plan de métro</em>', text: 'Les fiches de révision changent complètement, dans leur dessin comme dans leur contenu.', dur: 5000 },
+    { title: 'Une ligne <em>à suivre</em>', text: 'Le cours se lit comme un trajet, du titre jusqu’aux questions.',
+      bullets: ['<b>Une couleur</b> par partie, un arrêt par idée', '<b>La question du cours</b> en jaune, sous le titre', '<b>À retenir</b> : l’essentiel en 3 ou 4 points'],
+      art: { image: 'nouveautes/1.67.0-ligne.png', alt: 'Haut d’une fiche : titre, question du cours, à retenir et première partie' }, accent: '#3d6bb5', accent2: '#c04343', dur: 8000 },
+    { title: 'Comparer <em>sans confondre</em>', text: 'Quand deux notions se ressemblent, la ligne se dédouble.',
+      bullets: ['<b>Côte à côte</b> : deux ou trois notions, critère par critère', '<b>Pièges</b> : l’erreur barrée, la bonne réponse en face', '<b>Selon la matière</b> : étapes, dates, chiffres, formules'],
+      art: { image: 'nouveautes/1.67.0-comparer.png', alt: 'Comparaison de deux notions sur deux voies' }, accent: '#b3762a', accent2: '#2e8b6a', dur: 8000 },
+    { title: 'Terminus : <em>se tester</em>', text: 'Chaque fiche se termine par quelques questions sur le cours.',
+      bullets: ['<b>Touchez ou cliquez</b> une question : la réponse s’affiche', '<b>Un terme souligné</b> : Coco vous l’explique', '<b>Imprimée</b>, la fiche regroupe les réponses à la fin'],
+      art: 'quiz', accent: '#2e8b6a', accent2: '#3d6bb5', dur: 7500 },
+    { title: 'Toujours <em>sous la main</em>', text: 'Chaque fiche est enregistrée et se rouvre avec son design.',
+      bullets: ['<b>Voir la fiche</b> : dans Artéfacts ou en haut de la séance', '<b>Modifiée</b> dans la séance, la fiche suit', '<b>Vos anciennes fiches</b> prennent aussi le nouveau dessin'],
+      art: 'cards', accent: '#8a4b9c', accent2: '#b3762a', dur: 7500 },
+    { kind: 'outro', kicker: 'Bonnes révisions', title: 'C’est à vous.', text: 'Ouvrez une séance, puis Alixo AI › Fiche de révision.', dur: 5500 }
+  ]
+});
 
 /* 1.66 : calendriers Google / iCloud / Outlook dans l’agenda, complétion par Tab, correcteur renforcé, blocs pour toutes les filières, spécialité Agriculture */
 AlixoWhatsNew.register('1.66.0', {
@@ -55,29 +75,6 @@ AlixoWhatsNew.register('1.65.0', {
     { title: 'Des icônes <em>partout</em>', text: 'La commande « /icon » marche maintenant dans tous les blocs où l’on écrit.',
       bullets: ['<b>Tableaux, fiches, citations</b> : « / » puis « icon »', '<b>Sélection</b> : les icônes se surlignent avec le texte', '<b>Copier-coller</b> les garde, couleur comprise'],
       art: 'inlineicon', accent: '#c04343', accent2: '#b3762a', dur: 7500 },
-    { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
-  ]
-});
-
-/* 1.64 : fiches d’arrêt redessinées et cas pratique, icônes dans le texte, Coco allégé, séances sans rien d’ajouté, pastilles de fenêtre */
-AlixoWhatsNew.register('1.64.0', {
-  scenes: [
-    { kind: 'intro', kicker: 'Mise à jour installée', title: 'Fiches, icônes,<br>et un Coco <em>plus simple</em>', text: 'Le cas pratique pour le droit, et des séances sans rien d’ajouté.', dur: 5000 },
-    { title: 'Voici le <em>cas pratique</em>', text: 'Les fiches de droit sont redessinées, et le syllogisme a enfin son bloc.',
-      bullets: ['<b>Menu « / »</b> › Cas pratique, pour le droit', '<b>Raisonnement</b> : deux cartes, Majeure et Mineure', '<b>Fiche d’arrêt</b> redessinée : libellés à gauche', '<b>Double-clic</b> sur une partie pour la renommer'],
-      art: 'fiche', accent: '#4a5fc1', accent2: '#8c4351', dur: 8500 },
-    { title: 'Des <em>icônes</em> dans le texte', text: 'Une petite icône devant ou derrière un mot, pour repérer l’essentiel d’un coup d’œil.',
-      bullets: ['<b>« /icon »</b> : l’icône se pose là où vous écrivez', '<b>Un clic</b> : couleur, fond, forme (carré, arrondi, rond)', '<b>PDF</b> : noire par défaut, votre couleur est conservée'],
-      art: 'inlineicon', accent: '#c04343', accent2: '#b3762a', dur: 8000 },
-    { title: 'Coco, <em>plus simple</em>', text: 'Sur le côté, tant que vous n’avez rien demandé, le panneau ne montre que l’essentiel.',
-      bullets: ['<b>La barre d’écriture</b> au milieu, rien d’autre à lire', '<b>Deux boutons</b> : « Fiche de révision » et « Quiz »', '<b>Au premier message</b>, le fil apparaît', '<b>Toutes les largeurs</b>, jusqu’au téléphone'],
-      art: 'coco', accent: '#8a4b9c', accent2: '#3d6bb5', dur: 8000 },
-    { title: 'Rien que <em>votre texte</em>', text: 'La feuille et le PDF d’une séance ne portent plus que votre contenu.',
-      bullets: ['<b>Professeur, onglet, sommaire</b> : plus rien d’ajouté', '<b>Pied de page</b> : seulement le numéro de page', '<b>Frises verticales</b> entières dans le PDF', '<b>Le professeur</b> se règle dans « Modifier le dossier »'],
-      art: 'text', accent: '#2e8b6a', accent2: '#33658a', dur: 8500 },
-    { kicker: 'Et aussi', title: 'Une <em>pastille</em> par fenêtre', text: 'Sur Windows, avec « Une fenêtre par document », la barre des tâches dit qui est qui.',
-      bullets: ['<b>Maison</b> pour l’accueil, icône de fichier Alixo ailleurs', '<b>Séance, tableur, quiz…</b> : à chacun la sienne', '<b>Lien partagé</b> en échec : le message dit pourquoi'],
-      art: 'badges', accent: '#33658a', accent2: '#b3762a', dur: 8000 },
     { kind: 'outro', kicker: 'Bonne séance', title: 'C’est à vous.', text: 'Le détail est sur alixoapp.com/versions — et dans Paramètres › À propos.', dur: 6000 }
   ]
 });

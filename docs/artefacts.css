@@ -61,6 +61,8 @@ body:not(.mobile) .art-wrap { padding-top: 43px; }
 .art-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .art-btn.primary { flex: 1; justify-content: center; color: var(--ink); background: var(--surface-2); border-color: transparent; }
 .art-btn.primary:hover { background: color-mix(in srgb, var(--ak) 16%, var(--surface-2)); }
+.art-btn.primary.main { background: color-mix(in srgb, var(--ak) 22%, var(--surface-2)); }   /* « Voir la fiche » */
+.art-btn.primary.main:hover { background: color-mix(in srgb, var(--ak) 34%, var(--surface-2)); }
 .art-btn.danger { width: 30px; padding: 0; justify-content: center; }
 .art-btn.danger:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
 .art-btn:focus-visible, .art-chip:focus-visible, .art-create:focus-visible, .art-src:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

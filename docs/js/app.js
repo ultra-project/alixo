@@ -34,7 +34,7 @@ const laterThan = prev => Math.max(Date.now(), (+prev || 0) + 1);
    quand aucun dossier n'est affiché ; DEFAULT_TINT reste la valeur de repli des données */
 function defaultTint() { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); if (v) return v; } catch { /* hors navigateur */ } return DEFAULT_TINT; }
 /* version de l'application (tenue à jour avec package.json) — sert aux notifications « nouvelle version installée » */
-const ALIXO_VERSION = '1.66.0';
+const ALIXO_VERSION = '1.67.0';
 /* version web d'Alixo (GitHub Pages) et téléchargement de la version PC */
 const ALIXO_WEB_URL = 'https://alixoapp.com/docs/';
 /* 1.23 : tout passe par le site (pages de téléchargement et de versions) — jamais de lien direct vers l'hébergement des fichiers */
@@ -1151,7 +1151,9 @@ function ensureFieldVisible(el) {
 }
 
 /* 1.55 : petit badge discret « Généré par AlixoAI » après le titre d'un document créé par Coco (aiFrom) */
-const aiCrumbHTML = d => (d && d.aiFrom && typeof d.aiFrom === 'object' ? '<span class="crumb-ai" title="Document généré par AlixoAI (Coco) : à relire">Généré par AlixoAI</span>'
+/* séance qui est une fiche de révision : « Voir la fiche » ouvre sa mise en page (js/aifiche.js) */
+const ficheCrumbHTML = d => (window.AlixoFiche && AlixoFiche.isFicheDoc(d) ? '<button type="button" class="crumb-fiche" data-fiche title="Voir cette séance en fiche de révision, à imprimer ou à relire" aria-label="Voir la fiche"><span>Voir la </span>fiche</button>' : '');
+const aiCrumbHTML = d => (d && d.aiFrom && typeof d.aiFrom === 'object' ? '<span class="crumb-ai" title="Document généré par AlixoAI (Coco) : à relire">Généré par AlixoAI</span>' + ficheCrumbHTML(d)
   /* 1.56.0 : séance créée ou complétée par une IA externe (serveur MCP, doc.mcpFrom) — mention seulement, pas dans les Artéfacts */
   : d && d.mcpFrom && typeof d.mcpFrom === 'object' ? (c => `<span class="crumb-ai crumb-mcp" title="${esc(`Séance créée ou complétée par une IA externe (${c}) : à relire`)}">${esc(`Créée par une IA externe (${c})`)}</span>`)(String(d.mcpFrom.client || 'IA externe').slice(0, 60)) : '');
 function renderCrumbs() {
@@ -1181,6 +1183,7 @@ function renderCrumbs() {
 
 /* navigation par le fil d'Ariane (depuis l'éditeur) */
 $('#breadcrumb').addEventListener('click', e => {
+  if (e.target.closest('[data-fiche]')) { if (window.AlixoFiche) AlixoFiche.openDoc(doc()); return; }
   const b = e.target.closest('[data-nav]'); if (!b) return;
   if (b.dataset.nav === '__shared') { openSharedHome(); return; }
   currentFolderId = b.dataset.nav || null;
@@ -16277,7 +16280,7 @@ setTimeout(() => {
       const silent = !!prev && minor(prev) === minor(ALIXO_VERSION);
       const wnVer = whatsNewVersion();
       if (prev && !silent && !wn) showWhatsNew(wnVer);
-      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Vos calendriers Google, iCloud et Outlook dans l’agenda, Tab pour terminer vos phrases, un correcteur plus fort, des dizaines de nouveaux blocs pour chaque filière et la spécialité Agriculture.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
+      if (prev && !silent && window.AlixoNotify) AlixoNotify.push({ id: 'ver_' + ALIXO_VERSION, kind: 'update', title: `Alixo ${ALIXO_VERSION} installé`, text: 'Les fiches de révision deviennent un plan de métro : une ligne à suivre, une couleur par partie, les pièges signalés et un terminus pour se tester.', action: (window.AlixoWhatsNew && AlixoWhatsNew.has(wnVer)) ? { type: 'whatsnew', version: wnVer } : { type: 'url', url: ALIXO_VERSIONS_URL } });
     }
   } catch { /* stockage indisponible */ }
   urlReady = true; syncDocUrl();   // lien propre à chaque séance : l'adresse suit désormais la séance affichée (liens ponctuels retirés)

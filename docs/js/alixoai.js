@@ -34,8 +34,8 @@
                                   opts : { onItem(item, i), onProgress(k, n), onText(text), background, token }
                                   1.49 : 'chat' = { title, text, history: [{ role: 'user' | 'assistant', content }], question }
                                   → { text, tokIn, tokOut, model }, onText(texte cumulé) pendant la réponse ;
-                                  'sheet' renvoie des sections typées (retenir, idees, definitions, dates, formules,
-                                  mots, astuce, pieges, exemples, partie) — voir parse.sheet.
+                                  'sheet' renvoie { title, resume, probleme, sections typées, truncated } — voir parse.sheet ;
+                                  opts.onHead({ title, resume, probleme }) dès que la tête est écrite.
      cancel(token)               annule les requêtes portant ce jeton
      passages(text, n, size)     découpe un texte en n passages répartis (exposé pour les tests)
      run('route' | 'edit', …)    1.52 : Coco décide de répondre ou d'agir, puis modifie le document par commandes (js/cocotools.js)
@@ -189,50 +189,150 @@ window.AlixoAI = (() => {
     return { type: 'courte', question: q, reponses: answers.slice(0, 6), explication: unq(b.e) };
   }
 
-  /* Fiche (1.49, sections typées) —  # titre / R: résumé / ## section / - ligne / = terme : définition
-     Chaque « ## » ouvre une section dont le type est déduit du titre (SECTION_TYPES) ; un titre inconnu donne une
-     section 'partie' (un modèle qui suit le plan du cours produit quand même des cartes). Lignes :
-       = terme : définition        → { term, def }           (dans toute section)
-       - date : événement          → { date, text }         (sections dates et formules : « clé : valeur »)
-       - texte                     → { text }               (peut contenir **gras**)
-       - a, b, c                   → éclaté sur les virgules dans la section mots
+  /* Fiche — deux grammaires lues par le même analyseur : l'ancienne (1.49 : À retenir, Les grandes idées, Mots-clés…) et la
+     nouvelle (problématique, parties numérotées, tableaux, étapes, questions). Résultat :
+       { title, resume, probleme, sections: [{ type, title, items, head? }], truncated, open }
+     Chaque « ## » ouvre une section dont le type vient du titre (sheetHead) ; un chiffre romain donne TOUJOURS une partie
+     (« I. L'essentiel… » n'est pas « À retenir ») et disparaît du titre : le numéro est recalculé au rendu. Lignes :
+       - texte                     → { text }               (retenir, partie, etapes, astuce, et anciens idees, mots, exemples)
+       > exemple                   → { ex }                 (dans une partie)
+       = terme : définition        → { term, def }          (definitions, chiffres, references)
+       - clé : valeur              → { date, text } (dates, formules) ou { term, def } (chiffres, references, definitions)
+       | a | b | c                 → head puis { cells }    (comparer ; « | » final facultatif, ligne |---| ignorée)
+       1. texte                    → { text }
+       - erreur → vrai             → { faux, vrai }         (pieges ; sans flèche : { text })
+       ? question | réponse        → { q, r }               (tester)
      Anciens marqueurs gardés : « + … » → section retenir, « ! … » → section pieges.
-     complete = false : la dernière section, encore en cours d'écriture, est renvoyée dans `open` (lecture progressive). */
+     partie, comparer et etapes se répètent ; les autres types fusionnent. « R: » et « Q: » ne sont lus qu'avant la première
+     section. complete = false : la dernière section, en cours d'écriture, est aussi dans open (lecture progressive). */
+  const SHEET_MAX = Object.freeze({ title: 200, resume: 600, probleme: 300, term: 120, text: 600, sections: 20, items: 16, cols: 4, rows: 10 });
   const SECTION_TYPES = [
     ['retenir', /retenir|absolument|essentiel/i], ['idees', /id[ée]es?|notions?|plan/i], ['definitions', /d[ée]fini/i],
     ['dates', /dates?|chronolog|rep[èe]res?/i], ['formules', /formule|chiffres?/i], ['mots', /mots?[- ]?cl[ée]s?|vocabulaire|lexique/i],
-    ['astuce', /astuce|mn[ée]mo|m[ée]thode|conseil/i], ['pieges', /pi[èe]ge|erreur|confusion/i], ['exemples', /exemple/i]
+    ['astuce', /astuce|mn[ée]mo|m[ée]thode|conseil|souvenir/i], ['pieges', /pi[èe]ge|erreur|confusion/i], ['exemples', /exemple/i]
   ];
-  const sectionType = t => { const f = SECTION_TYPES.find(([, re]) => re.test(t)); return f ? f[0] : 'partie'; };
-  const KV_RE = /^(.{1,28}?)\s*[:—–]\s+(.+)$/;
+  const SHEET_REPEAT = new Set(['partie', 'comparer', 'etapes']);      // sections répétables, avec un titre propre
+  const SHEET_PARTS = new Set(['partie', 'idees', 'exemples']);        // lignes { text } | { ex }
+  const SHEET_KEYED = { dates: ['date', 'text'], formules: ['date', 'text'], chiffres: ['term', 'def'], references: ['term', 'def'], definitions: ['term', 'def'] };
+  const SHEET_TYPES = new Set(['retenir', 'mots', 'astuce', 'pieges', 'tester', ...SHEET_REPEAT, ...SHEET_PARTS, ...Object.keys(SHEET_KEYED)]);
+  /* guillemets retirés seulement s'ils entourent tout le texte (« A » et « B » reste entier) */
+  const uq = t => { t = String(t || '').trim(); const m = /^(?:«\s*([^«»]*?)\s*»|"([^"]*)"|“([^“”]*)”)$/.exec(t); return m ? String(m[1] || m[2] || m[3] || '').trim() : t; };
+  const bare = t => String(t || '').replace(/\*\*/g, '');
+  /* une ligne, n unités UTF-16 au plus, sans paire de substitution tranchée ni « ** » orphelin (espaces insécables gardées) */
+  function clip(t, n) {
+    t = String(t === undefined || t === null ? '' : t).replace(/[ \t\r\n]+/g, ' ').trim();
+    if (t.length > n) { t = t.slice(0, n - 1); if (/[\uD800-\uDBFF]$/.test(t)) t = t.slice(0, -1); t = t.trimEnd().replace(/([^*])\*$/, '$1') + '…'; }
+    if ((t.match(/\*\*/g) || []).length % 2) { const i = t.lastIndexOf('**'); t = (t.slice(0, i) + t.slice(i + 2)).trim(); }
+    return t;
+  }
+  /* « ## … » → { type, title } ; le chiffre romain se teste en premier */
+  function sheetHead(raw) {
+    const t = bare(uq(raw)).trim().replace(/^\d+\s*[.)]\s+/, ''); let m;
+    if ((m = /^[IVX]+(?:\s*[.)]|\s+[-–—:](?=\s|$))\s*(.*)$/.exec(t))) return { type: 'partie', title: m[1].trim() };
+    const after = re => { const x = /[:—–]\s*(.+)$/.exec(t); return (x ? x[1] : t.replace(re, '')).replace(/^\s*[:—–]\s*/, '').trim().replace(/^[a-zà-ÿ](?=[a-zà-ÿ’])/, c => c.toUpperCase()); };
+    if (/^compar/i.test(t)) return { type: 'comparer', title: after(/^compar\S*\s*/i), label: t };
+    if (/^[ée]tapes?(?![a-zà-ÿ])/i.test(t)) return { type: 'etapes', title: after(/^[ée]tapes?\s*/i) };
+    if (/^se tester|^teste[rz]?(?![a-zà-ÿ])|auto-?[ée]valuation|^questions? (?:de|pour)/i.test(t)) return { type: 'tester', title: '' };
+    if (/^chiffres?(?![a-zà-ÿ])/i.test(t)) return { type: 'chiffres', title: '' };   // avant « formules », dont l'ancien motif contient « chiffres »
+    if (/^r[ée]f[ée]rences?|^jurisprudence/i.test(t)) return { type: 'references', title: '' };
+    const f = SECTION_TYPES.find(([, re]) => re.test(t));
+    return f ? { type: f[0], title: '' } : { type: 'partie', title: t };
+  }
+  /* « clé : valeur » : clé de 100 caractères au plus, gras éventuel autour de la clé retiré ; un tiret suivi d'un chiffre
+     (« 1914 – 1918 : … ») appartient à la clé. null si la ligne n'a pas cette forme. */
+  const KEY_RE1 = /^(.{1,100}?)\s*(?::|[—–](?!\s*\d))\s+(.+)$/, KEY_RE2 = /^(.{1,100}?)(?:\s*[—–]|\s-)\s+(.+)$/;
+  function keyValue(v) {
+    const t = v.replace(/^\*\*([^*]+?)\s*:\s*\*\*\s*/, '$1 : ');
+    const m = KEY_RE1.exec(t) || KEY_RE2.exec(t); if (!m) return null;
+    const k = uq(bare(m[1])), x = uq(m[2]); return k && x ? [k, x] : null;
+  }
+  /* un point mis à la forme de son type, champs bornés ; null s'il est vide */
+  function boundItem(type, x, cols) {
+    if (!x || typeof x !== 'object') return null;
+    const T = v => clip(v, SHEET_MAX.text), K = v => clip(bare(v), SHEET_MAX.term);
+    if (type === 'comparer') {
+      const c = (Array.isArray(x.cells) ? x.cells : [x.text || '']).slice(0, cols).map(T); while (c.length < cols) c.push('');
+      return c.some(Boolean) ? { cells: c } : null;
+    }
+    if (type === 'tester') { const q = T(x.q), r = T(x.r); return q && r ? { q, r } : null; }
+    if (type === 'pieges' && T(x.faux) && T(x.vrai)) return { faux: T(x.faux), vrai: T(x.vrai) };
+    if (SHEET_PARTS.has(type) && T(x.ex)) return { ex: T(x.ex) };
+    const key = x.term || x.date || '', val = x.term ? x.def : x.date ? x.text : '';
+    const kd = Object.prototype.hasOwnProperty.call(SHEET_KEYED, type) ? SHEET_KEYED[type] : null;
+    if (kd && K(key) && T(val)) return { [kd[0]]: K(key), [kd[1]]: T(val) };
+    const t = T(key ? '**' + bare(key) + '**' + (val ? ' : ' + val : '') : x.text || x.ex || [x.faux, x.vrai].filter(Boolean).join(' → '));
+    return t ? { text: t } : null;
+  }
+  /* bornes communes à la réponse du modèle et à la relecture d'une séance (js/aifiche.js) ; open = section à garder même vide */
+  function boundSheet(f, open) {
+    const out = { title: clip(bare(f.title), SHEET_MAX.title), resume: clip(f.resume, SHEET_MAX.resume), probleme: clip(f.probleme, SHEET_MAX.probleme), sections: [], truncated: !!f.truncated, open: null };
+    for (const s of f.sections || []) {
+      if (out.sections.length >= SHEET_MAX.sections) break;
+      if (!s || typeof s !== 'object') continue;
+      let type = SHEET_TYPES.has(s.type) ? s.type : 'partie', title = s.title;
+      const head = type === 'comparer' ? (Array.isArray(s.head) ? s.head : []).slice(0, SHEET_MAX.cols).map(c => clip(c, SHEET_MAX.term)) : null;
+      if (head && head.length < 2 && s !== open) { type = 'partie'; title = s.label || 'Comparer' + (title ? ' : ' + title : ''); }   // « Comparer » sans tableau : une partie
+      const items = (Array.isArray(s.items) ? s.items : []).map(x => boundItem(type, x, head ? head.length : 0)).filter(Boolean).slice(0, type === 'comparer' ? SHEET_MAX.rows : SHEET_MAX.items);
+      if (!items.length && s !== open) continue;
+      const sec = { type, title: SHEET_REPEAT.has(type) ? clip(bare(title), SHEET_MAX.title) || (type === 'partie' ? 'Partie' : '') : '', items };
+      if (type === 'comparer') sec.head = head;
+      out.sections.push(sec);
+      if (s === open) out.open = sec;
+    }
+    return out;
+  }
+  const cellsOf = line => line.replace(/^\|/, '').replace(/\|\s*$/, '').split(/(?<!\\)\|/).map(c => uq(c.replace(/\\\|/g, '|')));
+  function trapOf(v) {   // « erreur → vrai » : la flèche qui suit une fin de phrase l'emporte sur une flèche du texte
+    const m = /^(.*?[.!?»…])\s*(?:→|⇒|=>|->)\s*(.+)$/.exec(v) || /^(.+?)\s*(?:→|⇒|=>|->)\s*(.+)$/.exec(v);
+    return m ? { faux: uq(m[1]), vrai: uq(m[2]) } : { text: uq(v) };
+  }
+  function questionOf(v) {
+    const m = /^(.+?)\s*\|\s*(.*)$/.exec(v) || /^(.+?)\s*(?:→|⇒|=>)\s*(.+)$/.exec(v) || /^(.+?\?)\s+(.+)$/.exec(v);
+    return m ? { q: uq(m[1]), r: uq(m[2].replace(/\|\s*$/, '')) } : { q: uq(v.replace(/\|\s*$/, '')), r: '' };
+  }
   parse.sheet = (text, complete) => {
-    const f = { title: '', resume: '', sections: [], open: null };
-    let sec = null;
-    const section = type => { sec = f.sections.find(x => x.type === type && type !== 'partie') || null; if (!sec) { sec = { type, title: '', items: [] }; f.sections.push(sec); } return sec; };
+    const f = { title: '', resume: '', probleme: '', sections: [] };
+    let sec = null, host = null;   // host : section où un tableau s'est glissé, reprise à la ligne suivante
+    const open = (type, title, label) => { sec = SHEET_REPEAT.has(type) ? null : f.sections.find(x => x.type === type) || null; if (!sec) { sec = { type, title: title || '', label: label || '', items: [] }; f.sections.push(sec); } host = null; return sec; };
     const lines = clean(text).split('\n');
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim(); if (!line) continue;
+      let line = lines[i].trim().replace(/[^\S\u00a0\u202f]{2,}/g, ' ').replace(/[\u00a0\u202f]{3,}/g, '\u00a0'); if (!line) continue;
       const last = !complete && i === lines.length - 1;   // ligne encore en cours d'écriture
       let m;
-      if ((m = /^#\s+(.+)$/.exec(line)) && !f.title) { f.title = unq(m[1]); continue; }
-      if ((m = /^(?:R|Résumé|Resume)\s*:\s*(.+)$/i.exec(line))) { f.resume = unq(m[1]); continue; }
-      if ((m = /^##+\s*(.+)$/.exec(line))) { const t = unq(m[1]); sec = section(sectionType(t)); sec.title = sec.title || t; continue; }
-      if (last) continue;
-      if ((m = /^=\s*(.+?)\s*[:—–-]\s+(.+)$/.exec(line))) { (sec || section('definitions')).items.push({ term: unq(m[1]), def: unq(m[2]) }); continue; }
-      if ((m = /^\+\s*(.+)$/.exec(line))) { section('retenir').items.push({ text: unq(m[1]) }); continue; }
-      if ((m = /^!\s*(.+)$/.exec(line))) { section('pieges').items.push({ text: unq(m[1]) }); continue; }
-      if ((m = /^[-•*]\s*(.+)$/.exec(line))) {
-        const s2 = sec || section('retenir'); const v = unq(m[1]);
-        if ((s2.type === 'dates' || s2.type === 'formules') && (m = KV_RE.exec(v))) { s2.items.push({ date: unq(m[1]), text: unq(m[2]) }); continue; }
-        if (s2.type === 'mots' && v.includes(',')) { v.split(/\s*,\s*/).map(unq).filter(Boolean).forEach(w => s2.items.push({ text: w })); continue; }
-        s2.items.push({ text: v }); continue;
+      if (!sec) {
+        line = line.replace(/^\*\*([^*:]{1,14}?)\s*:\s*\*\*\s*/, '$1: ');
+        if ((m = /^#\s+(.+)$/.exec(line)) && !f.title) { f.title = uq(bare(m[1])); continue; }
+        if ((m = /^(?:R|Résumé|Resume)\s*:\s*(.+)$/i.exec(line))) { f.resume = uq(m[1]); continue; }
+        if ((m = /^(?:Q|Question|Probl[ée]matique)\s*:\s*(.+)$/i.exec(line))) { f.probleme = uq(m[1]); continue; }
       }
-      if (sec && !sec.items.length && !/^[A-Z#=+!-]/.test(line)) sec.items.push({ text: unq(line) });
+      if ((m = /^##+\s*([^#\s].*)$/.exec(line))) { const h = sheetHead(m[1]); open(h.type, h.title, h.label); continue; }
+      if (last || /^[-*_]{3,}$/.test(line)) continue;
+      if (/^\|/.test(line) || (sec && sec.type === 'comparer' && line.includes('|') && !/^[-•*]\s/.test(line))) {
+        if (/^[\s:|-]*-[\s:|-]*$/.test(line)) continue;   // |---|---|
+        if (!sec || sec.type !== 'comparer') { const from = sec; open('comparer'); host = from; }
+        const cells = cellsOf(line);
+        if (!sec.head) sec.head = cells; else sec.items.push({ cells });
+        continue;
+      }
+      if (host) { sec = host; host = null; }
+      if ((m = /^=\s*(.+)$/.exec(line))) { const x = keyValue(m[1]); (sec || open('definitions')).items.push(x ? { term: x[0], def: x[1] } : { text: uq(m[1]) }); continue; }
+      if ((m = /^\+\s*(.+)$/.exec(line))) { open('retenir').items.push({ text: uq(m[1]) }); continue; }
+      if ((m = /^!\s*(.+)$/.exec(line))) { open('pieges').items.push(trapOf(m[1])); continue; }
+      if ((m = /^\?\s*(.+)$/.exec(line))) { (sec && sec.type === 'tester' ? sec : open('tester')).items.push(questionOf(m[1])); continue; }
+      if ((m = /^>\s*(.+)$/.exec(line))) { (sec || open('exemples')).items.push(sec && SHEET_PARTS.has(sec.type) ? { ex: uq(m[1]) } : { text: uq(m[1]) }); continue; }
+      if (sec && sec.type === 'tester' && (m = /^(?:R|R[ée]ponse)\s*:\s*(.+)$/i.exec(line))) { const q = sec.items[sec.items.length - 1]; if (q && !q.r) q.r = uq(m[1]); continue; }
+      if ((m = /^(?:[-•*](?!\*)|\d+[.)](?=\s)|(?=\*\*))\s*(.+)$/.exec(line))) {
+        const s2 = sec || open('retenir'), v = uq(m[1]), x = Object.prototype.hasOwnProperty.call(SHEET_KEYED, s2.type) ? keyValue(v) : null;
+        if (x) s2.items.push({ [SHEET_KEYED[s2.type][0]]: x[0], [SHEET_KEYED[s2.type][1]]: x[1] });
+        else if (s2.type === 'mots' && v.includes(',')) v.split(/\s*,\s*/).map(uq).filter(Boolean).forEach(w => s2.items.push({ text: w }));
+        else s2.items.push(s2.type === 'pieges' ? trapOf(v) : s2.type === 'tester' ? questionOf(v) : { text: v });
+        continue;
+      }
+      if (sec && !sec.items.length && !/^[A-Z#=+!-]/.test(line)) sec.items.push({ text: uq(line) });
     }
-    f.open = !complete && sec ? sec : null;   // section encore en cours d'écriture
-    f.sections = f.sections.filter(x => x.items.length || x === f.open);
-    return f;
+    return boundSheet(f, complete ? null : sec);
   };
+  parse.boundSheet = boundSheet;
 
   /* Correction — une ligne par faute : n | avant → apres | type | règle ; paragraphes : § A | type | terme ; OK = rien */
   parse.correct = text => {
@@ -340,38 +440,44 @@ D: Trente ans
 R: B
 E: Depuis la loi du 17 juin 2008, le délai de droit commun est de cinq ans.`;
   }
-  const SHEET_SYSTEM = `Tu es AlixoAI, un enseignant qui rédige une fiche de révision visuelle à partir des notes de cours d’un étudiant.
-Tout vient du document : n’invente aucune notion, aucun chiffre, aucune date. Lignes courtes. Français soigné.
-Mets le mot important de chaque ligne en **gras**. Format, exactement, dans cet ordre (saute une section si le cours ne donne rien) :
-# titre de la fiche
-R: résumé en une phrase
+  /* fiche de révision : version courte de la grammaire du Worker (ai/src/prompts.js, SHEET_SYSTEM_2), pour un petit modèle */
+  const SHEET_SYSTEM = `Tu es AlixoAI, un enseignant qui rédige une fiche de révision à partir des notes de cours d’un étudiant.
+Tout vient du cours : n’invente aucune notion, aucun chiffre, aucune date. Une idée courte par ligne. Français soigné.
+Mets le mot important de chaque ligne en **gras**. Saute une section si le cours ne donne rien pour elle ; « Comparer » seulement si le cours oppose deux notions. Format, exactement, dans cet ordre :
+# titre court
+R: l’idée directrice du cours en une phrase
+Q: la question à laquelle le cours répond
 ## À retenir
-- 3 à 5 lignes : l’essentiel, une idée par ligne
-## Les grandes idées
-- 4 à 8 lignes : **notion** : explication en une phrase
+- 3 ou 4 lignes : l’essentiel
+## I. titre de la première partie
+- **notion** : explication en une phrase
+> exemple donné par le cours
+## II. titre de la partie suivante
+- 2 à 5 lignes par partie
+## Comparer : A et B
+| Critère | A | B
+| critère | pour A | pour B
 ## Définitions
-= terme : définition exacte du cours (2 à 6)
-## Dates clés
-- date : événement (seulement si le cours contient des dates)
-## Formules
-- nom : formule (seulement si le cours contient des formules ou des chiffres clés)
-## Mots-clés
-- 6 à 10 mots ou expressions, un par ligne
-## Astuce
-- 1 ou 2 moyens de retenir (moyen mnémotechnique, méthode, ordre à suivre)
+= terme : définition du cours (2 à 6)
 ## Pièges
-- 1 à 3 confusions ou erreurs fréquentes
+- l’erreur que l’on fait → ce qui est exact
+## Se tester
+? question précise | réponse courte
 Exemple (cours sur la prescription) :
 # La prescription extinctive
 R: Un droit s’éteint quand son titulaire ne l’exerce pas pendant un certain délai.
+Q: Quand est-il trop tard pour agir en justice ?
 ## À retenir
-- Délai de **droit commun : 5 ans** depuis la loi du 17 juin 2008.
+- Délai de **droit commun** : 5 ans depuis la loi du 17 juin 2008.
+## I. Le cours du délai
+- **Interruption** : un acte efface le temps écoulé.
+> Une reconnaissance de dette.
 ## Définitions
 = Délai butoir : limite maximale au-delà de laquelle l’action est fermée.
-## Dates clés
-- 17 juin 2008 : loi réformant la prescription civile
 ## Pièges
-- Confondre **interruption** (nouveau délai) et **suspension** (pause).`;
+- La suspension remet le délai à zéro. → C’est l’**interruption** ; la suspension est une pause.
+## Se tester
+? Quel est le délai de droit commun ? | Cinq ans.`;
   /* 1.49 : Coco, la mascotte, répond aux questions de l'étudiant sur SON cours (panneau Alixo AI, js/coco.js) */
   const CHAT_SYSTEM = `Tu es Coco, la mascotte d’Alixo : tu aides un étudiant à comprendre SON cours, donné ci-dessous.
 Réponds en français, court (3 à 8 lignes), avec des phrases simples, en le tutoyant. Appuie-toi d’abord sur le cours ; si le cours n’en parle pas, dis-le en une phrase puis réponds brièvement avec tes connaissances.
@@ -578,23 +684,40 @@ ${example || ''}`.trim();
     if (!all.length) throw new Error(lastErr || 'AlixoAI n’a pas renvoyé de question — réessayez.');
     return { title: title || p.title || 'Quiz', questions: all, tokIn, tokOut, model, partial: all.length < n ? lastErr : '' };
   }
-  /* fiche : { title, text } → { title, resume, sections, tokIn, tokOut, model } ; onItem(section, index) dès qu'une
-     section est close (lecture progressive : la fiche se dessine carte par carte) */
+  /* fiche : { title, text } → { title, resume, probleme, sections, truncated, tokIn, tokOut, model } ; onHead({ title, resume,
+     probleme }) dès que ces lignes sont écrites, onItem(section, index) dès qu'une section est close (la fiche se dessine
+     section par section). En ligne, params.format = 2 demande la nouvelle grammaire ; un Worker plus ancien refuse ce
+     paramètre (400 « bad_request ») : une seule relance sans lui, retenue jusqu'au rechargement de la page. */
+  const SHEET_BYTES = 16500;      // tour user : octets UTF-8 au plus (plafond du Worker, consigne comprise : 20 000 puis 22 000)
+  let sheetOldWorker = false;
+  const cutBytes = (t, max) => { const u = new TextEncoder().encode(t); return u.length <= max ? t : new TextDecoder().decode(u.subarray(0, max)).replace(/\uFFFD+$/, '').trimEnd(); };
   async function runSheet(p, opts, token, b) {
     const text = shortenTo(p.text, b.sheet);
-    const user = `Titre du cours : ${p.title || 'Sans titre'}\n\n${text}`;
-    let delivered = 0;
+    const user = cutBytes(`Titre du cours : ${oneLine(p.title, 200) || 'Sans titre'}\n\n${text}`, SHEET_BYTES);
+    let delivered = 0, headKey = '';
     const deliver = (f, all) => {
+      const head = { title: f.title, resume: f.resume, probleme: f.probleme }, key = JSON.stringify(head);
+      if (opts.onHead && f.title && key !== headKey) { headKey = key; try { opts.onHead(head); } catch { /* interface */ } }
       if (!opts.onItem) return;
       const done = all ? f.sections : f.sections.filter(x => x !== f.open);
       for (let i = delivered; i < done.length; i++) { delivered = i + 1; try { opts.onItem(done[i], i); } catch { /* interface */ } }
     };
-    const r = await engineChat({ task: 'sheet', system: SHEET_SYSTEM, user, maxTokens: b.sheetTokens, temperature: 0.2, timeoutMs: slow(240000), token, quiet: true, onToken: t => deliver(parse.sheet(t, false), false), data: { params: {}, user } });
+    /* lignes entières seulement : ni titre ni résumé à moitié écrit */
+    const onToken = t => { const i = t.lastIndexOf('\n'); if (i > 0) deliver(parse.sheet(t.slice(0, i + 1), false), false); };
+    const ask = format => engineChat({ task: 'sheet', system: SHEET_SYSTEM, user, maxTokens: b.sheetTokens, temperature: 0.2, timeoutMs: slow(240000), token, quiet: true, onToken, data: { params: format ? { format } : {}, user } });
+    const v2 = isCloud() && !sheetOldWorker;
+    let r = await ask(v2 ? 2 : 0);
+    if (!r.ok && v2 && r.status === 400 && r.code === 'bad_request') {
+      r = await ask(0);
+      if (r.ok) sheetOldWorker = true;   // le même refus sans format : la cause est ailleurs
+    }
     if (!r.ok) throw fail(r);
-    const f = parse.sheet(r.raw, true);
+    /* réponse coupée par la limite de longueur : la dernière ligne, inachevée, est retirée */
+    const truncated = r.finish === 'length', raw = truncated ? r.raw.slice(0, r.raw.lastIndexOf('\n') + 1) : r.raw;
+    const f = parse.sheet(raw, true);
     if (!f.sections.length) throw new Error('AlixoAI n’a pas renvoyé de fiche lisible — réessayez.');
     deliver(f, true);
-    return { title: f.title || ('Fiche de révision — ' + (p.title || '')), resume: f.resume, sections: f.sections, tokIn: r.tokIn, tokOut: r.tokOut, model: r.model };
+    return { title: f.title || ('Fiche de révision — ' + (p.title || '')), resume: f.resume, probleme: f.probleme, sections: f.sections, truncated, tokIn: r.tokIn, tokOut: r.tokOut, model: r.model };
   }
   /* 1.49 — conversation avec Coco : { title, text, history, question } → { text, tokIn, tokOut, model } ; onText(texte cumulé)
      pendant la réponse. Le cours (coupé au budget) ouvre la conversation ; les échanges précédents suivent, les plus

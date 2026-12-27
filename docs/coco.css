@@ -1,8 +1,8 @@
 /* ============================================================
-   Alixo 1.49 — Alixo AI : le panneau Coco (js/coco.js), la fenêtre Quiz (js/aiquiz.js) et la fiche de révision
-   « sketchnote » (js/aifiche.js). Liée après quiz.css : les règles .aq-scope de quiz.css (génération, jeu, résultat)
+   Alixo 1.49 — Alixo AI : le panneau Coco (js/coco.js), la fenêtre Quiz (js/aiquiz.js) et celle de la fiche
+   de révision (js/aifiche.js ; la fiche elle-même : aifiche.css). Liée après quiz.css : ses règles .aq-scope (génération, jeu, résultat)
    s'appliquent dans la fenêtre Quiz ; ici : le panneau de droite, le fil de discussion, la zone de saisie avec la
-   mascotte qui se cache derrière, les cartes colorées de la fiche (clair / sombre / impression).
+   mascotte qui se cache derrière, les fenêtres Quiz et Fiche.
    ============================================================ */
 
 /* ---------------- 1. le panneau (niveau body, décale la séance, la présentation et le tableur) ---------------- */
@@ -171,12 +171,34 @@ body.mobile .coco-send { height: 44px; }   /* téléphone : cible tactile de 44 
 /* ---------------- 4. fenêtres Quiz et Fiche (openDialog) — 1.59 : la fenêtre Quiz elle-même est dans aiquiz.css ---------------- */
 .dlg-card.coco-dlg .dlg-body { padding: 0 26px 18px; }
 .coco-dlg .aq-scope { --ai: #b3762a; --ai2: #d9a441; }
-.coco-dlg .dlg-eyebrow { color: #b3762a; }
+.coco-dlg .dlg-eyebrow { color: #8f5a18; }
 html[data-theme="dark"] .coco-dlg .dlg-eyebrow { color: #d9a441; }
 .coco-fiche-dlg.dlg-card { width: min(1100px, 96vw); max-height: 94vh; }
 .coco-dlg .aq-empty { margin-top: 24px; }
 .coco-dlg .dlg-foot .cta svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.coco-dlg .dlg-foot .cta:disabled { opacity: .45; cursor: default; filter: none; }
+/* téléphone : l'action principale sur toute la largeur, les autres deux par deux ; la croix de l'en-tête suffit pour fermer */
+@media (max-width: 600px) {
+  .dlg-card.coco-fiche-dlg .dlg-body { padding-inline: 16px; }
+  .coco-fiche-dlg .dlg-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .coco-fiche-dlg .dlg-foot .cta { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 44px; padding: 4px 8px; font-size: 13.5px; line-height: 1.2; }
+  .coco-fiche-dlg .dlg-foot .cta svg { flex: none; }
+  .coco-fiche-dlg .dlg-foot :is(.dlg-spacer, [data-dlg-close]) { display: none; }
+  .coco-fiche-dlg .dlg-foot .cta:not(.ghost), .coco-fiche-dlg .dlg-foot [data-fi="newdoc"]:not(.ghost) ~ [data-fi="regen"] { grid-column: 1 / -1; }   /* lecture seule : trois actions secondaires, la dernière prend la ligne */
+}
 .fiche-wrap { padding: 6px 0 10px; }
+/* génération interrompue : message collé en bas de la zone qui défile, sous les sections reçues (sans marge en dessous) */
+.fi-stopped { position: sticky; bottom: 0; z-index: 2; padding: 10px 0 12px; background: var(--fp); border-top: 1px solid var(--border); }
+.fi-stopped .aq-empty { flex-direction: row; justify-content: space-between; gap: 6px 16px; max-width: none; margin: 0; text-align: left; }
+.fi-stopped .aq-empty b { font-size: 15px; } .fi-stopped .aq-empty p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.fi-stopped .aq-empty .aq-actions { flex: none; margin: 0; }
+.fi-stopped .aq-btn.primary, .fi-stopped .aq-btn.primary:hover { background: color-mix(in srgb, var(--tint) 85%, #000); }   /* blanc lisible (≥ 4,5:1) */
+@media (max-width: 600px) {   /* le titre et le bouton sur une ligne, le détail dessous sur toute la largeur */
+  .fi-stopped .aq-empty { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } .fi-stopped .aq-empty > div:first-child { display: contents; }
+  .fi-stopped .aq-empty p { grid-column: 1 / -1; font-size: 13px; line-height: 1.35; } .fi-stopped .aq-empty .aq-actions { grid-area: 1 / 2; margin-bottom: 6px; } .fi-stopped .aq-btn { height: 44px; }
+}
+.coco-fiche-dlg .dlg-body:has(.fi-stopped) { padding-bottom: 0; scroll-padding-bottom: 120px; } .fiche-wrap:has(.fi-stopped) { padding-bottom: 0; }
+.coco-fiche-dlg .dlg-body:focus { outline: none; }   /* fiche enregistrée : le corps prend le focus, les flèches la font défiler */
 .fiche-gen .aq-gen { padding-top: 10px; gap: 14px; }
 .fiche-gen .aq-orb { width: 110px; height: 110px; }
 .fiche-gen .aq-orb em { width: 56px; height: 56px; } .fiche-gen .aq-orb em svg { width: 26px; height: 26px; }
@@ -185,73 +207,6 @@ html[data-theme="dark"] .coco-dlg .dlg-eyebrow { color: #d9a441; }
 .fiche-gen.partial .aq-orb { width: 54px; height: 54px; flex: none; } .fiche-gen.partial .aq-orb em { width: 32px; height: 32px; } .fiche-gen.partial .aq-orb em svg { width: 16px; height: 16px; }
 .fiche-gen.partial .aq-gtxt b { font-size: 14px; min-height: 0; } .fiche-gen.partial .aq-gsub { display: none; } .fiche-gen.partial .aq-gbar { display: none; } .fiche-gen.partial .aq-gen .aq-btn { margin: 0 0 0 auto; }
 .fiche-gen[hidden] { display: none; }
-
-/* ---------------- 5. la fiche colorée (sketchnote) ---------------- */
-.fiche { font-family: var(--font-ui); color: var(--ink); }
-.fiche[hidden] { display: none; }
-.fiche-title { text-align: center; margin: 6px auto 20px; max-width: 760px; }
-.fiche-title h2 { display: inline-block; margin: 0; padding: 8px 22px; border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--tint); font-size: 24px; font-weight: 800; letter-spacing: -.01em; transform: rotate(-.6deg); background: var(--paper, var(--surface)); max-width: 100%; overflow-wrap: anywhere; }
-.fiche-resume { margin: 14px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
-/* « À retenir ! » pleine largeur au-dessus (.fiche-top), puis les cartes en colonnes (pas de trous) */
-.fiche-top { margin-bottom: 14px; }
-.fiche-top:empty { display: none; }
-.fiche-grid { display: block; columns: 3; column-gap: 14px; }
-.fiche-grid .fiche-card { break-inside: avoid; margin-bottom: 14px; }
-.fiche-card { --fc: var(--fc-light); --fi: var(--fc-ink); background: var(--fc); color: var(--ink); border-radius: 16px; padding: 14px 16px 12px; border: 1.5px solid color-mix(in srgb, var(--fi) 30%, transparent); box-shadow: 3px 3px 0 color-mix(in srgb, var(--fi) 25%, transparent); animation: aq-in .35s ease-out both; animation-delay: calc(var(--i, 0) * 60ms); min-width: 0; overflow-wrap: anywhere; }
-html[data-theme="dark"] .fiche-card { --fc: var(--fc-dark); --fi: color-mix(in srgb, var(--fc-ink) 38%, #fff); }
-.fiche-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 800; color: var(--fi); text-transform: none; letter-spacing: 0; }
-.fiche-card h3 svg { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.fiche-card[data-k="retenir"] { transform: rotate(-.3deg); }
-.fiche-card ul, .fiche-card ol { margin: 0; padding-left: 18px; }
-.fiche-card li { margin: 4px 0; line-height: 1.45; font-size: 13.5px; }
-.fiche-card b { color: var(--fi); }
-.fiche-card code { font-family: var(--font-mono); font-size: .92em; }
-.fiche-check { list-style: none; padding: 0; }
-.fiche-check li { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; }
-.fiche-check li:focus-visible { outline: 2px solid var(--fi); outline-offset: 2px; border-radius: 6px; }
-.fiche-box { flex: none; width: 15px; height: 15px; margin-top: 3px; border: 2px solid var(--fi); border-radius: 4px; background: transparent; display: grid; place-items: center; }
-.fiche-check li.done .fiche-box { background: var(--fi); }
-.fiche-check li.done .fiche-box::after { content: ''; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
-.fiche-check li.done span { text-decoration: line-through; opacity: .65; }
-.fiche-timeline { list-style: none; padding: 0 0 0 6px; margin: 2px 0 0; border-left: 2px solid var(--fi); }
-.fiche-timeline li { position: relative; padding: 0 0 8px 14px; margin: 0; }
-.fiche-timeline li::before { content: ''; position: absolute; left: -7px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--fi); box-shadow: 0 0 0 2px var(--fc); }
-.fiche-timeline b { display: block; color: var(--fi); font-size: 13px; }
-.fiche-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.fiche-chips span { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #fff 55%, var(--fc)); border: 1px solid color-mix(in srgb, var(--fi) 35%, transparent); font-size: 12.5px; font-weight: 650; color: var(--fi); cursor: pointer; transition: background .12s, border-color .12s; }
-.fiche-chips span:hover { border-color: var(--fi); background: color-mix(in srgb, #fff 75%, var(--fc)); }
-.fiche-chips span:focus-visible { outline: 2px solid var(--fi); outline-offset: 2px; }
-html[data-theme="dark"] .fiche-chips span { background: color-mix(in srgb, #000 25%, var(--fc)); }
-.fiche-formulas { list-style: none; padding: 0; }
-.fiche-formulas li { display: grid; gap: 3px; margin: 0 0 8px; }
-.fiche-formulas code { font-family: var(--font-mono); font-size: 13px; background: color-mix(in srgb, #fff 45%, var(--fc)); padding: 3px 8px; border-radius: 6px; width: fit-content; max-width: 100%; }
-html[data-theme="dark"] .fiche-formulas code { background: color-mix(in srgb, #000 25%, var(--fc)); }
-.fiche-card dl { margin: 0; }
-.fiche-card dt { font-weight: 800; color: var(--fi); margin-top: 6px; font-size: 13.5px; }
-.fiche-card dt:first-child { margin-top: 0; }
-.fiche-card dd { margin: 1px 0 4px; font-size: 13.5px; line-height: 1.45; }
-.fiche-card .fiche-astuce li { list-style: none; } .fiche-card .fiche-astuce { padding-left: 0; }
-.fiche-card .fiche-astuce li::before { content: '✦'; color: var(--fi); margin-right: 6px; }
-.fiche-foot { margin-top: 16px; font-size: 11px; color: var(--ink-3); text-align: center; }
-@media (max-width: 900px) { .fiche-grid { columns: 2; } }
-@media (max-width: 600px) { .fiche-grid { columns: 1; } .fiche-title h2 { font-size: 20px; } }
-@media (prefers-reduced-motion: reduce) { .fiche-card { animation: none; } }
-
-/* impression de la fiche (js/aifiche.js pose #coco-print dans body et la classe coco-printing) : palette claire forcée */
-@media screen { #coco-print { display: none; } }
-@media print {
-  body.coco-printing > *:not(#coco-print) { display: none !important; }
-  body.coco-printing { background: #fff !important; }
-  #coco-print { display: block; max-width: 100%; margin: 0 auto; }
-  #coco-print .fiche { font-family: Arial, Helvetica, sans-serif; color: #202124; }
-  #coco-print .fiche-title h2 { border-color: #202124; box-shadow: 4px 4px 0 #b3762a; background: #fff; }
-  #coco-print .fiche-resume, #coco-print .fiche-foot { color: #5f6368; }
-  #coco-print .fiche-card { --fc: var(--fc-light) !important; --fi: var(--fc-ink) !important; color: #202124; break-inside: avoid; box-shadow: none; animation: none; transform: none; }
-  #coco-print .fiche-grid { columns: 2; column-gap: 10px; }
-  #coco-print .fiche-grid .fiche-card { margin-bottom: 10px; } #coco-print .fiche-top { margin-bottom: 10px; }
-  #coco-print .fiche-chips span { background: #fff; }
-  #coco-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
 
 /* 1.52 : Coco modifie le document — le message de résumé garde ses boutons (Annuler les modifications, Voir le détail,
    Appliquer / Annuler) ; un message annulé est grisé */

@@ -5,7 +5,7 @@
    js/aifiche.js, enregistrés automatiquement), documents créés par la barre « IA » ou le chat (js/cococreate.js).
    app.js appelle AlixoArtefacts.render() ; il remplit #lib-artefacts : en-tête (titre, compte, « Créer avec l’IA »),
    recherche, filtres par type en puces, tri, cartes (type, titre, provenance « depuis : <séance> » ou
-   « demande : <prompt> », mention « Généré par AlixoAI » (1.55), date, taille) avec Ouvrir / Supprimer (confirmation, puis « Annuler » du toast de app.js).
+   « demande : <prompt> », mention « Généré par AlixoAI » (1.55), date, taille) avec Ouvrir (pour une fiche : Voir la fiche, js/aifiche.js, puis Modifier) / Supprimer (confirmation, puis « Annuler » du toast de app.js).
    État vide engageant : bouton « Créer avec l’IA » qui ouvre la barre (AlixoCocoCreate.open).
    Sécurité : tout texte (titres, demandes) passe par esc() ; identifiants relus dans state.docs avant toute action.
    ============================================================ */
@@ -86,7 +86,7 @@ window.AlixoArtefacts = (() => {
           <span class="art-meta">${e(dateText(when(d)))} · ${e(sizeText(d, k))}</span></span>
       </button>
       <div class="art-foot">${originHTML(d)}<span class="art-gen">${SPARK}Généré par AlixoAI</span>
-        <span class="art-acts"><button type="button" class="art-btn primary" data-open="${e(d.id)}">${I.open}<span>Ouvrir</span></button><button type="button" class="art-btn danger" data-del="${e(d.id)}" title="Supprimer cet artéfact" aria-label="Supprimer « ${e(cut(title, 60))} »">${I.trash}</button></span></div>
+        <span class="art-acts">${k === 'fiche' ? `<button type="button" class="art-btn primary main" data-fiche="${e(d.id)}" aria-label="Voir la fiche « ${e(cut(title, 60))} »">${K.ico}<span>Voir la fiche</span></button><button type="button" class="art-btn" data-open="${e(d.id)}" aria-label="Modifier la fiche « ${e(cut(title, 60))} »">${I.open}<span>Modifier</span></button>` : `<button type="button" class="art-btn primary" data-open="${e(d.id)}">${I.open}<span>Ouvrir</span></button>`}<button type="button" class="art-btn danger" data-del="${e(d.id)}" title="Supprimer cet artéfact" aria-label="Supprimer « ${e(cut(title, 60))} »">${I.trash}</button></span></div>
     </article>`;
   }
 
@@ -131,6 +131,7 @@ window.AlixoArtefacts = (() => {
 
   /* ---------------- actions ---------------- */
   function openOne(id) { const st = state(); if (!st || !st.docs.some(d => d.id === id)) { render(); return; } A().openDoc(id); }
+  function ficheOne(id) { const st = state(); const d = st && st.docs.find(x => x.id === id); if (!d) { render(); return; } if (window.AlixoFiche) AlixoFiche.openDoc(d); }
   function removeOne(id) {
     const st = state(); const d = st && st.docs.find(x => x.id === id); if (!d) { render(); return; }
     if (typeof deleteDoc !== 'function') return;
@@ -148,6 +149,7 @@ window.AlixoArtefacts = (() => {
       const t = ev.target;
       const del = t.closest('[data-del]'); if (del) { removeOne(del.dataset.del); return; }
       const src = t.closest('[data-src]'); if (src) { openOne(src.dataset.src); return; }
+      const fi = t.closest('[data-fiche]'); if (fi) { ficheOne(fi.dataset.fiche); return; }
       const op = t.closest('[data-open]'); if (op) { openOne(op.dataset.open); return; }
       const ch = t.closest('[data-f]'); if (ch) { filter = ch.dataset.f; render(); return; }
       if (t.closest('[data-reset]')) { filter = 'all'; query = ''; render(); return; }

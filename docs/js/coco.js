@@ -206,7 +206,7 @@ window.AlixoCoco = (() => {
   /* les boutons Fiche / Quiz : un seul jeu, déplacé selon l'étape — sous le champ dans l'état de départ, au-dessus du fil
      (hors du fil, toujours visibles) pendant la conversation ; seulement sur un document qui a du contenu (dans l'état de
      départ d'un document presque vide, ils restent visibles mais désactivés) */
-  const CARD_TITLES = { fiche: 'Une fiche de révision colorée, à insérer dans la séance ou à imprimer', quiz: 'Un quiz corrigé sur place, à partir du document' };
+  const CARD_TITLES = { fiche: 'Une fiche de révision complète, à insérer dans la séance ou à imprimer', quiz: 'Un quiz corrigé sur place, à partir du document' };
   function renderCards(s, step) {
     const c = cardsEl(), p = panel(); if (!c) return;
     const form = p.querySelector('.coco-composer');
