@@ -2,7 +2,7 @@
 # Ce dépôt est public : les machines macOS y sont gratuites. Le code vient du dépôt privé, lu avec le secret
 # ALIXO_SRC_READ (jeton limité à ce dépôt, « Contents : Read-only »). Rien du code n'est déposé en artefact.
 # Reprend le job « mac » de release-windows.yml. Le commit à compiler est figé dans SRC_SHA.
-name: Application Mac 1.72.0
+name: Application Mac 1.73.0
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SRC_SHA: 0fc391be4f4952537ef0e5545c246f9c2d3f2b7d
+  SRC_SHA: fc6301c32599e9061c30547a38280c6868d41129
   VERSION: 1.73.0
 
 jobs:
