@@ -18,7 +18,9 @@
   const isOnline = m => !!m.lastSeen && now() - m.lastSeen < ONLINE_MS;
   const initial = s => (String(s || '?').trim()[0] || '?').toUpperCase();
   const fmtWhen = ts => (ts ? new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'jamais');
-  const genCode = () => { const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const g = () => Array.from({ length: 4 }, () => AL[Math.floor(Math.random() * AL.length)]).join(''); return `ALXB-${g()}-${g()}`; };
+  /* 1.69.1 : code tiré par le générateur sûr de la plateforme (crypto), sans biais (octets hors du dernier multiple rejetés) — Math.random est prévisible */
+  const draw = (al, n) => { const max = 256 - 256 % al.length; let out = ''; while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < max && out.length < n) out += al[b % al.length]; return out; };
+  const genCode = () => { const g = () => draw('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 4); return `ALXB-${g()}-${g()}`; };
   const CHAT_MIN = 50;
   const APP_URL = 'https://alixoapp.com/docs/';
   let toastTm = 0;

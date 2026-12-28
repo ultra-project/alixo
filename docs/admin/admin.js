@@ -30,6 +30,8 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* 1.69.1 : code tiré par le générateur sûr de la plateforme (crypto), sans biais (octets hors du dernier multiple rejetés) — Math.random est prévisible */
+  const draw = (al, n) => { const max = 256 - 256 % al.length; let out = ''; while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < max && out.length < n) out += al[b % al.length]; return out; };
   const uid8 = () => Math.random().toString(36).slice(2, 10);
   const when = ts => ts ? new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const ago = ts => { if (!ts) return 'jamais'; const d = Date.now() - ts; if (d < 3600000) return `il y a ${Math.max(1, Math.round(d / 60000))} min`; if (d < 86400000) return `il y a ${Math.round(d / 3600000)} h`; if (d < 30 * 86400000) return `il y a ${Math.round(d / 86400000)} j`; return new Date(ts).toLocaleDateString('fr-FR'); };
@@ -1163,7 +1165,7 @@
 
   /* ---------------- clés d'activation Alixo+ (1.19) + versions personnalisées ---------------- */
   const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans 0/O, 1/I
-  const newCode = () => { const g = () => Array.from({ length: 4 }, () => CODE_ALPHA[Math.floor(Math.random() * CODE_ALPHA.length)]).join(''); return `ALXP-${g()}-${g()}-${g()}`; };
+  const newCode = () => { const g = () => draw(CODE_ALPHA, 4); return `ALXP-${g()}-${g()}-${g()}`; };
   const durLabel = m => (+m ? `${m} mois` : 'sans fin');
   const userOf = uid => state.profiles.find(p => p.uid === uid);
   function renderCodes() {
@@ -1301,7 +1303,7 @@
      Créée ici pour un dirigeant (compte existant) : le dirigeant reçoit Alixo+ (plans/{uid}, by: 'business'). */
   state.orgs = []; state.orgMembers = [];
   const ORG_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const newOrgCode = () => { const g = () => Array.from({ length: 4 }, () => ORG_ALPHA[Math.floor(Math.random() * ORG_ALPHA.length)]).join(''); return `ALXB-${g()}-${g()}`; };
+  const newOrgCode = () => { const g = () => draw(ORG_ALPHA, 4); return `ALXB-${g()}-${g()}`; };
   const orgMembersOf = id => state.orgMembers.filter(m => m.orgId === id);
   const orgOnline = m => !!m.lastSeen && Date.now() - m.lastSeen < 5 * 60000;
   const orgPlusUsed = id => orgMembersOf(id).filter(m => m.plus || m.role === 'owner').length;

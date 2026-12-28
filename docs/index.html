@@ -2,9 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/api.js https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/ 'sha256-W8ABbBH86sF8tvmyKHw3F3pPoXGB9+Lyhpv+SdJEJlA=' 'sha256-Mb+NIaHEjtEzne1o8Be7/qtHkCvpwQPtbfE5LAuQEhk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob: https:; connect-src 'self' https: wss: blob: data: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alixo — Cockpit d'amphi</title>
-<link rel="stylesheet" href="styles.css?v=a9f7378e6f">
+<link rel="stylesheet" href="styles.css?v=ff8d0a895c">
 <link rel="stylesheet" href="quiz.css?v=a24e97ca35">
 <link rel="stylesheet" href="aiquiz.css?v=4f3ba6fb8b">
 <link rel="stylesheet" href="quizedit.css?v=272c326b6b">
@@ -457,17 +458,17 @@
 <script src="js/vendor/three.min.js?v=d0496edcd3"></script>
 <script src="js/vendor/pdf-lib.min.js?v=0f9a5cad07"></script>
 <script type="module" src="js/pdfboot.mjs"></script>
-<script src="js/auth.js?v=ce88c5cab3"></script>
+<script src="js/auth.js?v=4442f0f368"></script>
 <script src="js/icons.js?v=4b936fab26"></script>
 <script src="js/math.js?v=db1c396d52"></script>
-<script src="js/graphs.js?v=8cd5647add"></script>
+<script src="js/graphs.js?v=5b015ee05a"></script>
 <script src="js/editions.js?v=3f5770e15b"></script>
 <script src="js/med.js?v=6e53771080"></script>
 <script src="js/specblocks.js?v=f478010acf"></script>   <!-- 1.66.0 : blocs par spécialité (après med.js, avant app.js) -->
 <script src="js/charts.js?v=57f9be918d"></script>
 <script src="js/lexique.js?v=600513a404"></script>
 <script src="js/aiengine.js?v=55509876dc"></script>
-<script src="js/aicloud.js?v=eefccb563d"></script>
+<script src="js/aicloud.js?v=5898f87ddf"></script>
 <script src="js/alixoai.js?v=0db581f06f"></script>
 <script src="js/grammaire.js?v=73a8539784"></script>
 <script src="js/dico.js?v=daef10b99a"></script>
@@ -476,28 +477,28 @@
 <script src="js/timeline.js?v=13e2424ee0"></script>
 <script src="js/fiche.js?v=d3bb54836b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
-<script src="js/sanitize.js?v=b4d2140a24"></script>
-<script src="js/app.js?v=a2ad273968"></script>
+<script src="js/sanitize.js?v=9f3baba273"></script>
+<script src="js/app.js?v=90cdff31f6"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
-<script src="js/folderedit.js?v=cf2f7709f2"></script>
+<script src="js/folderedit.js?v=e98a0fb525"></script>
 <script src="js/textstyles.js?v=6aefae03f7"></script>
 <script src="js/galaxy3d.js?v=b37cf59e70"></script>
 <script src="js/galaxy.js?v=375b519ba9"></script>
-<script src="js/slides.js?v=45bfb6e54f"></script>
+<script src="js/slides.js?v=7ecbd10a0f"></script>
 <script src="js/slides-fx.js?v=10ac3df2bf"></script>
 <script src="js/slides-bank.js?v=ed2c57baad"></script>
 <script src="js/slides-media.js?v=f3377cc692"></script>
 <script src="js/slides-present.js?v=94c922b3fc"></script>
 <script src="js/sheets.js?v=90603a5193"></script>
-<script src="js/board.js?v=a8f2eb86a6"></script>
+<script src="js/board.js?v=2a6829aa6e"></script>
 <script src="js/quizcore.js?v=2d6381978f"></script>
 <script src="js/quizfx.js?v=666221bb9b"></script>
 <script src="js/quiz.js?v=35fac18e7a"></script>
 <script src="js/nest.js?v=892dca40a0"></script>
 <script src="js/files.js?v=58f5c5cfe4"></script>
-<script src="js/docedit.js?v=c4428f5f99"></script>
-<script src="js/docx.js?v=9f8dd14c43"></script>
-<script src="js/odt.js?v=dd508e29f5"></script>
+<script src="js/docedit.js?v=43834345ed"></script>
+<script src="js/docx.js?v=8a7e140fa3"></script>
+<script src="js/odt.js?v=2500d61bd1"></script>
 <script src="js/pdf-write.js?v=57c5220468"></script>
 <script src="js/pdf-annot.js?v=38ef6c9715"></script>
 <script src="js/pdfview.js?v=34e1b9d6de"></script>
@@ -505,30 +506,30 @@
 <script src="js/aifiche.js?v=1f7e7465ab"></script>
 <script src="js/cocotools.js?v=4a3fd35c21"></script>
 <script src="js/cocursors.js?v=d91586dcbf"></script>
-<script src="js/coco.js?v=a65ca02709"></script>
+<script src="js/coco.js?v=07bd3233f4"></script>
 <script src="js/pdf-ai.js?v=9e07ae742e"></script>
 <script src="js/draw.js?v=fae5ee16be"></script>
 <script src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
-<script src="js/export.js?v=963caa8ac4"></script>
-<script src="js/alx.js?v=0443c7655e"></script>
+<script src="js/export.js?v=07ffa4e5ba"></script>
+<script src="js/alx.js?v=e87e0f823a"></script>
 <script src="js/coedit.js?v=1065e4c472"></script>
-<script src="js/sync.js?v=032ee156ab"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
-<script src="js/share.js?v=43819d3517"></script>
+<script src="js/sync.js?v=833471667f"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
+<script src="js/share.js?v=7f31bacd14"></script>
 <script src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
-<script src="js/workspace.js?v=815de0cce8"></script>
-<script src="js/notify.js?v=49cdb25311"></script>
+<script src="js/workspace.js?v=3ff4568591"></script>
+<script src="js/notify.js?v=d5df5d17ef"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=141f25b6e7"></script>
-<script src="js/todo.js?v=cf37ead504"></script>
-<script src="js/ical.js?v=d5a3565af2"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script src="js/whatsnew-scenes.js?v=bc4b559b09"></script>
+<script src="js/todo.js?v=e45c613ae6"></script>
+<script src="js/ical.js?v=2fed6d96d0"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
 <script src="js/stats.js?v=a685be5bef"></script>
 <script src="js/widgets.js?v=4224e1852e"></script>
-<script src="js/cloudconfig.js?v=6a52f179f9"></script>
+<script src="js/cloudconfig.js?v=058457522e"></script>
 <script src="js/mcp.js?v=45818e620a"></script>
-<script src="js/business.js?v=2498858277"></script>
+<script src="js/business.js?v=2f05cba6cb"></script>
 <script src="js/bizchat.js?v=aae0a9fdf2"></script>
-<script src="js/wallpaper.js?v=dbc599baf1"></script>
+<script src="js/wallpaper.js?v=65e6fe5bb7"></script>
 <script src="js/blockpicker.js?v=f1249398a3"></script>
 <script src="js/inlineicon.js?v=29d8a2ec14"></script>
 <script src="js/complete.js?v=05a8465074"></script>
@@ -537,9 +538,9 @@
 <script src="js/photodrop.js?v=2a23e4d93e"></script>
 <script src="js/imagepick.js?v=ae227eb428"></script>
 <script src="js/solo.js?v=3ba38fc2bf"></script>
-<script src="js/explorer.js?v=8bc6d79074"></script>
+<script src="js/explorer.js?v=d17ba5a71b"></script>
 <script src="js/ctxhold.js?v=21ae6baaf5"></script>
-<script src="js/artefacts.js?v=79acb368ea"></script>
-<script src="js/cococreate.js?v=be12b586fe"></script>
+<script src="js/artefacts.js?v=4618d60aaa"></script>
+<script src="js/cococreate.js?v=ad798d5701"></script>
 </body>
 </html>

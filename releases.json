@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-27T17:40:06.074Z",
- "version": "1.69.0",
- "date": "2026-12-27T17:29:41Z",
- "notes": "Nouveautés 1.69.0 — Alixo sur votre téléphone : à installer sur l’écran d’accueil, pour relire et réviser même sans connexion\n\n\n- **Alixo s’installe sur votre téléphone.** Ouvrez alixoapp.com/docs sur votre téléphone : une icône Alixo s’ajoute à l’écran d’accueil et l’application s’ouvre en plein écran, sans passer par un magasin d’applications. Sur Android, touchez **Installer** ; sur iPhone, Alixo vous montre le geste (Partager › Sur l’écran d’accueil). L’invitation se refuse d’un toucher, et le bouton reste dans **Paramètres › À propos**.\n- **Sur iPhone, connectez-vous d’abord.** L’application installée ne voit pas les cours enregistrés seulement dans Safari : avec un compte, vous les retrouvez. Vous devrez vous reconnecter une fois après l’installation.\n- **Même sans connexion.** Une fois ouverte, l’application se relance sans réseau, avec les cours présents sur l’appareil. Vos modifications partent dès que la connexion revient.\n- **Bien plus légère.** Le premier chargement sur téléphone passe d’environ 4,8 Mo à 1,6 Mo ; les outils lourds (PDF, Word, dictionnaires) n’arrivent que si vous vous en servez.\n- **Un design pensé pour le téléphone.** Un accueil qui rouvre votre dernier cours, vos matières en couleurs, votre prochain cours, et une barre en bas de l’écran : **Accueil**, **Cours**, **Réviser**, **Agenda**. Le reste (paramètres, partages, tâches) est derrière votre initiale, en haut à droite. Sur Android, le bouton Retour ferme ce qui est ouvert, une étape à la fois.\n- **Les cours s’ouvrent en lecture.** Le texte occupe tout l’écran, sans barre d’outils ni modification par mégarde. **Plan** saute à un titre, **Modifier** ouvre l’éditeur, **Terminé** revient à la lecture. Partager, télécharger et demander à Coco sont dans le bouton « ⋯ ».\n- **Nouvelle page Réviser.** Vos quiz avec leur dernier score : un toucher et la partie commence. En dessous, vos derniers cours à relire. Quitter un quiz en cours demande confirmation.\n- **Lisibilité.** Boutons plus contrastés dans les thèmes colorés, agenda lisible sur petit écran, zoom à deux doigts de nouveau possible.\n- Côté technique : `app/js/mobile-home.js`, `app/js/mobile-nav.js`, `app/js/mobile-read.js`, `app/js/mobile-revise.js`, `app/js/pwa.js`, `app/js/lazy.js`, `app/mobile-theme.css`, `app/manifest.webmanifest`, `scripts/make-pwa.js`, `scripts/sw-template.js` ; à la publication, `scripts/site` allège les fichiers, `scripts/make-pwa.js` date les adresses des scripts (plus d’ancienne version servie après une publication) et la variable `COUPER_SW` désactive le mode hors connexion en urgence.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.69.0",
+ "generatedAt": "2026-12-28T09:32:48.352Z",
+ "version": "1.70.0",
+ "date": "2026-12-28T09:31:49Z",
+ "notes": "Nouveautés 1.70.0 — Sur téléphone, tous les écrans sont repensés : réglages, Alixo+, Workspace, partages, tâches et Coco\n\n\n- **Des réglages clairs.** Paramètres s’ouvre sur une page simple : votre compte, puis une ligne par rubrique avec son réglage actuel. Chaque rubrique a son écran, et ce qui ne sert que sur ordinateur n’apparaît plus.\n- **Workspace.** Des cartes colorées par matière, trois filtres (Trier, Matière, Niveau) qui s’ouvrent en bas de l’écran, une vraie page pour chaque séance avec **Ajouter à mes cours**, et un dépôt en trois étapes.\n- **Partages.** Les invitations reçues sont en tête, avec **Accepter** et **Refuser**. Inviter quelqu’un, changer ses droits ou créer un lien se fait dans des écrans à part.\n- **Coco en pleine page.** Posez une question sur un cours ou partez d’une suggestion. **Créer avec Coco** demande d’abord le type de document, puis le sujet.\n- **Alixo+.** L’offre tient sur un écran : ce qui est inclus, les deux formules et leur prix. Le renouvellement et la résiliation sont rappelés juste au-dessus du bouton.\n- **Tâches, artéfacts, dossiers, calendriers, profil.** Listes plus lisibles, modifications dans une feuille en bas de l’écran, choix d’un dossier de destination plus simple.\n- **Moins d’erreurs de doigt.** Se déconnecter ou supprimer un calendrier demande une confirmation, et les messages ne cachent plus les titres ni les boutons.\n- **Achat d’Alixo+ (ordinateur compris).** La demande d’accès immédiat est désormais indiquée comme facultative.\n- Côté technique : `app/js/mobile-reglages.js`, `app/js/mobile-espaces.js`, `app/mobile-reglages.css`, `app/mobile-espaces.css` ; tests `scripts/v1700-telephone-reglages-test.js` et `scripts/v1700-telephone-espaces-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.70.0\n\n\n\nLa version Mac 1.70.0 arrive un peu après.",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.69.0/Alixo-Setup.exe",
-   "size": 93560822
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.70.0/Alixo-Setup.exe",
+   "size": 94207818
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.69.0/Alixo-Portable.exe",
-   "size": 93185807
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.70.0/Alixo-Portable.exe",
+   "size": 93832797
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.69.0/Alixo-Mac.dmg",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.70.0/Alixo-Mac.dmg",
    "size": 209703803
   },
   "macZip": {
    "name": "Alixo-1.69.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.69.0/Alixo-1.69.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.70.0/Alixo-1.69.0-mac.zip",
    "size": 202064928
   }
  },
  "history": [
+  {
+   "version": "1.70.0",
+   "date": "2026-12-28T09:31:49Z",
+   "notes": "Nouveautés 1.70.0 — Sur téléphone, tous les écrans sont repensés : réglages, Alixo+, Workspace, partages, tâches et Coco\n\n\n- **Des réglages clairs.** Paramètres s’ouvre sur une page simple : votre compte, puis une ligne par rubrique avec son réglage actuel. Chaque rubrique a son écran, et ce qui ne sert que sur ordinateur n’apparaît plus.\n- **Workspace.** Des cartes colorées par matière, trois filtres (Trier, Matière, Niveau) qui s’ouvrent en bas de l’écran, une vraie page pour chaque séance avec **Ajouter à mes cours**, et un dépôt en trois étapes.\n- **Partages.** Les invitations reçues sont en tête, avec **Accepter** et **Refuser**. Inviter quelqu’un, changer ses droits ou créer un lien se fait dans des écrans à part.\n- **Coco en pleine page.** Posez une question sur un cours ou partez d’une suggestion. **Créer avec Coco** demande d’abord le type de document, puis le sujet.\n- **Alixo+.** L’offre tient sur un écran : ce qui est inclus, les deux formules et leur prix. Le renouvellement et la résiliation sont rappelés juste au-dessus du bouton.\n- **Tâches, artéfacts, dossiers, calendriers, profil.** Listes plus lisibles, modifications dans une feuille en bas de l’écran, choix d’un dossier de destination plus simple.\n- **Moins d’erreurs de doigt.** Se déconnecter ou supprimer un calendrier demande une confirmation, et les messages ne cachent plus les titres ni les boutons.\n- **Achat d’Alixo+ (ordinateur compris).** La demande d’accès immédiat est désormais indiquée comme facultative.\n- Côté technique : `app/js/mobile-reglages.js`, `app/js/mobile-espaces.js`, `app/mobile-reglages.css`, `app/mobile-espaces.css` ; tests `scripts/v1700-telephone-reglages-test.js` et `scripts/v1700-telephone-espaces-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.70.0\n\n\n\nLa version Mac 1.70.0 arrive un peu après."
+  },
   {
    "version": "1.69.0",
    "date": "2026-12-27T17:29:41Z",
@@ -220,11 +225,6 @@
    "version": "1.42.0",
    "date": "2026-10-21T10:44:10Z",
    "notes": "Nouveautés 1.42.0 — Paramètres redessinés, export Excel des résultats de quiz, raccourcis rangés\n\n\n- **Les Paramètres font peau neuve.** Plus sobres et plus lisibles, en thème clair comme en sombre : des surfaces plates, de fins séparateurs entre les réglages et de vrais **interrupteurs** à la place des grandes cases en forme de carte. Le dégradé orange d’Alixo+ disparaît : le badge et le bouton **Alixo+** sont désormais d’une couleur unie.\n- **« Se déconnecter » change de place.** Le bouton est maintenant **en bas à gauche de la colonne des Paramètres**, juste au-dessus du numéro de version, au lieu d’être perdu au milieu des réglages.\n- **Les raccourcis clavier sont rangés par catégorie.** Dans **Paramètres › À propos**, ils sont regroupés en **Partout, Séances, Présentations, Tableurs, Quiz et Planches**, avec une touche par case : on trouve tout de suite celui qu’on cherche.\n- **Les résultats de quiz s’exportent en Excel.** Dans la fenêtre **Résultats** d’un quiz, bouton **« Excel »** : un classeur `.xlsx` déjà mis en forme, avec le **logo d’Alixo**, un en-tête à ses couleurs, des lignes alternées, une **barre de réussite**, l’en-tête figé et les **filtres** prêts à l’emploi. Deux feuilles : **Participants** (rang, score, bonnes réponses, temps moyen) et **Par question** (taux de réussite de chaque question). Le **CSV** reste disponible (bouton plus discret) et il est désormais protégé contre les formules piégées qu’un participant glisserait dans son nom. Côté technique : `app/js/xlsx.js`, `app/js/quiz.js`.\n- **La barre d’outils des séances reste centrée sur grand écran** : plus de grand vide à droite. Sur un petit écran, elle défile toujours.\n- **Corrections** : en présentation de quiz, le **graphique des résultats ne chevauche plus la question** ; dans la présentation des nouveautés, le **logo d’Alixo est au-dessus du numéro de version**.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.42.0"
-  },
-  {
-   "version": "1.41.1",
-   "date": "2026-10-20T10:57:42Z",
-   "notes": "Nouveautés 1.41.1 — Correction : mise à jour automatique bloquée par un fichier verrouillé\n\n\n- **La mise à jour automatique ne s’arrête plus sur « Le fichier téléchargé est verrouillé par Windows ou l’antivirus (EPERM … rename) ».** L’installateur de la version précédente (toujours nommé `Alixo-Setup.exe`) pouvait rester verrouillé dans le dossier de téléchargement des mises à jour, ou l’antivirus analysait le nouveau fichier plus d’une minute : Alixo essayait alors de le remplacer et échouait aussitôt. Désormais, si l’ancien fichier ne peut pas être effacé, la mise à jour se télécharge **dans un dossier neuf**, et en cas d’échec Alixo **réessaie tout seul trois fois** (après 20 s, 1 min et 3 min), chaque fois dans un dossier neuf ; les dossiers de ces essais sont effacés au démarrage suivant. Côté technique : `main.js` › `setupAutoUpdate`.\n- **Si vous êtes bloqué sur la 1.40 ou la 1.41.0** : téléchargez une fois **Alixo-Setup.exe** depuis alixoapp.com et installez-le par-dessus (vos cours sont conservés) ; les mises à jour suivantes repasseront toutes seules.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.41.1"
   }
  ]
 }
