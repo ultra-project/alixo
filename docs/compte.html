@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Page des liens reçus par e-mail (mot de passe, confirmation d'adresse) : console Firebase › Authentication › Templates ›
+     « Customize action URL » = https://alixoapp.com/docs/compte.html (SETUP-COMPTES.md § 2 bis). Ni script ni style en ligne. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e6e8ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20233f" media="(prefers-color-scheme: dark)">
+<title>Votre compte Alixo</title>
+<!-- en premier : lit le lien et nettoie l'adresse avant tout autre chargement -->
+<script src="js/compte.js?v=bcb1445402"></script>
+<link rel="icon" type="image/png" href="icons/logo-96.png">
+<link rel="stylesheet" href="motdepasse.css?v=e0eabb21ee">
+<link rel="stylesheet" href="compte.css?v=e3e75164df">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script defer src="firebase-config.js?v=2366d3a04d"></script>
+<script defer src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
+<script defer src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
+<script defer src="js/mdpchamp.js?v=18b0a92b91"></script>
+</head>
+<body class="mdp-ui">
+<main class="cp">
+  <section class="cp-scene mdp-scene">
+    <i class="mdp-c mdp-c-a"></i><i class="mdp-c mdp-c-b"></i><i class="mdp-c mdp-c-c"></i>
+    <a class="cp-brand" href="./"><img src="logo.png" alt="" width="40" height="40"><span>Alixo</span></a>
+    <p class="cp-phrase">Vos cours vous attendent.</p>
+    <img class="mdp-coco cp-coco is-peek" src="img/coco.png" alt="" width="720" height="449">
+    <img class="mdp-coco cp-coco cp-coco-oh" src="img/coco-oh-net.webp" alt="" width="1440" height="982">
+  </section>
+  <section class="cp-side">
+    <div id="cp-etat" class="cp-card"><noscript><h1 class="mdp-h">JavaScript est nécessaire</h1><p class="mdp-p">Activez-le dans votre navigateur, puis rouvrez le lien reçu par e-mail.</p></noscript></div>
+    <p class="cp-foot"><a href="https://alixoapp.com/confidentialite.html">Confidentialité</a><a href="https://alixoapp.com/mentions-legales.html">Mentions légales</a><a href="mailto:contact@alixoapp.com">contact@alixoapp.com</a></p>
+  </section>
+</main>
+</body>
+</html>

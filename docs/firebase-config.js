@@ -33,6 +33,10 @@ window.ALIXO_MCP = { api: "" };
    config/public.aiMode, écrit par le Worker ; aucune clé d'API ici ni ailleurs dans l'application. */
 window.ALIXO_AI = { api: "" };
 
+/* E-mails de compte (nouveau mot de passe, confirmation d'adresse) : adresse du serveur billing/ qui les envoie, sans chemin
+   (https://…). Vide, ou serveur pas encore activé (ACCOUNT_MAILS=0, réponse 503) : ils partent de Firebase. config/public n'est pas lisible sans compte, d'où cette constante. */
+window.ALIXO_COMPTE = { api: "https://alixo-billing.fayzekadox19.workers.dev" };
+
 /* E-mails d'invitation d'Alixo Share (facultatif — voir SETUP-COMPTES.md § 3 ter).
    Sans réglage : Alixo ouvre un brouillon prêt à envoyer (Gmail ou messagerie de l'ordinateur).
    Envoi automatique : { webhook: "https://script.google.com/macros/s/…/exec", key: "…" } (Google Apps Script)
