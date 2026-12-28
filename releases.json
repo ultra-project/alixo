@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-28T23:16:27.535Z",
+ "generatedAt": "2026-12-28T23:19:13.975Z",
  "version": "1.75.2",
  "date": "2026-12-28T23:16:22Z",
  "notes": "Nouveautés 1.75.2 — Coco demande le sujet quand il manque\n\n\n- **« Sur quel sujet ? »** Si vous demandez « Génère le quiz » sans dire sur quoi, Coco vous pose la question. Répondez « la photosynthèse » et le quiz s’écrit. Même chose pour une séance, une fiche, une présentation, un tableur ou une planche.\n- **Plus de document vide laissé derrière.** Tant que le sujet manque, rien n’est créé. Si vous êtes déjà dans un document vide, Coco écrit dedans au lieu d’en ouvrir un second (sauf s’il est partagé).\n- **Des réponses plus claires.** Coco sait quand un document est vide, et une question posée par l’IA s’affiche au lieu d’un message d’erreur.\n- **Coco vous suit d’un quiz ou d’une planche à l’autre** quand sa fenêtre reste ouverte.\n- **Le logo Alixo+ dans le menu** : sans Alixo+, le petit « + » à droite de « Tâches » laisse place au logo Alixo+, plus facile à reconnaître.\n- Côté technique : `app/js/cocotools.js` (sujet manquant), `app/js/cococreate.js`, `app/js/coco.js`, `app/js/coco-exemples.js` ; tests `scripts/v1741-coco-sujet-test.js` et `scripts/v1752-logo-plus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.2",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-Mac.dmg",
-   "size": 262007183
+   "size": 262096171
   },
   "macZip": {
-   "name": "Alixo-1.75.1-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-1.75.1-mac.zip",
-   "size": 253024108
+   "name": "Alixo-1.75.2-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-1.75.2-mac.zip",
+   "size": 253089930
   }
  },
  "history": [
