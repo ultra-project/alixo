@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = '2e1999e0c24005de';
+const VERSION = '97c3fad5943279a8';
 const CORE = {
  "aiquiz.css": "4f3ba6fb8b427321b85ea46c51ff186b8c9fed27f3cd553db2253a601c2838e7",
  "alx.css": "1871503b68be8d08b14d1a11212d0ae001e13b76ba23637da09e7af5830085a8",
@@ -38,7 +38,7 @@ const CORE = {
  "js/aiquiz.js": "63ee1e62ce058b1a68b8625f3edd9f94ccddf13279e3c260d0e004a0065d1840",
  "js/alixoai.js": "0db581f06f5b339ecac1c4512f2be8cd6b6f53da8ae343b633a6454bb10befb4",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "9147a3d578102b503d9c4cde711dabce8bfd2b897dacf5daf4796990976bfd15",
+ "js/app.js": "ebbc600c14b4a83d533f7f4a4fc16095c353eda24c54a01cd5741bd9ba241ba5",
  "js/artefacts.js": "4618d60aaafd103d6e46d9dd31405e7ef2c55235baf03fb9b08822763a0695e1",
  "js/auth.js": "b55c42f4c0f721c17d980d4128c8077727bb1862406814181130bf1a35e179f0",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
@@ -125,7 +125,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "65e6fe5bb738ce11778840f5b808c59a6ab7164c3b22c80d8bbc70dbb083fbcf",
- "js/whatsnew-scenes.js": "be09dfdf9a15435ab908aa1ae47aab52feac4a166865e23f1bb6c715705340fb",
+ "js/whatsnew-scenes.js": "9eca5739f0bcd58c2dc88cf1eafd64e01133ce2931443aea8887cba8236ceba8",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/widgets-catalog.js": "138929af5f2076ea43edd69ad3a8ecf95fbc7bd96335b0f129928db04af2188e",
  "js/widgets.js": "4224e1852ebd2008401a53659336d2b0f56131b75110962cd0cbb2a4a5f792ea",
@@ -140,7 +140,7 @@ const CORE = {
  "mobile-reglages.css": "0bc0bc5235739c4ff48353af8150fadf95b54181d7b8cd309028a3d62215e248",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "f0d8e6a17b98e7022620b3b7b0feaf3e05bb2503a29cb8e2eb09706c56377557",
- "mobile.html": "227da331259057cd5024382408eaae8100e05142f6e0fa457a90e2fa8dce04b9",
+ "mobile.html": "29eb624fb5a60def1c153c5712c3c26443843d9ac63f7ff0c3cb672845d22757",
  "modals.css": "020a2c56a34339f8273282053ddb8f6bb8edff799b1c4c192c77bc50082bed75",
  "motdepasse.css": "e0eabb21ee2bf31b3852d88a2d8875026f2cc7c2e1629690d8b4005682644949",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
