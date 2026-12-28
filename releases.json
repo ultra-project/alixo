@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-28T23:05:33.253Z",
- "version": "1.75.1",
- "date": "2026-12-28T23:02:44Z",
- "notes": "Nouveautés 1.75.1 — Votre travail mieux gardé, et onze bugs en moins\n\n\n- **Rien ne se perd en quittant un document.** Une case de tableur en cours de saisie, une diapositive, un post-it ou une question de quiz sont gardés quand vous passez à un autre document, rechargez la page ou la fermez.\n- **Annuler marche plus longtemps.** Ctrl+Z fonctionne encore après un aller-retour entre deux documents ouverts. Le bouton « Annuler » d’une suppression reste affiché même si un autre message arrive, et un onglet supprimé dans une séance peut être rétabli.\n- **Précédent et Suivant dans le navigateur.** Sur ordinateur, ils passent d’un lieu d’Alixo à l’autre au lieu de quitter le site, et recharger la page vous laisse dans le même dossier ou la même vue.\n- **Suppression : Entrée suit le bouton sélectionné.** Sur « Annuler », la touche Entrée annule vraiment.\n- **Quiz plus fiables.** Le chrono ne coupe plus une question trop tôt, et quitter un quiz commencé demande confirmation sur ordinateur aussi.\n- **Formulaires protégés.** Un clic à côté d’un événement ou d’un dossier en cours de saisie ne l’efface plus.\n- **Et aussi :** la vue Galaxie ne devient plus blanche après de nombreux allers-retours ; après avoir renommé un onglet, un seul clic suffit pour en ouvrir un autre.\n- Côté technique : `flushTyping`, `leaveModules`, `alixoLieu` et `histKept` dans `app/js/app.js`, test `scripts/foubus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.1",
+ "generatedAt": "2026-12-28T23:16:27.535Z",
+ "version": "1.75.2",
+ "date": "2026-12-28T23:16:22Z",
+ "notes": "Nouveautés 1.75.2 — Coco demande le sujet quand il manque\n\n\n- **« Sur quel sujet ? »** Si vous demandez « Génère le quiz » sans dire sur quoi, Coco vous pose la question. Répondez « la photosynthèse » et le quiz s’écrit. Même chose pour une séance, une fiche, une présentation, un tableur ou une planche.\n- **Plus de document vide laissé derrière.** Tant que le sujet manque, rien n’est créé. Si vous êtes déjà dans un document vide, Coco écrit dedans au lieu d’en ouvrir un second (sauf s’il est partagé).\n- **Des réponses plus claires.** Coco sait quand un document est vide, et une question posée par l’IA s’affiche au lieu d’un message d’erreur.\n- **Coco vous suit d’un quiz ou d’une planche à l’autre** quand sa fenêtre reste ouverte.\n- **Le logo Alixo+ dans le menu** : sans Alixo+, le petit « + » à droite de « Tâches » laisse place au logo Alixo+, plus facile à reconnaître.\n- Côté technique : `app/js/cocotools.js` (sujet manquant), `app/js/cococreate.js`, `app/js/coco.js`, `app/js/coco-exemples.js` ; tests `scripts/v1741-coco-sujet-test.js` et `scripts/v1752-logo-plus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.2",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Setup.exe",
-   "size": 130263029
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-Setup.exe",
+   "size": 130326861
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Portable.exe",
-   "size": 129885909
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-Portable.exe",
+   "size": 129949737
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Mac.dmg",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-Mac.dmg",
    "size": 262007183
   },
   "macZip": {
    "name": "Alixo-1.75.1-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-1.75.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.2/Alixo-1.75.1-mac.zip",
    "size": 253024108
   }
  },
  "history": [
+  {
+   "version": "1.75.2",
+   "date": "2026-12-28T23:16:22Z",
+   "notes": "Nouveautés 1.75.2 — Coco demande le sujet quand il manque\n\n\n- **« Sur quel sujet ? »** Si vous demandez « Génère le quiz » sans dire sur quoi, Coco vous pose la question. Répondez « la photosynthèse » et le quiz s’écrit. Même chose pour une séance, une fiche, une présentation, un tableur ou une planche.\n- **Plus de document vide laissé derrière.** Tant que le sujet manque, rien n’est créé. Si vous êtes déjà dans un document vide, Coco écrit dedans au lieu d’en ouvrir un second (sauf s’il est partagé).\n- **Des réponses plus claires.** Coco sait quand un document est vide, et une question posée par l’IA s’affiche au lieu d’un message d’erreur.\n- **Coco vous suit d’un quiz ou d’une planche à l’autre** quand sa fenêtre reste ouverte.\n- **Le logo Alixo+ dans le menu** : sans Alixo+, le petit « + » à droite de « Tâches » laisse place au logo Alixo+, plus facile à reconnaître.\n- Côté technique : `app/js/cocotools.js` (sujet manquant), `app/js/cococreate.js`, `app/js/coco.js`, `app/js/coco-exemples.js` ; tests `scripts/v1741-coco-sujet-test.js` et `scripts/v1752-logo-plus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.2"
+  },
   {
    "version": "1.75.1",
    "date": "2026-12-28T23:02:44Z",
@@ -220,11 +225,6 @@
    "version": "1.47.2",
    "date": "2026-10-31T17:34:03Z",
    "notes": "Nouveautés 1.47.2 — Un peu d’air dans la barre du haut\n\n\n- **La recherche et l’agenda ne se touchent plus.** Dans la bibliothèque, le champ **« Rechercher… »** de la barre du haut était collé à la pastille **« Prochain 14:00 … »** de l’agenda ; un écart les sépare désormais, et la barre ne déborde pas, même sur un très grand écran.\n- Côté technique : `app/refonte.css`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.47.2"
-  },
-  {
-   "version": "1.47.1",
-   "date": "2026-10-30T11:19:38Z",
-   "notes": "Nouveautés 1.47.1 — La barre du haut respire dans l’éditeur\n\n\n- **Le titre et le fil d’Ariane passent en premier.** Quand un document est ouvert, la barre du haut donne la priorité au **titre du document** (il ne descend jamais sous 240 px) et au chemin de ses dossiers. Quand le chemin est long, les dossiers intermédiaires se replient en **« … »** : un clic ouvre le dossier précédent, le survol affiche le chemin complet.\n- **Moins de choses qui prennent de la place.** Dans l’éditeur, le champ **« Rechercher… »** redevient une simple **loupe** (le champ complet revient au-delà de 1700 px, et Ctrl K marche toujours), la pastille du **cours en cours** reste bornée (220 px, 320 px sur très grand écran) avec un temps restant toujours entier, et le bouton **« Sauvegarde en ligne »** passe en icône seule sous 1440 px.\n- **Le logo tient sur une ligne.** « Alixo » et le badge « Business » ne passent plus l’un sous l’autre ; sous 1280 px, seul le logo reste. La bibliothèque, elle, ne change pas.\n- Côté technique : `app/styles.css`, `app/refonte.css`, `app/js/app.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.47.1"
   }
  ]
 }
