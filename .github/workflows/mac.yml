@@ -6,7 +6,7 @@ name: Application Mac 1.72.0
 
 on:
   push:
-    branches: [claude/project-thread-qg8mn5]
+    branches: [claude/project-thread-a8ur0u]
     paths: ['.github/workflows/mac.yml']
 
 permissions: {}
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SRC_SHA: ae5859c3dddd22cb54eba86b7749206f206b3f14
-  VERSION: 1.72.0
+  SRC_SHA: 0fc391be4f4952537ef0e5545c246f9c2d3f2b7d
+  VERSION: 1.73.0
 
 jobs:
   compiler:
@@ -65,6 +65,7 @@ jobs:
           npm run icon
           node scripts/make-mobile.js
           npx electron-builder --mac --publish never
+          node scripts/mac-min-os.js dist/latest-mac.yml   # macOS 13 minimum : les Mac plus anciens ne sont pas sollicités
       - name: Contrôler le paquet (deux architectures, signatures)
         run: |
           app=$(ls -d dist/mac-universal/*.app | head -1)
@@ -74,6 +75,8 @@ jobs:
           codesign --verify --deep --strict "$app"
           find "$u" \( -name '*.node' -o -name '*.dylib' \) -print0 | xargs -0 -n1 codesign --verify
           grep -q "^version: $VERSION" dist/latest-mac.yml
+          grep -q "^minimumSystemVersion: 22.0.0" dist/latest-mac.yml
+          /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist"
           ls -l dist
       - name: Auto-test du moteur d'AlixoAI (non bloquant)
         timeout-minutes: 10
