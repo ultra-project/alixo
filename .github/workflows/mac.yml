@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SRC_SHA: fc6301c32599e9061c30547a38280c6868d41129
+  SRC_SHA: bf65fa664615757b1629190c218f1079de1b720c
   VERSION: 1.73.0
 
 jobs:
