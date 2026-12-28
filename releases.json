@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-28T10:06:34.436Z",
+ "generatedAt": "2026-12-28T10:11:03.214Z",
  "version": "1.71.0",
  "date": "2026-12-28T10:05:26Z",
- "notes": "Nouveautés 1.71.0 — Un guide pas à pas pour bien commencer\n\n\n- **Un guide pour les nouveaux comptes.** Juste après le questionnaire de bienvenue, Coco propose de créer un premier cours, en deux minutes environ. Une bulle montre le bon bouton, et l’étape suivante arrive quand l’action est faite.\n- **Cinq étapes.** Créer un dossier pour une matière, y ajouter une séance, lui donner un titre, écrire ses premières notes, puis découvrir le menu « / » (titres, listes, tableaux…).\n- **C’est l’étudiant qui crée.** Alixo n’ajoute aucun exemple : le dossier et la séance créés pendant le guide sont de vrais cours, gardés et enregistrés.\n- **Jamais obligatoire.** « Plus tard » au départ, « Passer cette étape » à tout moment, la croix ou la touche Échap pour quitter. Si l’étudiant ouvre un autre document, le guide se met de côté et propose de reprendre.\n- **Sur ordinateur et sur téléphone.** Le guide suit l’écran utilisé et montre les boutons qui s’y trouvent.\n- **Déjà inscrit ?** Le guide ne se lance pas tout seul. Il est dans **Paramètres › À propos** (**Aide et à propos** sur téléphone), bouton **Revoir le guide**.\n- Côté technique : `app/js/guide.js`, `app/guide.css`, lancement dans `app/js/app.js` (fin de `openOnboarding`), test `scripts/v1710-guide-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.71.0\n\n\n\nLa version Mac 1.71.0 arrive un peu après.",
+ "notes": "Nouveautés 1.71.0 — Un guide pas à pas pour bien commencer\n\n\n- **Un guide pour les nouveaux comptes.** Juste après le questionnaire de bienvenue, Coco propose de créer un premier cours, en deux minutes environ. Une bulle montre le bon bouton, et l’étape suivante arrive quand l’action est faite.\n- **Cinq étapes.** Créer un dossier pour une matière, y ajouter une séance, lui donner un titre, écrire ses premières notes, puis découvrir le menu « / » (titres, listes, tableaux…).\n- **C’est l’étudiant qui crée.** Alixo n’ajoute aucun exemple : le dossier et la séance créés pendant le guide sont de vrais cours, gardés et enregistrés.\n- **Jamais obligatoire.** « Plus tard » au départ, « Passer cette étape » à tout moment, la croix ou la touche Échap pour quitter. Si l’étudiant ouvre un autre document, le guide se met de côté et propose de reprendre.\n- **Sur ordinateur et sur téléphone.** Le guide suit l’écran utilisé et montre les boutons qui s’y trouvent.\n- **Déjà inscrit ?** Le guide ne se lance pas tout seul. Il est dans **Paramètres › À propos** (**Aide et à propos** sur téléphone), bouton **Revoir le guide**.\n- Côté technique : `app/js/guide.js`, `app/guide.css`, lancement dans `app/js/app.js` (fin de `openOnboarding`), test `scripts/v1710-guide-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.71.0",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
@@ -17,19 +17,19 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-Mac.dmg",
-   "size": 210363236
+   "size": 210409845
   },
   "macZip": {
-   "name": "Alixo-1.70.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-1.70.0-mac.zip",
-   "size": 202737687
+   "name": "Alixo-1.71.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-1.71.0-mac.zip",
+   "size": 202807008
   }
  },
  "history": [
   {
    "version": "1.71.0",
    "date": "2026-12-28T10:05:26Z",
-   "notes": "Nouveautés 1.71.0 — Un guide pas à pas pour bien commencer\n\n\n- **Un guide pour les nouveaux comptes.** Juste après le questionnaire de bienvenue, Coco propose de créer un premier cours, en deux minutes environ. Une bulle montre le bon bouton, et l’étape suivante arrive quand l’action est faite.\n- **Cinq étapes.** Créer un dossier pour une matière, y ajouter une séance, lui donner un titre, écrire ses premières notes, puis découvrir le menu « / » (titres, listes, tableaux…).\n- **C’est l’étudiant qui crée.** Alixo n’ajoute aucun exemple : le dossier et la séance créés pendant le guide sont de vrais cours, gardés et enregistrés.\n- **Jamais obligatoire.** « Plus tard » au départ, « Passer cette étape » à tout moment, la croix ou la touche Échap pour quitter. Si l’étudiant ouvre un autre document, le guide se met de côté et propose de reprendre.\n- **Sur ordinateur et sur téléphone.** Le guide suit l’écran utilisé et montre les boutons qui s’y trouvent.\n- **Déjà inscrit ?** Le guide ne se lance pas tout seul. Il est dans **Paramètres › À propos** (**Aide et à propos** sur téléphone), bouton **Revoir le guide**.\n- Côté technique : `app/js/guide.js`, `app/guide.css`, lancement dans `app/js/app.js` (fin de `openOnboarding`), test `scripts/v1710-guide-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.71.0\n\n\n\nLa version Mac 1.71.0 arrive un peu après."
+   "notes": "Nouveautés 1.71.0 — Un guide pas à pas pour bien commencer\n\n\n- **Un guide pour les nouveaux comptes.** Juste après le questionnaire de bienvenue, Coco propose de créer un premier cours, en deux minutes environ. Une bulle montre le bon bouton, et l’étape suivante arrive quand l’action est faite.\n- **Cinq étapes.** Créer un dossier pour une matière, y ajouter une séance, lui donner un titre, écrire ses premières notes, puis découvrir le menu « / » (titres, listes, tableaux…).\n- **C’est l’étudiant qui crée.** Alixo n’ajoute aucun exemple : le dossier et la séance créés pendant le guide sont de vrais cours, gardés et enregistrés.\n- **Jamais obligatoire.** « Plus tard » au départ, « Passer cette étape » à tout moment, la croix ou la touche Échap pour quitter. Si l’étudiant ouvre un autre document, le guide se met de côté et propose de reprendre.\n- **Sur ordinateur et sur téléphone.** Le guide suit l’écran utilisé et montre les boutons qui s’y trouvent.\n- **Déjà inscrit ?** Le guide ne se lance pas tout seul. Il est dans **Paramètres › À propos** (**Aide et à propos** sur téléphone), bouton **Revoir le guide**.\n- Côté technique : `app/js/guide.js`, `app/guide.css`, lancement dans `app/js/app.js` (fin de `openOnboarding`), test `scripts/v1710-guide-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.71.0"
   },
   {
    "version": "1.70.0",

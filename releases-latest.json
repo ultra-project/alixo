@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-28T10:06:34.436Z",
+ "generatedAt": "2026-12-28T10:11:03.214Z",
  "version": "1.71.0",
  "date": "2026-12-28T10:05:26Z",
  "assets": {
@@ -16,12 +16,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-Mac.dmg",
-   "size": 210363236
+   "size": 210409845
   },
   "macZip": {
-   "name": "Alixo-1.70.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-1.70.0-mac.zip",
-   "size": 202737687
+   "name": "Alixo-1.71.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.71.0/Alixo-1.71.0-mac.zip",
+   "size": 202807008
   }
  }
 }
