@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-28T22:25:53.394Z",
- "version": "1.75.0",
- "date": "2026-12-28T22:17:46Z",
- "notes": "Nouveautés 1.75.0 — Retrouver ses cours partout, et découvrir Alixo+\n\n\n- **Pas encore de compte ?** Coco vous propose d’en créer un, gratuitement : vos cours, enregistrés seulement sur votre appareil, vous suivent alors sur votre ordinateur et votre téléphone. Ceux déjà créés rejoignent votre nouveau compte.\n- **Un compte gratuit ?** Une carte présente Alixo+ : Coco, les quiz et les fiches de révision, les tâches, tous les thèmes. Elle ne s’affiche ni aux abonnés, ni aux moins de 18 ans.\n- **Où ?** En bas de la barre de gauche sur ordinateur, sur l’accueil du téléphone, et de temps en temps dans une fenêtre à l’ouverture d’Alixo.\n- **Jamais pendant que vous écrivez.** La croix masque la carte pendant trois jours, et la fenêtre s’ouvre au plus une fois par semaine.\n- Côté technique : `app/js/pubs.js`, `app/pubs.css` (chargés après le démarrage sur téléphone par `app/js/lazy.js`), formule et abonnement confirmés en ligne dans `app/js/cloudconfig.js`, test `scripts/v1750-pubs-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.0",
+ "generatedAt": "2026-12-28T23:02:52.671Z",
+ "version": "1.75.1",
+ "date": "2026-12-28T23:02:44Z",
+ "notes": "Nouveautés 1.75.1 — Votre travail mieux gardé, et onze bugs en moins\n\n\n- **Rien ne se perd en quittant un document.** Une case de tableur en cours de saisie, une diapositive, un post-it ou une question de quiz sont gardés quand vous passez à un autre document, rechargez la page ou la fermez.\n- **Annuler marche plus longtemps.** Ctrl+Z fonctionne encore après un aller-retour entre deux documents ouverts. Le bouton « Annuler » d’une suppression reste affiché même si un autre message arrive, et un onglet supprimé dans une séance peut être rétabli.\n- **Précédent et Suivant dans le navigateur.** Sur ordinateur, ils passent d’un lieu d’Alixo à l’autre au lieu de quitter le site, et recharger la page vous laisse dans le même dossier ou la même vue.\n- **Suppression : Entrée suit le bouton sélectionné.** Sur « Annuler », la touche Entrée annule vraiment.\n- **Quiz plus fiables.** Le chrono ne coupe plus une question trop tôt, et quitter un quiz commencé demande confirmation sur ordinateur aussi.\n- **Formulaires protégés.** Un clic à côté d’un événement ou d’un dossier en cours de saisie ne l’efface plus.\n- **Et aussi :** la vue Galaxie ne devient plus blanche après de nombreux allers-retours ; après avoir renommé un onglet, un seul clic suffit pour en ouvrir un autre.\n- Côté technique : `flushTyping`, `leaveModules`, `alixoLieu` et `histKept` dans `app/js/app.js`, test `scripts/foubus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.1",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-Setup.exe",
-   "size": 130260103
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Setup.exe",
+   "size": 130263029
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-Portable.exe",
-   "size": 129882993
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Portable.exe",
+   "size": 129885909
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-Mac.dmg",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Mac.dmg",
    "size": 261987394
   },
   "macZip": {
    "name": "Alixo-1.75.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-1.75.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-1.75.0-mac.zip",
    "size": 253015551
   }
  },
  "history": [
+  {
+   "version": "1.75.1",
+   "date": "2026-12-28T23:02:44Z",
+   "notes": "Nouveautés 1.75.1 — Votre travail mieux gardé, et onze bugs en moins\n\n\n- **Rien ne se perd en quittant un document.** Une case de tableur en cours de saisie, une diapositive, un post-it ou une question de quiz sont gardés quand vous passez à un autre document, rechargez la page ou la fermez.\n- **Annuler marche plus longtemps.** Ctrl+Z fonctionne encore après un aller-retour entre deux documents ouverts. Le bouton « Annuler » d’une suppression reste affiché même si un autre message arrive, et un onglet supprimé dans une séance peut être rétabli.\n- **Précédent et Suivant dans le navigateur.** Sur ordinateur, ils passent d’un lieu d’Alixo à l’autre au lieu de quitter le site, et recharger la page vous laisse dans le même dossier ou la même vue.\n- **Suppression : Entrée suit le bouton sélectionné.** Sur « Annuler », la touche Entrée annule vraiment.\n- **Quiz plus fiables.** Le chrono ne coupe plus une question trop tôt, et quitter un quiz commencé demande confirmation sur ordinateur aussi.\n- **Formulaires protégés.** Un clic à côté d’un événement ou d’un dossier en cours de saisie ne l’efface plus.\n- **Et aussi :** la vue Galaxie ne devient plus blanche après de nombreux allers-retours ; après avoir renommé un onglet, un seul clic suffit pour en ouvrir un autre.\n- Côté technique : `flushTyping`, `leaveModules`, `alixoLieu` et `histKept` dans `app/js/app.js`, test `scripts/foubus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.1"
+  },
   {
    "version": "1.75.0",
    "date": "2026-12-28T22:17:46Z",
@@ -220,11 +225,6 @@
    "version": "1.47.1",
    "date": "2026-10-30T11:19:38Z",
    "notes": "Nouveautés 1.47.1 — La barre du haut respire dans l’éditeur\n\n\n- **Le titre et le fil d’Ariane passent en premier.** Quand un document est ouvert, la barre du haut donne la priorité au **titre du document** (il ne descend jamais sous 240 px) et au chemin de ses dossiers. Quand le chemin est long, les dossiers intermédiaires se replient en **« … »** : un clic ouvre le dossier précédent, le survol affiche le chemin complet.\n- **Moins de choses qui prennent de la place.** Dans l’éditeur, le champ **« Rechercher… »** redevient une simple **loupe** (le champ complet revient au-delà de 1700 px, et Ctrl K marche toujours), la pastille du **cours en cours** reste bornée (220 px, 320 px sur très grand écran) avec un temps restant toujours entier, et le bouton **« Sauvegarde en ligne »** passe en icône seule sous 1440 px.\n- **Le logo tient sur une ligne.** « Alixo » et le badge « Business » ne passent plus l’un sous l’autre ; sous 1280 px, seul le logo reste. La bibliothèque, elle, ne change pas.\n- Côté technique : `app/styles.css`, `app/refonte.css`, `app/js/app.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.47.1"
-  },
-  {
-   "version": "1.47.0",
-   "date": "2026-10-29T16:19:58Z",
-   "notes": "Nouveautés 1.47.0 — Une bibliothèque en liste, un bloc « Reprendre » et un menu « Nouveau »\n\n\n- **Tout au même endroit.** Sous les cartes de cours, vos **séances, fichiers importés et éléments partagés** sont réunis dans **une même liste** : une puce de type colorée, le titre, un aperçu, le professeur (ou « par X » pour un partage), la date, et les boutons épingle et corbeille au bout de la ligne. Plus besoin de chercher dans trois blocs différents.\n- **Une 4e vue « Liste ».** À côté de Grille, Arbre et Galaxie, la vue **Liste** affiche tout en lignes, dossiers compris : pratique quand on a beaucoup de cours. Elle est en deuxième position dans la barre de vues, et dans Paramètres › Apparence.\n- **Reprendre là où vous en étiez.** En haut de Mes cours, un bloc **« Reprendre »** affiche le **cours en ce moment** d’après votre agenda, avec sa barre de progression, « reste N min » et un bouton **« Prendre des notes »** (ou « Reprendre les notes » si la séance du jour existe déjà) : il ouvre la séance du jour, ou la crée dans le dossier du cours. Hors cours, c’est le **prochain cours** qui s’affiche, avec « Préparer la séance » — ou « Choisir le cours » si l’événement de l’agenda n’est pas encore relié à un dossier. À côté, les **deux derniers documents ouverts**, pour y revenir d’un clic.\n- **Créer, en un clic.** La barre de création se résume à **« Importer »** et **« Nouveau ▾ »** : le menu propose Séance, Présentation, Tableur, Planche, Quiz, Dossier et Importer, chacun avec sa tuile-lettre. Un **clic droit sur le fond** de la bibliothèque (même à la racine) ouvre le même menu. Le menu contextuel d’un dossier est allégé : Ouvrir, Nouveau ▸, Importer, Ajouter à l’agenda, Renommer / couleur, Déplacer vers, Partager, Télécharger en .zip, Supprimer.\n- **Des puces de type colorées.** Nouvelles icônes pour chaque type : séance en bleu, présentation en orange, tableur en vert, planche en violet, quiz en rose ; les fichiers importés (PowerPoint, Excel, Word, PDF…) portent un trombone. On reconnaît un document avant même de lire son titre.\n- **Un formulaire de dossier plus compact.** Nom et professeur sur une ligne, **16 couleurs** plus une **couleur libre**, et **112 icônes** rangées par onglets. Le champ de recherche de la barre du haut est un peu plus étroit, et les puces des cartes de dossiers ne sautent plus au survol.\n- **Corrections** : « Supprimer » dans le menu contextuel d’un dossier ne faisait rien ; le clic droit sur le fond de la bibliothèque affichait une erreur ; la sécurité des partages est renforcée (les rôles, identifiants et couleurs reçus d’un partage sont contrôlés avant affichage, et les aperçus de texte sont rendus dans un document inerte).\n- Côté technique : `app/js/app.js`, `app/js/files.js`, `app/js/share.js`, `app/styles.css`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.47.0"
   }
  ]
 }
