@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-28T22:18:02.504Z",
+ "generatedAt": "2026-12-28T22:25:53.394Z",
  "version": "1.75.0",
  "date": "2026-12-28T22:17:46Z",
  "notes": "Nouveautés 1.75.0 — Retrouver ses cours partout, et découvrir Alixo+\n\n\n- **Pas encore de compte ?** Coco vous propose d’en créer un, gratuitement : vos cours, enregistrés seulement sur votre appareil, vous suivent alors sur votre ordinateur et votre téléphone. Ceux déjà créés rejoignent votre nouveau compte.\n- **Un compte gratuit ?** Une carte présente Alixo+ : Coco, les quiz et les fiches de révision, les tâches, tous les thèmes. Elle ne s’affiche ni aux abonnés, ni aux moins de 18 ans.\n- **Où ?** En bas de la barre de gauche sur ordinateur, sur l’accueil du téléphone, et de temps en temps dans une fenêtre à l’ouverture d’Alixo.\n- **Jamais pendant que vous écrivez.** La croix masque la carte pendant trois jours, et la fenêtre s’ouvre au plus une fois par semaine.\n- Côté technique : `app/js/pubs.js`, `app/pubs.css` (chargés après le démarrage sur téléphone par `app/js/lazy.js`), formule et abonnement confirmés en ligne dans `app/js/cloudconfig.js`, test `scripts/v1750-pubs-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.0",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-Mac.dmg",
-   "size": 261772510
+   "size": 261987394
   },
   "macZip": {
-   "name": "Alixo-1.74.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-1.74.0-mac.zip",
-   "size": 252796946
+   "name": "Alixo-1.75.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.0/Alixo-1.75.0-mac.zip",
+   "size": 253015551
   }
  },
  "history": [
