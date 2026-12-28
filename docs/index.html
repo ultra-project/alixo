@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="quiz.css?v=a24e97ca35">
 <link rel="stylesheet" href="aiquiz.css?v=4f3ba6fb8b">
 <link rel="stylesheet" href="quizedit.css?v=272c326b6b">
-<link rel="stylesheet" href="coco.css?v=8559c7cd12">
+<link rel="stylesheet" href="coco.css?v=02ea85d5df">
 <link rel="stylesheet" href="aifiche.css?v=42ea691e0d">
-<link rel="stylesheet" href="whatsnew.css?v=cce1797d33">
+<link rel="stylesheet" href="whatsnew.css?v=a14d9738e9">
 <link rel="stylesheet" href="docedit.css?v=6ace9475ed">
 <link rel="stylesheet" href="pdfview.css?v=9bab1214ae">
 <link rel="stylesheet" href="alx.css?v=1871503b68">
@@ -25,12 +25,12 @@
 <link rel="stylesheet" href="refonte.css?v=3b667562fa">
 <link rel="stylesheet" href="modals.css?v=020a2c56a3">
 <link rel="stylesheet" href="flow.css?v=7fa998ffdd">
-<link rel="stylesheet" href="motdepasse.css?v=e0eabb21ee">
-<link rel="stylesheet" href="connexion.css?v=2a79706b20">
+<link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
+<link rel="stylesheet" href="connexion.css?v=5b70cbe3fb">
 <link rel="stylesheet" href="explorer.css?v=91360768c8">
 <link rel="stylesheet" href="folderedit.css?v=92b5b0d430">
 <link rel="stylesheet" href="cococreate.css?v=b38f7e8ab9">
-<link rel="stylesheet" href="artefacts.css?v=44c4b0402f">
+<link rel="stylesheet" href="artefacts.css?v=672b8cb549">
 <link rel="stylesheet" href="pagetabs.css?v=e26dba391a">
 <link rel="stylesheet" href="todo.css?v=7b7f7cdc60">
 <link rel="stylesheet" href="guide.css?v=fe09b0b494">
@@ -181,6 +181,8 @@
       <div id="blocks" contenteditable="true" spellcheck="true" lang="fr"></div>
     </article>
   </div>
+  <!-- 1.74 : demander à Coco, avec le texte sélectionné en citation (js/coco.js) -->
+  <button id="coco-ask" type="button" title="Demander à Coco (F8). Sélectionne un passage pour poser une question dessus." aria-label="Demander à Coco" aria-keyshortcuts="F8"><img src="img/coco.png" loading="lazy" alt="" width="720" height="449" draggable="false"></button>
 
   <!-- Palette mathématique (panneau droit) -->
   <aside id="mathpanel" class="glass" hidden>
@@ -330,6 +332,8 @@
   <form class="coco-composer" autocomplete="off">
     <span class="coco-mascot-wrap" aria-hidden="true"><img class="coco-mascot" src="img/coco.png" alt="" width="720" height="449" draggable="false"><img class="coco-mascot coco-mascot-oh" src="img/coco-oh.png" alt="" width="720" height="491" draggable="false"></span>
     <div class="coco-field">
+      <div class="coco-quote" id="coco-quote" role="group" aria-label="Passage sélectionné" hidden><span class="coco-qt"></span><small class="coco-qc" hidden>Passage trop long : seul le début est cité.</small><button type="button" class="coco-qx" title="Retirer le passage" aria-label="Retirer le passage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <span class="sr-only" id="coco-quote-desc"></span>
       <textarea class="coco-input" rows="1" placeholder="Pose ta question…" aria-label="Question pour Coco" aria-describedby="coco-hello" enterkeyhint="send"></textarea>
       <button type="submit" class="coco-send">Envoyer</button>
     </div>
@@ -475,7 +479,7 @@
 <script src="js/lexique.js?v=600513a404"></script>
 <script src="js/aiengine.js?v=55509876dc"></script>
 <script src="js/aicloud.js?v=5898f87ddf"></script>
-<script src="js/alixoai.js?v=0db581f06f"></script>
+<script src="js/alixoai.js?v=e38148a392"></script>
 <script src="js/grammaire.js?v=73a8539784"></script>
 <script src="js/dico.js?v=daef10b99a"></script>
 <script src="js/corr.js?v=4b77c62829"></script>
@@ -484,7 +488,7 @@
 <script src="js/fiche.js?v=d3bb54836b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=9f3baba273"></script>
-<script src="js/app.js?v=ebbc600c14"></script>
+<script src="js/app.js?v=a8c25461ca"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
 <script src="js/folderedit.js?v=e98a0fb525"></script>
 <script src="js/textstyles.js?v=6aefae03f7"></script>
@@ -512,7 +516,7 @@
 <script src="js/aifiche.js?v=1f7e7465ab"></script>
 <script src="js/cocotools.js?v=4a3fd35c21"></script>
 <script src="js/cocursors.js?v=d91586dcbf"></script>
-<script src="js/coco.js?v=07bd3233f4"></script>
+<script src="js/coco.js?v=d6c8e1952f"></script>
 <script src="js/pdf-ai.js?v=9e07ae742e"></script>
 <script src="js/draw.js?v=fae5ee16be"></script>
 <script src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
@@ -525,7 +529,7 @@
 <script src="js/workspace.js?v=3ff4568591"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=9eca5739f0"></script>
+<script src="js/whatsnew-scenes.js?v=013eaa0e46"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
 <script src="js/ical.js?v=2fed6d96d0"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>

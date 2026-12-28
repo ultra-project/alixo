@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-28T13:50:41.910Z",
- "version": "1.73.0",
- "date": "2026-12-28T13:42:05Z",
- "notes": "Nouveautés 1.73.0 — Un moteur à jour pour l’application Windows et Mac\n\n\n- **Plus sûre.** Le moteur sur lequel tourne l’application pour ordinateur passe à une version récente, qui corrige des failles connues. Vos cours, vos réglages et vos raccourcis ne changent pas.\n- **Sur Mac, macOS 13 ou plus récent.** Avec macOS 12 ou une version plus ancienne, gardez votre version actuelle d’Alixo, ou utilisez alixoapp.com/docs dans votre navigateur : vous y retrouvez les mêmes cours avec votre compte.\n- **Sur le web et sur téléphone,** rien ne change.\n- Côté technique : Electron 33 → 44, electron-builder 26, `scripts/mac-min-os.js` (les Mac trop anciens ne reçoivent pas l’annonce de cette version).\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.73.0",
+ "generatedAt": "2026-12-28T21:57:46.427Z",
+ "version": "1.74.0",
+ "date": "2026-12-28T21:57:38Z",
+ "notes": "Nouveautés 1.74.0 — Demander à Coco sur un passage du cours\n\n\n- **Coco en bas à gauche de chaque séance.** Une icône ouvre sa fenêtre à tout moment, sur ordinateur et sur téléphone.\n- **Une question sur un passage précis.** Sélectionnez du texte (ou des cases d’un tableau), touchez l’icône : le passage arrive tout seul dans la fenêtre de Coco. Posez votre question : la réponse porte sur ce passage, en tenant compte du reste du cours.\n- **Rien ne part sans vous.** Le passage n’est envoyé qu’avec votre question ; une croix le retire. Jusqu’à 1 500 caractères par passage.\n- **Votre cours ne bouge pas.** Pour une question sur un passage, Coco répond dans la discussion, sans modifier le document.\n- **Au clavier aussi.** F8 et le bouton « Alixo AI » reprennent le texte sélectionné. Coco fait partie d’Alixo+.\n- **Coco bien posée, partout.** Plus d’espace vide sous elle : à la connexion, sur la page de mot de passe, dans son panneau, sur la page Alixo+ du téléphone et sur les écrans vides. Elle ne décolle plus non plus à son arrivée ou quand elle réfléchit.\n- Côté technique : `app/js/coco.js` (`ask`, `contextFor`), `ai/src/prompts.js` (le palier du modèle dépend de la question seule), test `scripts/v1740-coco-passage-test.js` ; calage de Coco proportionnel à la largeur de l’image (`app/motdepasse.css`, `app/coco.css`), test `scripts/v1731-coco-bord-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.74.0",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.73.0/Alixo-Setup.exe",
-   "size": 129892676
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.74.0/Alixo-Setup.exe",
+   "size": 130034456
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.73.0/Alixo-Portable.exe",
-   "size": 129515552
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.74.0/Alixo-Portable.exe",
+   "size": 129657338
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.73.0/Alixo-Mac.dmg",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.74.0/Alixo-Mac.dmg",
    "size": 261622914
   },
   "macZip": {
    "name": "Alixo-1.73.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.73.0/Alixo-1.73.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.74.0/Alixo-1.73.0-mac.zip",
    "size": 252647624
   }
  },
  "history": [
+  {
+   "version": "1.74.0",
+   "date": "2026-12-28T21:57:38Z",
+   "notes": "Nouveautés 1.74.0 — Demander à Coco sur un passage du cours\n\n\n- **Coco en bas à gauche de chaque séance.** Une icône ouvre sa fenêtre à tout moment, sur ordinateur et sur téléphone.\n- **Une question sur un passage précis.** Sélectionnez du texte (ou des cases d’un tableau), touchez l’icône : le passage arrive tout seul dans la fenêtre de Coco. Posez votre question : la réponse porte sur ce passage, en tenant compte du reste du cours.\n- **Rien ne part sans vous.** Le passage n’est envoyé qu’avec votre question ; une croix le retire. Jusqu’à 1 500 caractères par passage.\n- **Votre cours ne bouge pas.** Pour une question sur un passage, Coco répond dans la discussion, sans modifier le document.\n- **Au clavier aussi.** F8 et le bouton « Alixo AI » reprennent le texte sélectionné. Coco fait partie d’Alixo+.\n- **Coco bien posée, partout.** Plus d’espace vide sous elle : à la connexion, sur la page de mot de passe, dans son panneau, sur la page Alixo+ du téléphone et sur les écrans vides. Elle ne décolle plus non plus à son arrivée ou quand elle réfléchit.\n- Côté technique : `app/js/coco.js` (`ask`, `contextFor`), `ai/src/prompts.js` (le palier du modèle dépend de la question seule), test `scripts/v1740-coco-passage-test.js` ; calage de Coco proportionnel à la largeur de l’image (`app/motdepasse.css`, `app/coco.css`), test `scripts/v1731-coco-bord-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.74.0"
+  },
   {
    "version": "1.73.0",
    "date": "2026-12-28T13:42:05Z",
@@ -220,11 +225,6 @@
    "version": "1.46.0",
    "date": "2026-10-29T14:32:59Z",
    "notes": "Nouveautés 1.46.0 — Un nouveau look pour l’interface\n\n\n- **Une nouvelle apparence, les mêmes cours.** Alixo change de visage : nouvelle **police d’interface Geist**, nouvelle **palette** claire et sombre plus douce, **accent bleu** par défaut, coins arrondis et espacements revus. Rien ne change dans la façon d’écrire ses cours : l’éditeur de séances, les présentations, les tableurs, les planches et les quiz gardent exactement leur rendu, et les PDF exportés restent identiques.\n- **La barre du haut a un champ de recherche.** Le bouton loupe devient un vrai champ « Rechercher… » au centre de la barre, avec son raccourci affiché (Ctrl K, ⌘ K sur Mac). C’est la même recherche qu’avant, simplement plus visible. Les boutons à droite sont un peu plus grands et plus faciles à viser.\n- **Onglets et explorateur à pastilles.** Chaque onglet de séance ouverte porte une **pastille de la couleur de son dossier**, et l’explorateur de la barre latérale montre la même pastille devant chaque dossier : on repère d’un coup d’œil à quel cours appartient ce qu’on lit.\n- **Des cartes de dossiers plus parlantes.** Dans la bibliothèque, chaque dossier a une **tuile à initiales** (« MA » pour Maths, « HG » pour Histoire-géo…) dans sa couleur, et des puces qui résument son contenu : « 3 séances · 1 dossier · 2 fichiers ». Un dossier vide le dit simplement.\n- **Vos réglages sont conservés.** Les **thèmes de couleurs** de Paramètres › Apparence restent tous disponibles, les **icônes personnalisées** de vos dossiers aussi, et le mode sombre suit toujours votre réglage. Les polices sont **embarquées dans l’application** : rien n’est téléchargé, aucun appel à Google ni à un autre service, et l’interface s’affiche pareil hors ligne. Leurs licences sont dans Aide › Composants tiers.\n- Côté technique : `app/refonte.css`, `app/fonts/`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.46.0"
-  },
-  {
-   "version": "1.45.0",
-   "date": "2026-10-29T11:00:12Z",
-   "notes": "Nouveautés 1.45.0 — Une fenêtre par document, comme Word\n\n\n- **Une fenêtre par document.** Nouveau réglage dans Paramètres › Apparence › **Fenêtres** : « Une fenêtre par document ». Une fois activé, chaque séance, présentation, tableur, planche ou quiz ouvert depuis l’accueil s’ouvre dans **sa propre fenêtre Alixo**, sans barre d’onglets, exactement comme Word ouvre un document par fenêtre. **L’accueil reste ouvert** à côté : on y retourne d’un clic pour ouvrir un autre document, et un second clic sur un document déjà ouvert ramène sa fenêtre au premier plan. À l’activation, les onglets ouverts se ferment et le document en cours s’ouvre dans sa fenêtre.\n- **Fermer, c’est revenir à l’accueil.** Dans une fenêtre de document, le logo Alixo, Alt+← ou Ctrl+W ferment la fenêtre et ramènent l’accueil. Les modifications faites dans une fenêtre sont **visibles immédiatement dans l’accueil** (et dans les autres fenêtres), et une séance supprimée d’un côté disparaît de l’autre.\n- **Sur le web**, le même réglage ouvre chaque document dans un **nouvel onglet du navigateur** ; si le navigateur bloque l’ouverture, le document s’ouvre en place, comme avant. Le réglage ne change rien sur le téléphone.\n- **Correction** : avec un fichier .alx ouvert depuis l’ordinateur, le bouton « Sauvegarde en ligne » de la barre du haut s’affichait sur deux lignes (l’icône au-dessus du texte) ; il tient de nouveau sur une ligne, à la hauteur des autres boutons.\n- Côté technique : `app/js/solo.js`, `main.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.45.0"
   }
  ]
 }

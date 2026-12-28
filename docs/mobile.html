@@ -7,12 +7,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alixo</title>
 <link rel="stylesheet" href="styles.css?v=ff8d0a895c">
-<link rel="stylesheet" href="mobile.css?v=f0d8e6a17b">
+<link rel="stylesheet" href="mobile.css?v=5d1c4bb1e3">
 <link rel="stylesheet" href="quiz.css?v=a24e97ca35">
 <link rel="stylesheet" href="aiquiz.css?v=4f3ba6fb8b">
 <link rel="stylesheet" href="quizedit.css?v=272c326b6b">
-<link rel="stylesheet" href="coco.css?v=8559c7cd12">
-<link rel="stylesheet" href="whatsnew.css?v=cce1797d33">
+<link rel="stylesheet" href="coco.css?v=02ea85d5df">
+<link rel="stylesheet" href="whatsnew.css?v=a14d9738e9">
 <link rel="stylesheet" href="docedit.css?v=6ace9475ed">
 <link rel="stylesheet" href="pdfview.css?v=9bab1214ae">
 <link rel="stylesheet" href="alx.css?v=1871503b68">
@@ -25,12 +25,12 @@
 <link rel="stylesheet" href="libtools.css?v=06055baaed">
 <link rel="stylesheet" href="modals.css?v=020a2c56a3">
 <link rel="stylesheet" href="flow.css?v=7fa998ffdd">
-<link rel="stylesheet" href="motdepasse.css?v=e0eabb21ee">
-<link rel="stylesheet" href="connexion.css?v=2a79706b20">
+<link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
+<link rel="stylesheet" href="connexion.css?v=5b70cbe3fb">
 <link rel="stylesheet" href="explorer.css?v=91360768c8">
 <link rel="stylesheet" href="folderedit.css?v=92b5b0d430">
 <link rel="stylesheet" href="cococreate.css?v=b38f7e8ab9">
-<link rel="stylesheet" href="artefacts.css?v=44c4b0402f">
+<link rel="stylesheet" href="artefacts.css?v=672b8cb549">
 <link rel="stylesheet" href="pagetabs.css?v=e26dba391a">
 <link rel="stylesheet" href="todo.css?v=7b7f7cdc60">
 <link id="app-favicon" rel="icon" type="image/png" href="icons/logo-96.png">
@@ -42,16 +42,14 @@
 <meta name="apple-mobile-web-app-title" content="Alixo">
 <link rel="stylesheet" href="pwa.css?v=8df691e3df">
 <meta name="theme-color" content="#4f66e0">
-<!-- redirect-domain : l'application vit désormais sur alixoapp.com/docs ; un compte connecté sur l'ancienne adresse GitHub Pages y est envoyé (les cours « sans compte » restent lisibles ici) --><script>(function(){try{if(location.hostname!=='ultra-project.github.io'&&location.hostname!=='fayze-kadox.github.io')return;var s=JSON.parse(localStorage.getItem('alixo.session.v1')||'null');if(!s||!s.uid)return;var f=location.pathname.split('/').pop();if(f==='index.html')f='';location.replace('https://alixoapp.com/docs/'+f+location.search+location.hash);}catch(e){}})();</script>
+<script>(function(){try{if(location.hostname!=='ultra-project.github.io'&&location.hostname!=='fayze-kadox.github.io')return;var s=JSON.parse(localStorage.getItem('alixo.session.v1')||'null');if(!s||!s.uid)return;var f=location.pathname.split('/').pop();if(f==='index.html')f='';location.replace('https://alixoapp.com/docs/'+f+location.search+location.hash);}catch(e){}})();</script>
 <link rel="stylesheet" href="mobile-theme.css?v=e8c97a50dd">
 <link rel="stylesheet" href="mobile-accueil.css?v=3a6fe4c67f">
-<link rel="stylesheet" href="mobile-ecrans.css?v=2745ce9a29">
-<link rel="stylesheet" href="mobile-reglages.css?v=0bc0bc5235">
-<link rel="stylesheet" href="mobile-espaces.css?v=cfa02abd7d">
+<link rel="stylesheet" href="mobile-ecrans.css?v=055cfc9e01">
+<link rel="stylesheet" href="mobile-reglages.css?v=154c007fc5">
+<link rel="stylesheet" href="mobile-espaces.css?v=81b49a447f">
 </head>
 <body class="mobile">
-
-<!-- ===== Barre supérieure (lame de verre) ===== -->
 <header id="topbar" class="glass">
   <div class="tb-left">
     <button id="btn-home" class="logo" title="Bibliothèque" aria-label="Alixo — retour à la bibliothèque">
@@ -83,11 +81,7 @@
     </button>
   </div>
 </header>
-
-<!-- ===== Onglets des séances ouvertes ===== -->
 <nav id="tabbar" hidden title="Double-clic sur un espace libre : nouvelle séance"></nav>
-
-<!-- ===== Vue Bibliothèque ===== -->
 <section id="view-library">
   <aside id="libnav" class="glass">
     <button id="ln-agenda" class="ln-agenda" title="Agenda : cours et événements du mois (Ctrl+Maj+A)"></button>
@@ -103,11 +97,8 @@
     </div>
     <div id="folder-tree"></div>
   </aside>
-  <!-- 1.65.0 : poignée de largeur de la barre latérale (réglage libNavW) ; la relâcher tout à gauche masque la barre (libNavHidden) -->
   <div id="ln-resizer" class="ln-resizer" role="separator" aria-orientation="vertical" aria-controls="libnav" aria-label="Largeur de la barre latérale" aria-valuemin="200" aria-valuemax="420" aria-valuenow="250" aria-keyshortcuts="Control+Backslash Meta+Backslash" tabindex="0" title="Glisser pour régler la largeur · tout à gauche ou Ctrl+\ : masquer · double-clic : largeur par défaut"></div>
   <div id="lib-main">
-    <!-- 1.50 : ré-affiche la barre latérale (réglage libNavHidden) — 1.65.0 : visible seulement quand la barre est masquée, en haut à gauche ;
-         hors de l'en-tête : présent aussi dans l'agenda, les tâches et les partages -->
     <button id="ln-toggle" type="button" class="ln-toggle" aria-controls="libnav" aria-expanded="false" aria-keyshortcuts="Control+Backslash Meta+Backslash" title="Afficher la barre latérale (Ctrl+\)" aria-label="Afficher la barre latérale"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
     <div class="lib-head">
       <div>
@@ -122,11 +113,8 @@
           <button data-view="galaxy" title="Galaxie : dossiers et séances qui flottent, liens animés"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9c0 2.5-1.5 3.5-3 3.5S15 14 15 12"/><path d="M12 21a9 9 0 0 1-9-9c0-2.5 1.5-3.5 3-3.5S9 10 9 12"/><circle cx="5" cy="5" r=".8" fill="currentColor"/><circle cx="19.5" cy="18.5" r=".8" fill="currentColor"/><circle cx="18" cy="4.5" r=".6" fill="currentColor"/></svg></button>
         </div>
         <button id="btn-import-files" class="cta ghost" title="Importer des fichiers dans ce dossier : PDF, Word, PowerPoint, Excel, images, audio… (ou glissez-les ici)"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Importer</button>
-        <!-- 1.47 : un seul bouton « Nouveau » (menu : séance, présentation, tableur, planche, quiz, dossier, import) -->
         <button id="btn-new-more" class="cta lib-new lib-more" title="Nouveau : séance, présentation, tableur, planche, quiz, dossier, import de fichiers" aria-haspopup="menu"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nouveau<span class="cta-sep" aria-hidden="true"></span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-        <!-- 1.55 : créer un document avec Coco (js/cococreate.js) -->
         <button id="btn-ai-new" class="cta ghost lib-ai" title="Créer un document avec Coco : décrivez-le, choisissez le type">IA</button>
-        <!-- déclencheurs conservés (menu « Nouveau », bouton « + » de la version mobile, raccourcis clavier) -->
         <button id="btn-new-doc" hidden>＋ Séance</button>
         <button id="btn-new-slides" hidden>＋ Présentation</button>
         <button id="btn-new-sheet" hidden>＋ Tableur</button>
@@ -135,7 +123,6 @@
         <button id="btn-new-quiz" hidden>＋ Quiz</button>
       </div>
     </div>
-    <!-- 1.51 : recherche dans le dossier affiché (sous-dossiers compris) et tri — vues Grille et Liste -->
     <div id="lib-tools" class="lib-tools" role="search" hidden>
       <label class="lt-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
@@ -155,11 +142,7 @@
     <div id="lib-todo" hidden></div>
   </div>
 </section>
-
-<!-- ===== Vue Éditeur ===== -->
 <section id="view-editor" hidden>
-
-  <!-- Volet plan (verre, escamotable) -->
   <aside id="planpanel" class="glass">
     <div class="pp-head">
       <div class="pp-tabs">
@@ -181,8 +164,6 @@
   <button id="pp-pill" class="glass" title="Afficher le plan" hidden>
     <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h13M10 18h10"/></svg>
   </button>
-
-  <!-- Document : une seule zone d'écriture continue (façon Google Docs) -->
   <div id="docwrap">
     <div id="day-banner" hidden></div>
     <nav id="page-tabs" hidden></nav>
@@ -190,8 +171,7 @@
       <div id="blocks" contenteditable="true" spellcheck="true" lang="fr"></div>
     </article>
   </div>
-
-  <!-- Palette mathématique (panneau droit) -->
+  <button id="coco-ask" type="button" aria-label="Demander à Coco. Sélectionnez un passage pour poser une question dessus."><img src="img/coco.png" loading="lazy" alt="" width="720" height="449" draggable="false"></button>
   <aside id="mathpanel" class="glass" hidden>
     <div class="mp-tabs">
       <button class="mp-tab active" data-tab="sym">Symboles</button>
@@ -201,45 +181,31 @@
     </div>
     <div id="mp-body"></div>
   </aside>
-
-  <!-- Correction orthographe / grammaire (IA) -->
   <aside id="aipanel" class="glass rpanel" hidden>
     <div class="mp-tabs"><span class="rp-title">Corrections (IA)</span><button id="ai-close" class="rp-close" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="ai-body"></div>
   </aside>
-
-  <!-- Émulateur TI-83 (service en ligne) -->
   <aside id="calcpanel" class="glass rpanel" hidden>
     <div class="mp-tabs"><div class="calc-seg" id="calc-seg" role="tablist"><button type="button" data-calc="ti" class="on" title="TI-83 Premium CE — calculatrice graphique (lycée, supérieur)">TI-83</button><button type="button" data-calc="college" title="Casio fx-92 Collège — calculatrice scientifique simple">Collège</button></div><a id="ti-ext" class="rp-link" href="https://maclasseti.fr/calculatrice" target="_blank" title="Ouvrir dans le navigateur">↗</a><button id="calc-close" class="rp-close" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="calc-body"></div>
   </aside>
-
-  <!-- Dictionnaire des définitions (tous les cours) -->
   <aside id="dictpanel" class="glass rpanel" hidden>
     <div class="mp-tabs"><span class="rp-title">Dictionnaire</span><button id="dict-close" class="rp-close" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="dict-search"><input id="dict-input" placeholder="Rechercher une notion…" autocomplete="off" spellcheck="false"></div>
     <div id="dict-body"></div>
   </aside>
-
-  <!-- Agenda -->
   <aside id="calpanel" class="glass rpanel" hidden>
     <div class="mp-tabs"><span class="rp-title">Agenda</span><button id="cal-add" class="cta small" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Événement</button><button id="cal-close" class="rp-close" title="Fermer" aria-label="Fermer le panneau Agenda"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="cal-body"></div>
   </aside>
-
-  <!-- Chronomètre et compte à rebours -->
   <aside id="timerpanel" class="glass rpanel" hidden>
     <div class="mp-tabs"><span class="rp-title">Minuteurs</span><button id="timer-close" class="rp-close" title="Fermer" aria-label="Fermer le panneau Minuteurs"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="timer-body"></div>
   </aside>
-
-  <!-- 1.50 : Dessin — objets à glisser sur le document, réglages de l'objet sélectionné (js/draw.js) -->
   <aside id="drawpanel" class="glass rpanel" aria-label="Dessin" hidden>
     <div class="mp-tabs"><span class="rp-title">Dessin</span><button id="draw-close" class="rp-close" type="button" title="Fermer" aria-label="Fermer le panneau Dessin"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="draw-body"></div>
   </aside>
-
-  <!-- Document affiché à côté du cours (PDF, diaporama, Word, OpenDocument) -->
   <aside id="viewpanel" hidden>
     <div class="vw-resizer" title="Glisser pour redimensionner"></div>
     <div class="mp-tabs vw-head">
@@ -253,8 +219,6 @@
     <input id="vw-file" type="file" accept=".pdf,.docx,.odt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,application/pdf" hidden>
   </aside>
 </section>
-
-<!-- ===== Vue Présentation (diapositives) — voir js/slides.js ===== -->
 <section id="view-slides" hidden>
   <div id="sl-bar" class="sl-bar"></div>
   <aside id="sl-strip" class="sl-strip"></aside>
@@ -267,8 +231,6 @@
 <div id="sl-presenter" hidden></div>
 <div id="sl-return" hidden></div>
 <div id="sl-print"></div>
-
-<!-- ===== Vue Tableur (js/sheets.js) ===== -->
 <section id="view-sheet" hidden>
   <div id="sh-bar" class="sh-bar"></div>
   <div id="sh-fxrow" class="sh-fxrow">
@@ -287,8 +249,6 @@
   <div id="sh-status" class="sh-status"></div>
 </section>
 <div id="sh-print"></div>
-
-<!-- ===== Vue Planche : tableau blanc libre (js/board.js) ===== -->
 <section id="view-board" hidden>
   <div id="bd-bar" class="bd-bar"></div>
   <div id="bd-stage" class="bd-stage" tabindex="0">
@@ -306,13 +266,8 @@
   <input id="bd-img-file" type="file" accept="image/*" multiple hidden>
 </section>
 <div id="bd-print"></div>
-
-<!-- ===== Vue document Word / OpenDocument (js/docedit.js, 1.35) : un .wdx-doc par onglet ouvert ===== -->
 <section id="view-word" hidden></section>
-<!-- 1.56.0 : visionneuse et éditeur PDF (js/pdfview.js) — un .pdx-doc par onglet ouvert -->
 <section id="view-pdf" hidden></section>
-
-<!-- ===== Vue Quiz (js/quiz.js) : éditeur ; #qz-play = écran de jeu (test local, présentation en direct) ===== -->
 <section id="view-quiz" hidden>
   <div id="qz-bar" class="bd-bar qz-bar"></div>
   <div class="qz-main">
@@ -323,9 +278,6 @@
 </section>
 <div id="qz-play" class="qz-play" hidden></div>
 <div id="qz-print"></div>
-
-<!-- ===== Alixo AI (1.49, js/coco.js) : panneau de droite au niveau du body (séance, présentation, tableur) — chat avec Coco,
-     cartes « Fiche de révision » (js/aifiche.js) et « Quiz » (js/aiquiz.js, fenêtre) ; contenu rendu par coco.js ===== -->
 <aside id="cocopanel" data-step="chat" hidden>
   <div class="vw-resizer coco-resizer" title="Glisser pour redimensionner"></div>
   <div class="mp-tabs coco-head">
@@ -339,14 +291,14 @@
   <form class="coco-composer" autocomplete="off">
     <span class="coco-mascot-wrap" aria-hidden="true"><img class="coco-mascot" loading="lazy" src="img/coco.png" alt="" width="720" height="449" draggable="false"><img class="coco-mascot coco-mascot-oh" loading="lazy" src="img/coco-oh.png" alt="" width="720" height="491" draggable="false"></span>
     <div class="coco-field">
+      <div class="coco-quote" id="coco-quote" role="group" aria-label="Passage sélectionné" hidden><span class="coco-qt"></span><small class="coco-qc" hidden>Passage trop long : seul le début est cité.</small><button type="button" class="coco-qx" title="Retirer le passage" aria-label="Retirer le passage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <span class="sr-only" id="coco-quote-desc"></span>
       <textarea class="coco-input" rows="1" placeholder="Pose ta question…" aria-label="Question pour Coco" aria-describedby="coco-hello" enterkeyhint="send"></textarea>
       <button type="submit" class="coco-send">Envoyer</button>
     </div>
     <div class="coco-under"><p class="coco-privacy">AlixoAI répond sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA. L’IA peut se tromper : vérifie ses réponses. <a href="https://alixoapp.com/confidentialite.html#alixoai" target="_blank" rel="noopener">En savoir plus</a></p><span class="coco-keys"><kbd>Entrée</kbd> envoyer · <kbd>Maj+Entrée</kbd> retour à la ligne</span></div>
   </form>
 </aside>
-
-<!-- ===== Barre d'outils de l'éditeur ===== -->
 <div id="toolbar" class="only-editor" hidden>
   <button data-menu="font" class="tb-font" title="Police d’écriture : de tout le document, ou du texte sélectionné"><span class="tb-fontname">Verdana</span><span class="tcaret">▾</span></button>
   <div class="fsize" title="Taille du texte">
@@ -364,7 +316,6 @@
   <button data-cmd="subscript" title="Indice (Ctrl+,)"><span class="tlabel">x<sub>2</sub></span></button>
   <button data-menu="color" title="Couleur du texte"><span class="color-ico">A</span></button>
   <button data-menu="hilite" title="Couleur de surlignage"><span class="hl-swatch">ab</span></button>
-  <!-- 1.52 : styles enregistrés (js/textstyles.js) — appliquer un style nommé, ou enregistrer celui de la sélection -->
   <button data-menu="tstyle" class="tb-tstyle" title="Styles enregistrés : appliquer un style nommé à la sélection, ou enregistrer la mise en forme du texte sélectionné sous un nom" aria-label="Styles enregistrés" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="m4 17.5 4.5-11 4.5 11M6 13.5h5"/><path d="M15 7.5h5M15 11h5M15 14.5h4"/><path d="M4 21h16"/></svg><span class="tcaret">▾</span></button>
   <button data-cmd="removeFormat" title="Effacer la mise en forme (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 6 18 18M13 5h6M5 19h8M15 5 9.5 19"/></svg></button>
   <span class="tb-sep"></span>
@@ -379,11 +330,8 @@
   <button data-align="justify" title="Justifier (Ctrl+Maj+J)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
   <button data-act="link"    title="Insérer un lien (bouton cliquable, QR code à l’export PDF)"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></svg></button>
   <button data-act="refart"  title="Article de loi (art. 1240 C. civ. → lien Légifrance) — ou tapez « art. 1240 c. civ. » dans le texte"><span class="tt" style="font-style:normal">§</span></button>
-  <!-- 1.41 : bouton Image (js/imagepick.js) — menu : image du cloud ou de l'ordinateur, image via téléphone (QR code) -->
   <button data-act="imgmenu" title="Image" aria-label="Image" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.6"/><path d="m4 17.5 5-5 3.6 3.6 2.6-2.6L20 18"/></svg></button>
-  <!-- 1.50 : bouton Dessin — ouvre le panneau de droite (formes, flèches, zones de texte à glisser sur le document) -->
   <button data-act="draw"    title="Dessin : formes, flèches et zones de texte à glisser sur le document" aria-label="Dessin" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="9" height="7" rx="1.5"/><circle cx="16.5" cy="15.5" r="4"/><path d="M6 19.5 11 14"/></svg></button>
-  <!-- 1.60 : boutons d'insertion de blocs choisis dans Paramètres › Barre d'outils (js/toolbarprefs.js) — vide par défaut -->
   <span class="tb-extra"></span>
   <span class="tb-sep"></span>
   <span class="tb-hint" title="Les blocs (titres, encadrés, fiches, formules, graphiques, tableaux, images, dessins) s’insèrent avec « / » sur une ligne vide">/ blocs</span>
@@ -394,8 +342,6 @@
   <button data-act="dict"    title="Dictionnaire des définitions de tous les cours (Ctrl+Maj+D)"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21a2 2 0 0 1 2-2h14M9 7h7M9 11h5"/></svg></button>
   <button data-act="timer"   title="Chronomètre et compte à rebours (Ctrl+Maj+T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/></svg></button>
   <button data-act="viewer"  title="Afficher un PDF, un diaporama ou un document Word à côté du cours"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16M15.5 9h3M15.5 12h3M15.5 15h2"/></svg></button>
-  <!-- 1.48 : Partager et Télécharger concernent le document ouvert — ils vivent dans sa barre d'outils, pas dans la barre supérieure.
-       Le groupe .tb-docacts reste collé au bord droit (sticky) quand la barre déborde et défile. -->
   <span class="tb-docacts">
   <span class="tb-sep"></span>
   <button id="btn-share" class="tb-share" title="Partager cette séance (Alixo Share)" aria-label="Partager cette séance">
@@ -407,8 +353,6 @@
   </span>
   <input id="img-file" type="file" accept="image/*" multiple hidden>
 </div>
-
-<!-- ===== Barre flottante d'une image sélectionnée ===== -->
 <div id="imgbar" class="glass" hidden>
   <button data-ib="al-left" title="À gauche, texte autour"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="8" rx="1"/><path d="M14 6h7M14 9h7M14 12h7M3 16h18M3 19h18"/></svg></button>
   <button data-ib="al-center" title="Centrée, sur sa propre ligne"><svg viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="8" rx="1"/><path d="M3 16h18M3 19h18"/></svg></button>
@@ -423,10 +367,7 @@
   <span class="tb-sep"></span>
   <button data-ib="delete" class="danger" title="Supprimer l’image"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
 </div>
-<!-- 1.56.0 : mini-barre du document scanné sélectionné (boutons créés par js/scan.js) -->
 <div id="scanbar" class="glass" hidden></div>
-
-<!-- ===== Recherche universelle ===== -->
 <div id="searchov" hidden>
   <div id="searchbox" class="glass">
     <div class="sb-row">
@@ -437,28 +378,15 @@
     <div id="search-results"></div>
   </div>
 </div>
-
-<!-- ===== Menu « / » ===== -->
 <div id="slashmenu" class="glass" hidden></div>
-
-<!-- ===== Menu contextuel (clic droit sur un dossier) ===== -->
 <div id="ctxmenu" hidden></div>
-
-<!-- ===== Pop-over générique (référence, calculatrice, choix) ===== -->
 <div id="popover" class="glass" hidden></div>
-
-<!-- Suggestion de résultat de calcul (Tab pour accepter) -->
 <div id="calc-ghost" hidden></div>
-<!-- 1.66 : fin de mot / de phrase proposée en fantôme (js/complete.js, Tab pour l’insérer) -->
 <div id="complete-ghost" hidden aria-hidden="true"></div>
 <div id="complete-live" class="sr-live" role="status" aria-live="polite" aria-atomic="true"></div>
-
 <div id="toast" role="status" aria-live="polite" hidden></div>
-
-<!-- Sommaire généré à l'export PDF -->
-<datalist id="profs-list"></datalist>   <!-- suggestions de professeurs : « Modifier le dossier » (1.64 : plus de champ Professeur sur la feuille) -->
+<datalist id="profs-list"></datalist>
 <div id="print-summary"></div>
-
 <script src="js/lazy.js?v=ed13026971"></script>
 <script src="firebase-config.js?v=2366d3a04d"></script>
 <script src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
@@ -476,11 +404,11 @@
 <script src="js/graphs.js?v=5b015ee05a"></script>
 <script src="js/editions.js?v=3f5770e15b"></script>
 <script src="js/med.js?v=6e53771080"></script>
-<script src="js/specblocks.js?v=f478010acf"></script>   <!-- 1.66.0 : blocs par spécialité (après med.js, avant app.js) -->
+<script src="js/specblocks.js?v=f478010acf"></script>
 <script src="js/charts.js?v=57f9be918d"></script>
 <script src="js/aiengine.js?v=55509876dc"></script>
 <script src="js/aicloud.js?v=5898f87ddf"></script>
-<script src="js/alixoai.js?v=0db581f06f"></script>
+<script src="js/alixoai.js?v=e38148a392"></script>
 <script src="js/grammaire.js?v=73a8539784"></script>
 <script src="js/dico.js?v=daef10b99a"></script>
 <script src="js/corr.js?v=4b77c62829"></script>
@@ -489,7 +417,7 @@
 <script src="js/fiche.js?v=d3bb54836b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=9f3baba273"></script>
-<script src="js/app.js?v=ebbc600c14"></script>
+<script src="js/app.js?v=a8c25461ca"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
 <script src="js/folderedit.js?v=e98a0fb525"></script>
 <script src="js/textstyles.js?v=6aefae03f7"></script>
@@ -515,22 +443,22 @@
 <script src="js/aiquiz.js?v=63ee1e62ce"></script>
 <script src="js/cocotools.js?v=4a3fd35c21"></script>
 <script src="js/cocursors.js?v=d91586dcbf"></script>
-<script src="js/coco.js?v=07bd3233f4"></script>
+<script src="js/coco.js?v=d6c8e1952f"></script>
 <script src="js/pdf-ai.js?v=9e07ae742e"></script>
 <script src="js/draw.js?v=fae5ee16be"></script>
-<script src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
+<script src="js/scan.js?v=a2c8d623c7"></script>
 <script src="js/export.js?v=07ffa4e5ba"></script>
 <script src="js/alx.js?v=e87e0f823a"></script>
 <script src="js/coedit.js?v=1065e4c472"></script>
-<script src="js/sync.js?v=833471667f"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
+<script src="js/sync.js?v=833471667f"></script>
 <script src="js/share.js?v=7fcc932a36"></script>
-<script src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
+<script src="js/shareview.js?v=d3a6ae8c7f"></script>
 <script src="js/workspace.js?v=3ff4568591"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=9eca5739f0"></script>
+<script src="js/whatsnew-scenes.js?v=013eaa0e46"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
-<script src="js/ical.js?v=2fed6d96d0"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script src="js/ical.js?v=2fed6d96d0"></script>
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
 <script src="js/stats.js?v=a685be5bef"></script>
 <script src="js/widgets.js?v=4224e1852e"></script>
@@ -555,9 +483,9 @@
 <script src="js/mobile-read.js?v=2a58f8806e"></script>
 <script src="js/mobile-revise.js?v=e7d3bdcd60"></script>
 <script src="js/mobile-reglages.js?v=e4be407eee"></script>
-<script src="js/mobile-nav.js?v=bdd89110e7"></script>
+<script src="js/mobile-nav.js?v=251893d7f7"></script>
 <script src="js/mobile-home.js?v=8141f5e368"></script>
-<script src="js/mobile-espaces.js?v=16a42fb8e6"></script>
+<script src="js/mobile-espaces.js?v=5a299312d1"></script>
 <script src="js/pwa.js?v=e490718008"></script>
 </body>
 </html>
