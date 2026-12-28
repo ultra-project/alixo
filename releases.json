@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-28T23:02:52.671Z",
+ "generatedAt": "2026-12-28T23:05:33.253Z",
  "version": "1.75.1",
  "date": "2026-12-28T23:02:44Z",
  "notes": "Nouveautés 1.75.1 — Votre travail mieux gardé, et onze bugs en moins\n\n\n- **Rien ne se perd en quittant un document.** Une case de tableur en cours de saisie, une diapositive, un post-it ou une question de quiz sont gardés quand vous passez à un autre document, rechargez la page ou la fermez.\n- **Annuler marche plus longtemps.** Ctrl+Z fonctionne encore après un aller-retour entre deux documents ouverts. Le bouton « Annuler » d’une suppression reste affiché même si un autre message arrive, et un onglet supprimé dans une séance peut être rétabli.\n- **Précédent et Suivant dans le navigateur.** Sur ordinateur, ils passent d’un lieu d’Alixo à l’autre au lieu de quitter le site, et recharger la page vous laisse dans le même dossier ou la même vue.\n- **Suppression : Entrée suit le bouton sélectionné.** Sur « Annuler », la touche Entrée annule vraiment.\n- **Quiz plus fiables.** Le chrono ne coupe plus une question trop tôt, et quitter un quiz commencé demande confirmation sur ordinateur aussi.\n- **Formulaires protégés.** Un clic à côté d’un événement ou d’un dossier en cours de saisie ne l’efface plus.\n- **Et aussi :** la vue Galaxie ne devient plus blanche après de nombreux allers-retours ; après avoir renommé un onglet, un seul clic suffit pour en ouvrir un autre.\n- Côté technique : `flushTyping`, `leaveModules`, `alixoLieu` et `histKept` dans `app/js/app.js`, test `scripts/foubus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.75.1",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-Mac.dmg",
-   "size": 261987394
+   "size": 262007183
   },
   "macZip": {
-   "name": "Alixo-1.75.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-1.75.0-mac.zip",
-   "size": 253015551
+   "name": "Alixo-1.75.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.75.1/Alixo-1.75.1-mac.zip",
+   "size": 253024108
   }
  },
  "history": [
