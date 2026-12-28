@@ -1,0 +1,9 @@
+VOIX: Puck
+TON: Jeune homme français qui balance un scoop à ses potes de terminale. Débit rapide, énergie maximale, comique, articulation parfaite, aucun temps mort entre les mots. Jamais publicitaire, jamais robotique.
+
+Si tu cherches PASS sur Parcoursup… arrête. Il est MORT. || choqué, puis « mort » lâché d'un coup sec || 0.15
+La L.AS ? Morte aussi. Enterrées toutes les deux ! || faussement triste, puis moqueur || 0.15
+Pour faire médecine, à la rentrée, tu tapes : licence portail santé. || clair, il donne le tuyau || 0.15
+Et là, attention au piège. Tu choisis aussi une deuxième matière : bio, droit, psycho… || ton de confidence, puis il énumère vite || 0.15
+Si tu rates médecine, c'est LÀ que tu continues. Donc prends pas n'importe quoi, frérot ! || sérieux, puis il s'emballe || 0.2
+Les vœux ouvrent le dix-huit janvier. Envoie ça à ton pote qui cherche encore PASS ! || pressé, puis mort de rire || 0.3

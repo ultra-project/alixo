@@ -1,0 +1,351 @@
+[
+ {
+  "id": "2026-12-28-1",
+  "date": "2026-12-28",
+  "creneau": "soir",
+  "fichier": "videos/2026-12-28-1.mp4",
+  "titre": "Le PASS est mort",
+  "description": "Le PASS est mort, voilà ce que tu dois chercher sur Parcoursup 💀 #parcoursup #medecine #terminale #bac2027 #licenceportailsante",
+  "commentaire": "Tu prends quelle matière avec ta licence portail santé ? 👇 Envoie à ton pote qui cherche encore PASS 💀",
+  "sources": [
+   "https://www.parcoursup.gouv.fr/contenus/comment-acceder-aux-etudes-de-sante-la-licence-parcours-sante-lps-5689"
+  ],
+  "hypothese": "Sujet du meilleur post + sujet affiché dès l'image 0 : viser moins de 35 % de départs à la 1re seconde",
+  "statut": "publie",
+  "publie_a": "2026-12-28 21:51"
+ },
+ {
+  "id": "2026-12-29-1",
+  "date": "2026-12-29",
+  "creneau": "12h22",
+  "fichier": "videos/2026-12-29-1.mp4",
+  "titre": "Parcoursup bientôt fini ?",
+  "description": "Parcoursup, c'est bientôt fini… mais pas pour tout le monde 🦖 #parcoursup #terminale #premiere #bac2027 #orientation",
+  "commentaire": "T'es en première ou en terminale ? 👇 (Le remplacement en 2028 est un projet : la loi n'est pas encore votée.)",
+  "sources": [
+   "https://www.education.gouv.fr/parcoursup-2027-une-session-plus-transparente-et-plus-lisible-s-ouvre-le-17-decembre-507411",
+   "https://www.studyrama.com/parcoursup/parcoursup-2027-nouveautes-session",
+   "https://www.planetegrandesecoles.com/fin-de-parcoursup"
+  ],
+  "hypothese": "Même ressort que le meilleur post (« X n'existera plus »). Sujet dit au 1er mot et écrit en 2 grandes lignes à l'image 0 : viser moins de 45 % de départs à la 1re seconde",
+  "statut": "publie",
+  "tiktok": "publie 12h24",
+  "instagram": "publie 12h24"
+ },
+ {
+  "id": "2026-12-29-2",
+  "date": "2026-12-29",
+  "creneau": "18h22",
+  "fichier": "videos/2026-12-29-2.mp4",
+  "titre": "Lettre de motivation : plus obligatoire partout",
+  "description": "Ta lettre de motivation Parcoursup, t'en as peut-être plus besoin 📄 #parcoursup #lettredemotivation #terminale #bac2027",
+  "commentaire": "T'as déjà commencé ta lettre ? 👇 1 500 caractères en général, un peu plus pour certaines formations comme les IFSI : regarde bien chaque fiche.",
+  "sources": [
+   "https://www.education.gouv.fr/parcoursup-2027-une-session-plus-transparente-et-plus-lisible-s-ouvre-le-17-decembre-507411",
+   "https://eduscol.education.gouv.fr/sites/default/files/document/feprojet-formation-motive-69315.pdf",
+   "https://www.prepaya.fr/blog/lettre-motivation-parcoursup-methode/",
+   "https://www.education.gouv.fr/reussir-au-lycee/baccalaureat-brevet-cap-parcoursup-le-calendrier-2027-341384"
+  ],
+  "hypothese": "Info utile Parcoursup (famille des dates : 11 % au bout, 18 favoris) : viser des favoris",
+  "statut": "publie",
+  "tiktok": "publie 18h25",
+  "instagram": "publie 18h25"
+ },
+ {
+  "id": "2026-12-29-3",
+  "date": "2026-12-29",
+  "creneau": "21h22",
+  "fichier": "videos/2026-12-29-3.mp4",
+  "titre": "Repas complet à 1 €",
+  "description": "Un repas complet à 1 € et ton pote mange encore des pâtes 🍝 #etudiant #crous #bts #prepa #bonplan",
+  "commentaire": "BTS, prépa, fac, apprenti : tu le savais ? 👇 Pendant les vacances, vérifie que ton resto U est ouvert.",
+  "sources": [
+   "https://www.service-public.gouv.fr/particuliers/actualites/A18811?lang=en",
+   "https://www.crous-bordeaux.fr/2026/05/19/tout-savoir-sur-le-repas-a-1e-pour-les-etudiants/",
+   "https://www.lescrous.fr/2026/08/le-brief-de-rentree-repas-1e/",
+   "https://www.crous-paris.fr/se-restaurer/payer-son-repas/des-repas-a-tarif-social-pour-tous-les-etudiants/"
+  ],
+  "hypothese": "ESSAI : bon plan argent pour étudiants, hors Parcoursup. Comparer départs à 1 s et partages avec les 2 autres",
+  "statut": "remplace",
+  "note": "Remplacée par un carrousel à la demande du 29/12 21h20. Vidéo gardée en réserve."
+ },
+ {
+  "id": "2026-12-29-3c",
+  "date": "2026-12-29",
+  "creneau": "21h22",
+  "type": "carrousel",
+  "fichier": "carrousels/2026-12-29-3",
+  "titre": "Médecine : 7 % de pris avec cette matière",
+  "description": "Médecine en 2027 : ne choisis pas ta matière au hasard 🩺 #parcoursup #medecine #terminale #bac2027 #licenceportailsante",
+  "commentaire": "Tu prends quelle matière avec ta licence portail santé ? 👇 Enregistre pour le 18 janvier 📌",
+  "musique": "MONTAGEM ELDER ; secours : Move Your Body (RAIZHELL Remix)",
+  "sources": [
+   "https://www.letudiant.fr/etudes/medecine-sante/reussite-en-pass-et-las-deux-etudiants-sur-cinq-integrent-les-etudes-de-sante-en-2024-1.html",
+   "https://www.cidj.com/s-orienter/apres-le-bac/etudes-de-sante-la-reforme-passlas-remplacee-par-une-licence-sante-en-2027"
+  ],
+  "hypothese": "Format carrousel + sujet du meilleur post + chiffre choc : viser plus de 7 s de lecture et 10 favoris",
+  "statut": "remis"
+ },
+ {
+  "id": "2026-12-30-1",
+  "date": "2026-12-30",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "12h22",
+  "fichier": "carrousels/2026-12-30-1",
+  "titre": "Parcoursup : 73 000 places vides",
+  "description": "73 000 places vides sur Parcoursup, voilà où chercher 👀 #parcoursup #terminale #bac2027 #orientation #bts",
+  "commentaire": "BTS, licence, BUT, prépa : tu vises quoi ? 👇 (Chiffres de 2026. Les 30 000 places en plus dépendent du vote du budget 2027.)",
+  "musique": "MONTAGEM XONADA (MXZI, Dj Samir, DJ Javi26) ; secours : MONTAGEM PENSAR (Slowed) (Phonknight)",
+  "note_musique": "XONADA : cité dans un mix « top décembre 2026 », mais sa date de sortie n'est pas vérifiée. PENSAR : sorti en juin 2026. Non écoutés, paroles et présence dans TikTok non vérifiées.",
+  "sources": [
+   "https://www.enseignementsup-recherche.gouv.fr/sites/default/files/2026-10/Bilan%20de%20la%20proc%C3%A9dure%20d%27admission%20Parcoursup%202026.pdf",
+   "https://www.letudiant.fr/etudes/parcoursup/parcoursup-les-formations-disponibles-a-l-ouverture-de-la-phase-complementaire.html",
+   "https://www.letudiant.fr/etudes/parcoursup/parcoursup-la-phase-complementaire-mode-d-emploi.html",
+   "https://www.education.gouv.fr/reussir-au-lycee/baccalaureat-brevet-cap-parcoursup-le-calendrier-2027-341384",
+   "https://www.cafepedagogique.net/2026/12/08/quelles-sont-les-annonces-importantes-du-gouvernement-pour-les-lyceens/"
+  ],
+  "hypothese": "Très gros chiffre seul en page 1 + info pratique : viser plus de 350 vues et 10 favoris en 7 jours"
+ },
+ {
+  "id": "2026-12-30-2",
+  "date": "2026-12-30",
+  "creneau": "18h22",
+  "type": "video",
+  "fichier": "videos/2026-12-30-2.mp4",
+  "titre": "Ta calculatrice est virée du bac de maths",
+  "description": "Ta calculatrice est virée du bac de maths en première 💀 #premiere #bacdemaths #maths #lycee #bac2028",
+  "commentaire": "7 × 8, sans calculatrice, t'as combien de secondes ? 👇 (Épreuve de première générale et techno, 21 juin 2027, coefficient 2.)",
+  "sources": [
+   "https://www.education.gouv.fr/reussir-au-lycee/epreuve-anticipee-de-mathematiques-en-classe-de-premiere-450607",
+   "https://www.education.gouv.fr/reussir-au-lycee/baccalaureat-brevet-cap-parcoursup-le-calendrier-2027-341384"
+  ],
+  "hypothese": "Info surprenante dans les 2 premières secondes et nouvel événement à 1 s puis 1,6 s : viser plus de 25 % des gens encore là à 3 s (repère 17 à 18 %)",
+  "statut": "publie",
+  "tiktok": "publie à 18h24",
+  "instagram": "publie à 18h24"
+ },
+ {
+  "id": "2026-12-30-3",
+  "date": "2026-12-30",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "21h22",
+  "fichier": "carrousels/2026-12-30-3",
+  "titre": "Redoubler en santé : de nouveau possible, mais…",
+  "description": "Redoubler en médecine, c'est de nouveau possible, mais il y a un gros piège 🩺 #parcoursup #medecine #terminale #bac2027 #licenceportailsante",
+  "commentaire": "Toi, tu redoublerais ou tu passerais en L2 ? 👇 (Règles publiées en octobre et novembre 2026.)",
+  "musique": "MONTAGEM TOMADA ; secours : MONTAGEM COSTHETA (silvermoney)",
+  "note_musique": "TOMADA : cité dans un mix « top décembre 2026 ». COSTHETA : dans un classement phonk de décembre 2026. Non écoutés, paroles et présence dans TikTok non vérifiées.",
+  "sources": [
+   "https://www.studyrama.com/formations/specialites/sante-medical-paramedical/sante-medical/formationsspecialitessante-medical-paramedicalsante-medicalredoublement-premiere-annee-sante-reforme-2027",
+   "https://licenceportailsante.fr/licence/redoublement/",
+   "https://diploma-sante.fr/arrete-licence-portail-sante/",
+   "https://pharmactu.fr/articles/acces-etudes-pharmacie-licence-portail-sante-decret-2026-988-objectifs-2026-2030"
+  ],
+  "note": "Légifrance ne répondait pas : règles recoupées sur 4 sites qui résument le décret 2026-988 et l'arrêté du 13/11/2026.",
+  "hypothese": "Même famille que le meilleur post (réforme médecine) avec un piège à découvrir : viser plus de 9 s de lecture et 10 favoris"
+ },
+ {
+  "id": "2026-12-31-1",
+  "date": "2026-12-31",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "12h22",
+  "fichier": "carrousels/2026-12-31-1",
+  "titre": "La santé sans faire médecine : 8 métiers",
+  "description": "8 métiers de la santé sans faire médecine, direct après le bac 🩺 #parcoursup #terminale #bac2027 #paramedical #infirmier",
+  "commentaire": "Infirmier, orthophoniste, manip radio… lequel te tente ? 👇 (Taux d'accès médians Parcoursup de la session 2025.)",
+  "musique": "MONTAGEM GUERREIRO - Slowed (Avenxir, SUNJI) ; secours : FUNK MANDALA - SLOWED (Dj Samir, Zericxxn, Nulteex)",
+  "note_musique": "Nos 5 et 6 d'une playlist phonk mise à jour en décembre 2026. Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://thotismedia.com/voeux-formations-paramedicales-parcoursup/",
+   "https://thotismedia.com/quelle-moyenne-pour-integrer-orthophonie/",
+   "https://tonorientation.com/formations/ifsi-d-e-infirmier",
+   "https://lexpress-education.com/articles/ifsi/",
+   "https://reussistonifsi.fr/guide-complet-reussir-son-admission-ifsi-parcoursup/",
+   "https://www.sante-orientation.fr/articles/filieres-paramedicales-sante",
+   "https://www.prepa-cpcm.com/guide-parcoursup-2027/",
+   "https://www.onisep.fr/orientation/l-enseignement-superieur/parcoursup-2027/parcoursup-2027-calendrier-et-etapes-de-la-procedure"
+  ],
+  "note": "Orthophonie : les sources donnent 985 ou 1 005 places et 10 ou 11 %, d'où « environ ».",
+  "hypothese": "Famille santé (2 meilleurs posts du compte) publiée à midi + liste à garder : viser plus de 9 s de lecture et 10 favoris"
+ },
+ {
+  "id": "2026-12-31-2",
+  "date": "2026-12-31",
+  "creneau": "18h22",
+  "type": "video",
+  "fichier": "videos/2026-12-31-2.mp4",
+  "titre": "Arrête de relire ton cours",
+  "description": "Arrête de relire ton cours, ton cerveau le jette 🧠🗑️ #revision #lycee #etudiant #bac2027 #methode",
+  "commentaire": "Team relire ou team réciter ? 👇 (Étude Roediger et Karpicke, 2006 : 40 % retenus en relisant, 61 % en réécrivant de mémoire, une semaine après, sur un texte court.)",
+  "sources": [
+   "https://www.gwern.net/docs/spaced-repetition/2006-roediger.pdf",
+   "https://source.washu.edu/2006/03/repeated-testtaking-better-for-retention-than-repeated-studying-research-shows/"
+  ],
+  "hypothese": "Sujet révisions pour tous (lycée et fac), personnage nouveau et ordre direct au 1er mot : viser plus de 27 % des gens encore là à 3 s et au moins 1 favori",
+  "statut": "publie",
+  "tiktok": "publie 18h25",
+  "instagram": "publie 18h25"
+ },
+ {
+  "id": "2026-12-31-3",
+  "date": "2026-12-31",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "21h22",
+  "fichier": "carrousels/2026-12-31-3",
+  "titre": "Ce que les écoles voient vraiment de toi",
+  "description": "Rang, absences, autres vœux : ce que les écoles voient vraiment sur Parcoursup 👀 #parcoursup #terminale #bac2027 #lycee #orientation",
+  "commentaire": "Le truc qui te stresse le plus : ton rang ou les mots des profs ? 👇 Envoie à ton pote qui sèche les cours 👀",
+  "musique": "Raya - Slowed (Zericxxn) ; secours : FUNK SOLIDO (Mxng0, mxxnrise, NYXIS)",
+  "note_musique": "Nos 1 et 23 d'une playlist phonk mise à jour en décembre 2026. Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://mysupia.fr/guides/gagner-des-points-parcoursup/",
+   "https://www.cap-horizon.net/blog/quelles-notes-comptent-parcoursup-bulletins",
+   "https://www.digischool.fr/articles/orientation/parcoursup/quelles-notes-comptent-parcoursup/",
+   "https://thotismedia.com/elements-transmis-aux-formations-dossier-parcoursup/",
+   "https://www.fcpe.asso.fr/conseils-aux-parents/se-sentir-pret-pour-louverture-de-parcoursup-2027"
+  ],
+  "note": "Le site officiel Parcoursup ne s'ouvrait pas : faits recoupés sur 5 sites, dont 2 citent la présentation officielle.",
+  "hypothese": "Question personnelle (absences, rang) au lieu d'un chiffre général : viser plus de 9 s de lecture et des partages"
+ },
+ {
+  "id": "2027-01-01-1",
+  "date": "2027-01-01",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "12h22",
+  "fichier": "carrousels/2027-01-01-1",
+  "titre": "Études de santé : même diplôme, 1 376 € ou 11 780 € par an",
+  "description": "Même diplôme de santé, mais 10 000 € d'écart par an selon l'école 😳 #parcoursup #terminale #bac2027 #paramedical #etudesdesante",
+  "commentaire": "Tu vises quelle école ? 👇 (Frais affichés par les écoles, surtout pour 2026-2027 : ils changent chaque année, vérifie ta fiche Parcoursup.)",
+  "musique": "MONTAGEM AMBRA (EnØch, CRVNER, PEDRINK9XL) ; secours : OLYMPUS (Rushex, MXGISTR, Kngmn, Cotneus)",
+  "note_musique": "Dans une playlist phonk tenue par ALLSOUND SOCIETY, mise à jour en décembre 2026 (celles de janvier 2027 ne s'ouvraient pas). Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26396",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26071",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26065",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26058",
+   "https://ecole-rockefeller.com/formations-sante/pedicure-podologue/",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26457",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26033",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=26028",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23050",
+   "https://fss.univ-amu.fr/sites/default/files/media-ressource/Bar%C3%A8me%20droits%20d%27inscription%202026-2027_0.pdf",
+   "https://istr.univ-lyon1.fr/formations/audioprothese",
+   "https://www.cidj.com/s-orienter/apres-le-bac/etudiants-en-paramedical-et-social-pensez-a-faire-votre-demande-de-bourse",
+   "https://www.iledefrance.fr/formations-sanitaires-et-sociales-quelles-aides-financieres-et-pour-qui"
+  ],
+  "note": "Podologue à Toulouse : 698 € est un tarif 2024-2025, écrit sur la page. Lille et Montpellier : année non précisée sur leur fiche. Écart sur 3 ans calculé à tarif constant.",
+  "hypothese": "Suite du carrousel « 8 métiers » (2 002 vues, 46 favoris en 16 h), même famille, même heure, autre message (l'argent) : viser plus de 1 000 vues et 15 favoris à 16 h"
+ },
+ {
+  "id": "2027-01-01-2",
+  "date": "2027-01-01",
+  "creneau": "18h22",
+  "type": "video",
+  "fichier": "videos/2027-01-01-2.mp4",
+  "titre": "21 jours pour une habitude ? Pipeau",
+  "description": "21 jours pour prendre une habitude ? Pipeau, commence aujourd'hui 🪨 #revision #lycee #etudiant #bac2027 #motivation",
+  "commentaire": "Ta résolution de révision, c'est quoi ? 👇 (Étude Lally, 2010 : 66 jours en moyenne, de 18 à 254 selon les gens, 254 étant une estimation. Elle portait sur manger, boire ou bouger, pas sur les révisions.)",
+  "sources": [
+   "https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit",
+   "https://www.surrey.ac.uk/news/does-it-really-take-66-days-form-habit-we-asked-expert-dr-pippa-lally",
+   "https://bps.org.uk/research-digest/how-form-habit"
+  ],
+  "note": "8 mars = 1er janvier + 66 jours. La vidéo dit « ça peut » et « en moyenne » : l'étude n'a pas mesuré les révisions.",
+  "hypothese": "Idée reçue cassée avant 2,6 s, jour des résolutions, personnage nouveau (rocher) : viser plus de 27 % des gens encore là à 3 s et au moins 1 favori",
+  "statut": "publie",
+  "tiktok": "echec : non confirmé à 18h25, « TikTok did not finish publishing within 150 seconds. The video may or may not have been posted. » Ne pas relancer sans vérifier dans l’app TikTok.",
+  "instagram": "publie à 18h26 (media 18172055725488788)"
+ },
+ {
+  "id": "2027-01-01-3",
+  "date": "2027-01-01",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "21h22",
+  "fichier": "carrousels/2027-01-01-3",
+  "titre": "Terminale 2027 : toutes tes dates",
+  "description": "Terminale 2027 : toutes tes dates, de Parcoursup aux résultats du bac 📅 #terminale #bac2027 #parcoursup #lycee #bac",
+  "commentaire": "Laquelle te stresse le plus ? 👇 Enregistre la dernière page 📌 (Bac général et techno, dates de métropole.)",
+  "musique": "MONTAGEM ZORA (Slowed) (WUYS, KIT) ; secours : MONTAGEM COLAR (DJ FKU, KADXIRO)",
+  "note_musique": "Dans une playlist phonk tenue par ALLSOUND SOCIETY, mise à jour en décembre 2026 (celles de janvier 2027 ne s'ouvraient pas). Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://www.education.gouv.fr/reussir-au-lycee/baccalaureat-brevet-cap-parcoursup-le-calendrier-2027-341384",
+   "https://eduscol.education.gouv.fr/5697/dates-des-examens-2027",
+   "https://www.education.gouv.fr/bo/2026/Special2/MENE2622686N"
+  ],
+  "hypothese": "Jour de l'an + page à garder (les 4 dates médecine : 18 favoris) : viser plus de 9 s de lecture et 10 favoris"
+ },
+ {
+  "id": "2027-01-02-1",
+  "date": "2027-01-02",
+  "type": "carrousel",
+  "statut": "remis",
+  "creneau": "12h22",
+  "fichier": "carrousels/2027-01-02-1",
+  "titre": "Tu veux être kiné ? 3 377 candidats pour 50 places",
+  "description": "Tu veux être kiné ? Ce que Parcoursup ne te dit pas tout de suite 🦵 #parcoursup #kine #terminale #bac2027 #etudesdesante",
+  "commentaire": "Tu vises quelle ville ? 👇 (Chiffres 2026 des fiches Parcoursup. Les règles kiné de 2027 ne sont pas toutes publiées : vérifie chaque fiche.)",
+  "musique": "MONTAGEM VANDELA - Slowed (Rushex, YAQUP DURAN, MONTAGEM) ; secours : FUNK ZANIRA (prodkesm, TESSAI, DJ FKU)",
+  "note_musique": "Nos 16 et 32 d'une playlist phonk tenue par ALLSOUND SOCIETY, intitulée « 2026, updated December » (les playlists de janvier 2027 n'affichent pas leurs titres). Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://www.onisep.fr/formation/les-principaux-domaines-de-formation/les-etudes-de-sante/les-voies-d-acces-aux-etudes-de-kinesitherapie",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=31968",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=10924",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=36436",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=2519",
+   "https://www.chu-amiens.fr/etudiants/apres-las-pass-staps/ifmk-institut-de-formation-en-masso-kinesitherapie/",
+   "https://www.letudiant.fr/etudes/medecine-sante/classement-redoublement-disciplines-les-contours-de-la-licence-portail-sante-precises.html",
+   "https://www.cidj.com/s-orienter/apres-le-bac/etudes-de-kine-la-licence-portail-sante-pourrait-devenir-la-seule-voie-d-acces-des-2027",
+   "https://www.prepa-cpcm.com/2026/12/11/kine-licence-portail-sante/"
+  ],
+  "note": "Fin des voies STAPS et biologie : prévue d'ici 2029 (L'Étudiant 24/11) ou en 2029-2030 (projet de texte, CIDJ 16/12), texte publié non trouvé, d'où « devrait ». Les 20 et 5 places de Montpellier sont écrites sur sa fiche, sans année.",
+  "hypothese": "Répond à 2 questions posées en commentaire sous « 8 métiers de la santé » (6 738 vues) : viser plus de 1 000 vues et 15 favoris à 16 h"
+ },
+ {
+  "id": "2027-01-02-2",
+  "date": "2027-01-02",
+  "creneau": "18h22",
+  "type": "video",
+  "fichier": "videos/2027-01-02-2.mp4",
+  "titre": "Ton cerveau est encore en vacances",
+  "description": "Lundi 8 h, interro, et ton cerveau est encore à la piscine 🧠🏖️ #rentree #lycee #etudiant #bac2027 #humour",
+  "commentaire": "Ton cerveau, il a gardé quoi à la place du cours ? 👇 Envoie à celui qui a interro lundi 💀",
+  "sources": [],
+  "note": "Remplace « Lundi, ton corps sera à New York » (gardé dans videos/2027-01-02-reserve.mp4) à la demande de l'utilisateur, le 02/01.",
+  "hypothese": "Nouveau format : sketch à 2 voix, pub intégrée à la blague, appel à s'abonner. Viser plus de 27 % des gens encore là à 3 s, 5 s de durée moyenne et au moins 1 abonné",
+  "statut": "pret"
+ },
+ {
+  "id": "2027-01-02-3",
+  "date": "2027-01-02",
+  "type": "carrousel",
+  "statut": "pret",
+  "creneau": "21h22",
+  "fichier": "carrousels/2027-01-02-3",
+  "titre": "Ici, on se fiche presque de tes notes (10 %)",
+  "description": "Ici, tes notes comptent pour 10 % seulement 👀 Le barème de chaque école est écrit sur Parcoursup. #parcoursup #terminale #bac2027 #orientation #infirmier",
+  "commentaire": "Ton vœu n°1, c'est combien pour les notes ? 👇 Va voir la fiche, ligne « critères d'analyse ». (Grilles utilisées en 2026, elles peuvent changer.)",
+  "musique": "MONTAGEM ARCALIS - Slowed (ALTERSEREN, LeoTHM, Clayzn) ; secours : KARVENORA - Slowed (Rushex, MONTAGEM)",
+  "note_musique": "Nos 37 et 22 d'une playlist phonk tenue par ALLSOUND SOCIETY, intitulée « 2026, updated December » (les playlists de janvier 2027 n'affichent pas leurs titres). Dates de sortie, paroles et présence dans TikTok non vérifiées, titres non écoutés.",
+  "sources": [
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=55604",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23942",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23141",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23384",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23242",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=23177",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=11076",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=2519",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=24866",
+   "https://dossier.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=4465",
+   "https://dossierappel.parcoursup.fr/Candidats/public/fiches/afficherFicheFormation?g_ta_cod=10924"
+  ],
+  "note": "Pourcentages lus sur chaque fiche Parcoursup. Nanterre et BUT TC Bordeaux : copies d'octobre 2026, même grille 2026. Saint-Omer : grille de l'IFSI du CH de Saint-Omer. Refait le 02/01 après-midi : style fluo, couverture à question ouverte, 7 pages. Bordeaux, Saint-Omer, Rennes, Strasbourg et Montpellier revérifiés sur leur fiche.",
+  "hypothese": "Croise les 2 meilleurs sujets (santé et « ce que les écoles voient », 3 906 vues) avec des chiffres officiels : viser plus de 15 s de lecture et 10 favoris à 8 h ; 1er essai du style fluo et de l'appel à s'abonner : viser 3 abonnés pour 1 000 vues"
+ }
+]

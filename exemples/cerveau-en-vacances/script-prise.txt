@@ -1,0 +1,13 @@
+VOIX: Puck
+TON: Sketch de dessin animé français, deux personnages. Débit rapide, vrai jeu d'acteur comique, articulation parfaite, aucun temps mort. Jamais publicitaire, jamais robotique.
+
+Allô, cerveau ? Y a interro ! Envoie le cours de maths, VITE ! || lycéen en panique totale, souffle court || 0.1 || Puck || Élève
+Ah non. Moi, je suis en vacances. Rappelle lundi. || hyper détendu, au bord de la piscine, voix traînante et nonchalante || 0.12 || Charon || Cerveau
+ON EST LUNDI ! || il hurle, désespéré || 0.3 || Puck || Élève
+Oh oh. Attends, je cherche… J'ai trois cents chansons, et toutes tes hontes de sixième. || réveillé d'un coup, il fouille vite, puis tout fier || 0.1 || Charon || Cerveau
+Mais le COURS ! T'as mis où, le COURS ?! || au bord des larmes, il s'étrangle || 0.1 || Puck || Élève
+Tu l'as lu une fois. À minuit. Devant une série. Poubelle ! || froid comme un juge, puis « poubelle » très sec || 0.2 || Charon || Cerveau
+Demande à Aliksô. Lui, il range tes cours, et il te fait des quiz. || blasé, il refile le tuyau || 0.1 || Charon || Cerveau
+Attends… tu t'es trouvé un REMPLAÇANT ?! || choqué, trahi || 0.1 || Puck || Élève
+Un stagiaire. Il bosse mieux que moi. || murmure gêné, pince-sans-rire || 0.2 || Charon || Cerveau
+Abonne-toi, sinon… je repars en vacances ! || menace rigolarde, face caméra || 0.3 || Charon || Cerveau
