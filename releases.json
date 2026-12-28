@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-28T10:29:05.281Z",
+ "generatedAt": "2026-12-28T10:39:57.035Z",
  "version": "1.72.0",
  "date": "2026-12-28T10:29:01Z",
- "notes": "Nouveautés 1.72.0 — Une nouvelle connexion, et un mot de passe simple à changer\n\n\n- **Un nouvel écran de connexion.** Connexion, création de compte et confirmation de l’adresse sont redessinées, sur ordinateur et sur téléphone, en clair et en sombre.\n- **Mot de passe oublié ?** Saisissez votre adresse, ouvrez l’e-mail reçu, choisissez un nouveau mot de passe : la page est maintenant celle d’Alixo, sur alixoapp.com.\n- **Changer son mot de passe.** Un bouton dans **Paramètres › Compte**. Compte Google ? Vous pouvez aussi ajouter un mot de passe.\n- **Mieux reconnu par votre navigateur.** Le mot de passe se choisit sur alixoapp.com : c’est sous ce nom que votre téléphone ou votre navigateur propose de l’enregistrer. Si une ancienne entrée « firebaseapp.com » existe, vous pouvez la supprimer une fois la nouvelle enregistrée.\n- **Un mot de passe plus solide.** 10 caractères au moins, avec une lettre et un chiffre, pour les nouveaux mots de passe ; les plus courants sont refusés. Les comptes existants se connectent comme avant.\n- Côté technique : `app/compte.html`, `app/js/compte.js`, `app/js/connexion.js`, `app/js/motdepasse.js`, `app/js/mdpchamp.js` ; `/.well-known/change-password` ; tests `scripts/connexion-test.js` et `scripts/motdepasse-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.72.0\n\n\n\nLa version Mac 1.72.0 arrive un peu après.",
+ "notes": "Nouveautés 1.72.0 — Une nouvelle connexion, et un mot de passe simple à changer\n\n\n- **Un nouvel écran de connexion.** Connexion, création de compte et confirmation de l’adresse sont redessinées, sur ordinateur et sur téléphone, en clair et en sombre.\n- **Mot de passe oublié ?** Saisissez votre adresse, ouvrez l’e-mail reçu, choisissez un nouveau mot de passe : la page est maintenant celle d’Alixo, sur alixoapp.com.\n- **Changer son mot de passe.** Un bouton dans **Paramètres › Compte**. Compte Google ? Vous pouvez aussi ajouter un mot de passe.\n- **Mieux reconnu par votre navigateur.** Le mot de passe se choisit sur alixoapp.com : c’est sous ce nom que votre téléphone ou votre navigateur propose de l’enregistrer. Si une ancienne entrée « firebaseapp.com » existe, vous pouvez la supprimer une fois la nouvelle enregistrée.\n- **Un mot de passe plus solide.** 10 caractères au moins, avec une lettre et un chiffre, pour les nouveaux mots de passe ; les plus courants sont refusés. Les comptes existants se connectent comme avant.\n- Côté technique : `app/compte.html`, `app/js/compte.js`, `app/js/connexion.js`, `app/js/motdepasse.js`, `app/js/mdpchamp.js` ; `/.well-known/change-password` ; tests `scripts/connexion-test.js` et `scripts/motdepasse-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.72.0",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
@@ -17,19 +17,19 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.72.0/Alixo-Mac.dmg",
-   "size": 210409845
+   "size": 210753190
   },
   "macZip": {
-   "name": "Alixo-1.71.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.72.0/Alixo-1.71.0-mac.zip",
-   "size": 202807008
+   "name": "Alixo-1.72.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.72.0/Alixo-1.72.0-mac.zip",
+   "size": 203139759
   }
  },
  "history": [
   {
    "version": "1.72.0",
    "date": "2026-12-28T10:29:01Z",
-   "notes": "Nouveautés 1.72.0 — Une nouvelle connexion, et un mot de passe simple à changer\n\n\n- **Un nouvel écran de connexion.** Connexion, création de compte et confirmation de l’adresse sont redessinées, sur ordinateur et sur téléphone, en clair et en sombre.\n- **Mot de passe oublié ?** Saisissez votre adresse, ouvrez l’e-mail reçu, choisissez un nouveau mot de passe : la page est maintenant celle d’Alixo, sur alixoapp.com.\n- **Changer son mot de passe.** Un bouton dans **Paramètres › Compte**. Compte Google ? Vous pouvez aussi ajouter un mot de passe.\n- **Mieux reconnu par votre navigateur.** Le mot de passe se choisit sur alixoapp.com : c’est sous ce nom que votre téléphone ou votre navigateur propose de l’enregistrer. Si une ancienne entrée « firebaseapp.com » existe, vous pouvez la supprimer une fois la nouvelle enregistrée.\n- **Un mot de passe plus solide.** 10 caractères au moins, avec une lettre et un chiffre, pour les nouveaux mots de passe ; les plus courants sont refusés. Les comptes existants se connectent comme avant.\n- Côté technique : `app/compte.html`, `app/js/compte.js`, `app/js/connexion.js`, `app/js/motdepasse.js`, `app/js/mdpchamp.js` ; `/.well-known/change-password` ; tests `scripts/connexion-test.js` et `scripts/motdepasse-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.72.0\n\n\n\nLa version Mac 1.72.0 arrive un peu après."
+   "notes": "Nouveautés 1.72.0 — Une nouvelle connexion, et un mot de passe simple à changer\n\n\n- **Un nouvel écran de connexion.** Connexion, création de compte et confirmation de l’adresse sont redessinées, sur ordinateur et sur téléphone, en clair et en sombre.\n- **Mot de passe oublié ?** Saisissez votre adresse, ouvrez l’e-mail reçu, choisissez un nouveau mot de passe : la page est maintenant celle d’Alixo, sur alixoapp.com.\n- **Changer son mot de passe.** Un bouton dans **Paramètres › Compte**. Compte Google ? Vous pouvez aussi ajouter un mot de passe.\n- **Mieux reconnu par votre navigateur.** Le mot de passe se choisit sur alixoapp.com : c’est sous ce nom que votre téléphone ou votre navigateur propose de l’enregistrer. Si une ancienne entrée « firebaseapp.com » existe, vous pouvez la supprimer une fois la nouvelle enregistrée.\n- **Un mot de passe plus solide.** 10 caractères au moins, avec une lettre et un chiffre, pour les nouveaux mots de passe ; les plus courants sont refusés. Les comptes existants se connectent comme avant.\n- Côté technique : `app/compte.html`, `app/js/compte.js`, `app/js/connexion.js`, `app/js/motdepasse.js`, `app/js/mdpchamp.js` ; `/.well-known/change-password` ; tests `scripts/connexion-test.js` et `scripts/motdepasse-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.72.0"
   },
   {
    "version": "1.71.0",
