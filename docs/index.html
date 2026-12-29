@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alixo — Cockpit d'amphi</title>
 <!-- « ?login » (site vitrine) : écran de connexion seul, sans attendre l'application (js/porte.js). AVANT les feuilles de style : un script intégré placé après elles attend qu'elles soient toutes chargées --><script>(function(){try{var q=location.search,p=new URLSearchParams(q);if(!p.has('login')||!/^https?:$/.test(location.protocol)||window.alixoDesktop||!navigator.onLine||/^[A-Za-z0-9]{20}$/.test(p.get('join')||'')||localStorage.getItem('alixo.wipe')!==null)return;var s=null;try{s=JSON.parse(localStorage.getItem('alixo.session.v1'));}catch(e){}if(s&&s.uid)return;location.replace('connexion.html'+q+(/\/mobile(\.html)?$/.test(location.pathname)&&!p.has('tel')?'&tel=1':'')+location.hash);}catch(e){}})();</script>
-<link rel="stylesheet" href="styles.css?v=badbdef1db">
+<link rel="stylesheet" href="styles.css?v=dac295ff9b">
 <link rel="stylesheet" href="popups.css?v=1ba7143709">
-<link rel="stylesheet" href="plusoffer.css?v=07391f26c8">
+<link rel="stylesheet" href="plusoffer.css?v=1d2e8aef6f">
 <link rel="stylesheet" href="quiz.css?v=329c9fedc2">
 <link rel="stylesheet" href="aiquiz.css?v=82940e5c22">
 <link rel="stylesheet" href="quizedit.css?v=272c326b6b">
-<link rel="stylesheet" href="coco.css?v=02ea85d5df">
+<link rel="stylesheet" href="coco.css?v=536072d8e5">
 <link rel="stylesheet" href="aifiche.css?v=42ea691e0d">
 <link rel="stylesheet" href="whatsnew.css?v=a14d9738e9">
 <link rel="stylesheet" href="docedit.css?v=6ace9475ed">
@@ -339,7 +339,7 @@
       <div class="coco-quote" id="coco-quote" role="group" aria-label="Passage sélectionné" hidden><span class="coco-qt"></span><small class="coco-qc" hidden>Passage trop long : seul le début est cité.</small><button type="button" class="coco-qx" title="Retirer le passage" aria-label="Retirer le passage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <span class="sr-only" id="coco-quote-desc"></span>
       <textarea class="coco-input" rows="1" placeholder="Pose ta question…" aria-label="Question pour Coco" aria-describedby="coco-hello" enterkeyhint="send"></textarea>
-      <button type="submit" class="coco-send">Envoyer</button>
+      <button type="submit" class="coco-send" aria-describedby="coco-free">Envoyer</button>
     </div>
     <div class="coco-under"><p class="coco-privacy">AlixoAI répond sur cet ordinateur : dans ce mode, rien n’est envoyé à un service d’IA. L’IA peut se tromper : vérifie ses réponses. <a href="https://alixoapp.com/confidentialite.html#alixoai" target="_blank" rel="noopener">En savoir plus</a></p><span class="coco-keys"><kbd>Entrée</kbd> envoyer · <kbd>Maj+Entrée</kbd> retour à la ligne</span></div>
   </form>
@@ -388,7 +388,7 @@
   <span class="tb-hint" title="Les blocs (titres, encadrés, fiches, formules, graphiques, tableaux, images, dessins) s’insèrent avec « / » sur une ligne vide">/ blocs</span>
   <span class="tb-sep"></span>
   <button data-act="ai"      title="Corriger l’orthographe et la grammaire avec l’IA (F7)"><svg viewBox="0 0 24 24"><path d="m4 15 4.5-9 4.5 9M5.5 12h6"/><path d="m14 15 2.2 2.2L21 12.5"/><path d="M18.5 3.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z"/></svg></button>
-  <button data-act="quizia"  class="tb-plus" title="Alixo AI (F8) : Coco répond à tes questions sur cette séance, et crée quiz et fiches de révision (Alixo+)"><svg viewBox="0 0 24 24"><path d="M9.5 5.5h-3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/><path d="M8 11h4M8 15h7"/><path d="m16.5 2.5 1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z"/></svg></button>
+  <button data-act="quizia"  class="tb-plus" title="Alixo AI (F8) : Coco répond à tes questions sur cette séance, et crée quiz et fiches de révision"><svg viewBox="0 0 24 24"><path d="M9.5 5.5h-3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/><path d="M8 11h4M8 15h7"/><path d="m16.5 2.5 1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z"/></svg></button>
   <button data-act="ti"      title="Calculatrices : TI-83 Premium CE et fx-92 Collège (émulateurs en ligne)"><span class="tt" style="font-style:normal">TI</span></button>
   <button data-act="dict"    title="Dictionnaire des définitions de tous les cours (Ctrl+Maj+D)"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21a2 2 0 0 1 2-2h14M9 7h7M9 11h5"/></svg></button>
   <button data-act="timer"   title="Chronomètre et compte à rebours (Ctrl+Maj+T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/></svg></button>
@@ -452,6 +452,7 @@
 <div id="complete-ghost" hidden aria-hidden="true"></div>
 <div id="complete-live" class="sr-live" role="status" aria-live="polite" aria-atomic="true"></div>
 
+<div id="ai-live" class="sr-only" role="status"></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- Sommaire généré à l'export PDF -->
@@ -482,17 +483,17 @@
 <script src="js/charts.js?v=57f9be918d"></script>
 <script src="js/lexique.js?v=600513a404"></script>
 <script src="js/aiengine.js?v=55509876dc"></script>
-<script src="js/aicloud.js?v=5898f87ddf"></script>
-<script src="js/alixoai.js?v=e38148a392"></script>
+<script src="js/aicloud.js?v=b8e849a277"></script>
+<script src="js/alixoai.js?v=51b77fedc8"></script>
 <script src="js/grammaire.js?v=73a8539784"></script>
 <script src="js/dico.js?v=daef10b99a"></script>
-<script src="js/corr.js?v=4b77c62829"></script>
+<script src="js/corr.js?v=ee0ab1f9ad"></script>
 <script src="js/zoom.js?v=82acac98bb"></script>
 <script src="js/timeline.js?v=13e2424ee0"></script>
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=9f3baba273"></script>
-<script src="js/app.js?v=61a8a15f2d"></script>
+<script src="js/app.js?v=46481bf9a0"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
 <script src="js/folderedit.js?v=5373146a00"></script>
 <script src="js/textstyles.js?v=ffe404d031"></script>
@@ -515,14 +516,14 @@
 <script src="js/odt.js?v=2500d61bd1"></script>
 <script src="js/pdf-write.js?v=57c5220468"></script>
 <script src="js/pdf-annot.js?v=38ef6c9715"></script>
-<script src="js/pdfview.js?v=043727c1fd"></script>
-<script src="js/aiquiz.js?v=48a82e61b2"></script>
-<script src="js/aifiche.js?v=1f7e7465ab"></script>
+<script src="js/pdfview.js?v=e494bfe6ae"></script>
+<script src="js/aiquiz.js?v=eaf08ceb65"></script>
+<script src="js/aifiche.js?v=719432d3e8"></script>
 <script src="js/coco-exemples.js?v=b4f9f60b3c"></script>
-<script src="js/cocotools.js?v=498c6cbd90"></script>
+<script src="js/cocotools.js?v=549e300a31"></script>
 <script src="js/cocursors.js?v=d91586dcbf"></script>
-<script src="js/coco.js?v=4fce57398f"></script>
-<script src="js/pdf-ai.js?v=9e07ae742e"></script>
+<script src="js/coco.js?v=d7dd2360d4"></script>
+<script src="js/pdf-ai.js?v=2e46554802"></script>
 <script src="js/draw.js?v=fae5ee16be"></script>
 <script src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
 <script src="js/export.js?v=07ffa4e5ba"></script>
@@ -534,13 +535,13 @@
 <script src="js/workspace.js?v=1119a0bd05"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=8683aba159"></script>
+<script src="js/whatsnew-scenes.js?v=bcf9f4ef87"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
 <script src="js/ical.js?v=b53db967db"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
 <script src="js/stats.js?v=a685be5bef"></script>
 <script src="js/widgets.js?v=4224e1852e"></script>
-<script src="js/cloudconfig.js?v=7f873f4d0f"></script>
+<script src="js/cloudconfig.js?v=90d2fb556b"></script>
 <script src="js/mcp.js?v=45818e620a"></script>
 <script src="js/business.js?v=a0e12d6dd7"></script>
 <script src="js/bizchat.js?v=aae0a9fdf2"></script>
@@ -556,8 +557,8 @@
 <script src="js/explorer.js?v=d17ba5a71b"></script>
 <script src="js/ctxhold.js?v=21ae6baaf5"></script>
 <script src="js/artefacts.js?v=b659f2f275"></script>
-<script src="js/cococreate.js?v=3c33d101f9"></script>
+<script src="js/cococreate.js?v=c37c2e5c32"></script>
 <script src="js/guide.js?v=29d5286151"></script>
-<script src="js/pubs.js?v=c388a09cf1"></script>
+<script src="js/pubs.js?v=4124e72f32"></script>
 </body>
 </html>

@@ -597,7 +597,7 @@
     const base = on && cur.until ? +cur.until : Date.now();
     modal(`<h3>Alixo+ de ${esc(p.email || p.uid)}</h3>
       ${cur && cur.by === 'stripe' ? `<p class="muted"><b>Abonnement Stripe</b> (${esc(cur.note || '')}${cur.stripe && cur.stripe.status ? ', ' + esc(cur.stripe.status) : ''}) : il se gère dans <a href="https://dashboard.stripe.com/${cur.stripe && cur.stripe.subscriptionId ? 'subscriptions/' + esc(cur.stripe.subscriptionId) : 'subscriptions'}" target="_blank" rel="noopener">Stripe</a> (remboursement, résiliation). Une durée posée ici sera remplacée au prochain événement Stripe ; « Retirer » n’arrête pas le prélèvement.</p>` : ''}
-      <p class="muted">${on ? `Alixo+ est actif (${esc(planLabel(cur))}${cur.since ? ', depuis le ' + when(cur.since) : ''}). Une nouvelle durée <b>prolonge</b> à partir de la fin actuelle.` : 'Ouvre tous les thèmes, toutes les polices, l’IA, les tâches et le stockage au-delà de 3 Go sur ce compte, sur tous ses appareils, dès sa prochaine synchronisation.'}</p>
+      <p class="muted">${on ? `Alixo+ est actif (${esc(planLabel(cur))}${cur.since ? ', depuis le ' + when(cur.since) : ''}). Une nouvelle durée <b>prolonge</b> à partir de la fin actuelle.` : 'Ouvre tous les thèmes, l’IA, les tâches et le stockage au-delà de 1 Go sur ce compte, sur tous ses appareils, dès sa prochaine synchronisation.'}</p>
       <label class="field">Durée<select id="pl-dur"><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option><option value="0">Sans fin</option><option value="custom">Jusqu’à une date…</option></select></label>
       <label class="field" id="pl-until-w" hidden>Fin<input id="pl-until" type="date" value="${on && cur.until ? new Date(+cur.until).toISOString().slice(0, 10) : ''}"></label>
       <label class="field">Note (montrée à l’utilisateur)<input id="pl-note" maxlength="140" placeholder="Ex. Merci pour votre soutien !" value="${esc(cur ? cur.note || '' : '')}"></label>
@@ -783,6 +783,12 @@
       const ua = aiStamp(s.usersAt); const np = aiN(s.plusCount);
       stat('Comptes pris en compte', nf(aiN(s.users)), `${nf(np)} abonné${np > 1 ? 's' : ''} Alixo+ × 1,3 (marge de prudence) · ${ua ? `décompte du ${aiDayShort(ua)}, ${aiHm(ua)}${s.usersStale ? ' — périmé, valeur prudente appliquée' : ''}` : 'jamais compté : valeur prudente appliquée'}`, s.usersStale || !ua ? 'warn' : '');
       stat('Quota par compte', aiUsd(s.envelopeN) + ' / mois', `${aiUsd(s.dailyN)} par jour`);
+      /* part du plafond ouverte aux comptes gratuits : absente d'un Worker antérieur à l'offre gratuite */
+      if (typeof s.freeSpentN === 'number' && typeof s.freeCapN === 'number') {
+        const fp = aiPct(s.freeSpentN, s.freeCapN);
+        const fd = aiPct(s.freeDaySpentN, s.freeDayCapN), ft = Math.max(fp, fd);      // l'alerte suit la part la plus entamée, mois ou jour
+        stat('Comptes gratuits', aiUsd(s.freeSpentN), `${aiPctTxt(fp)} de leur part du mois (${aiUsd(s.freeCapN)}) · ${aiPctTxt(fd)} de celle du jour (${aiUsd(s.freeDayCapN)})`, ft >= 95 ? 'bad' : ft >= 80 ? 'warn' : '');
+      }
       const an = typeof s.usageAnomalies === 'number' ? s.usageAnomalies : typeof s.anomalies === 'number' ? s.anomalies : s.anomalies && typeof s.anomalies === 'object' ? aiN(s.anomalies.count !== undefined ? s.anomalies.count : s.anomalies.total) : aiN(s.anomalyCount);
       const pr = aiN(s.pendingReservations);
       stat('Anomalies', nf(aiN(an)), s.ledgerUnreadable === true ? 'registre illisible : service refusé par prudence' : pr ? `${nf(pr)} demande${pr > 1 ? 's' : ''} en cours` : 'aucune demande en cours', aiN(an) > 0 || s.ledgerUnreadable === true ? 'bad' : '');

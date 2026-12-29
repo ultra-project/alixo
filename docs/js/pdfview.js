@@ -46,7 +46,7 @@
       <div class="pdx-grp">${b("undo","Annuler",I.undo,"","Ctrl+Z")}${b("redo","Rétablir",I.redo,"","Ctrl+Y")}</div>
       <div class="pdx-acts">
         <button type="button" class="pdx-moreb" data-pd="more" aria-haspopup="menu" aria-label="Plus d’outils">${I.more}<span>Plus</span></button>
-        ${window.AlixoPdfAI?`<button type="button" class="pdx-aibtn" data-pd="ai" ${tip("Alixo AI : résumer, expliquer, traduire, quiz et fiche à partir de ce PDF (Alixo+)")}>${I.ai}<span>Alixo AI</span></button>`:""}
+        ${window.AlixoPdfAI?`<button type="button" class="pdx-aibtn" data-pd="ai" ${tip("Alixo AI : résumer, expliquer, traduire, quiz et fiche à partir de ce PDF")}>${I.ai}<span>Alixo AI</span></button>`:""}
         <button type="button" class="cta small pdx-save" data-pd="save" ${tip(my.readOnly?"Enregistrer une copie modifiable dans votre bibliothèque":"Enregistrer dans le PDF — les annotations deviennent partie du PDF","Ctrl+S")}>${I.save}<span>${my.readOnly?"Enregistrer une copie":"Enregistrer"}</span></button>
         ${b("download","Télécharger : PDF, page en image, texte",I.down,'aria-haspopup="menu"')}
         ${b("print","Imprimer",I.print,"","Ctrl+P")}

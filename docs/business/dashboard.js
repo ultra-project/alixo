@@ -317,15 +317,15 @@
   let bizSub = null, bizOffer = null, billingApi = '', oview = 'offres', period = 'yearly', unsubBiz = null, setupDraft = {}, busy = false;
   const subActive = () => !!(bizSub && GRANT.includes(bizSub.status));
   const PLUS_FEATURES = [
-    ['Intelligence artificielle', 'Correction, quiz et fiches de révision générés depuis les documents'],
-    ['Tous les thèmes et toutes les polices', 'Apparence de l’application et police des documents'],
+    ['Intelligence artificielle', 'Correction, quiz et fiches de révision, au-delà de 3 demandes par jour (sans limite sur l’ordinateur, avec un quota en ligne)'],
+    ['Tous les thèmes de couleurs', 'Apparence de l’application'],
     ['Fond d’écran des documents', 'Une image ou un dégradé derrière les pages'],
     ['Suppression du fond d’une image', 'Détourage automatique des photos insérées'],
     ['Thèmes signature des présentations', '12 thèmes supplémentaires avec motif de fond et forme signature'],
     ['Sans la mention « Fait avec Alixo »', 'Exports PDF, Word, pages web et mode présentation sans filigrane'],
     ['Widgets de bureau', 'Tâches, agenda et minuteur sur le bureau (version PC)'],
     ['Tâches et bilan de la semaine', 'À faire, échéances, statistiques d’écriture'],
-    ['Stockage au-delà de 3 Go', 'Fichiers, images et cours sans la limite du compte gratuit']
+    ['Stockage au-delà de 1 Go', 'Fichiers, images et cours sans la limite du compte gratuit']
   ];
   const BIZ_FEATURES = [
     ['users', '10 employés', 'des comptes créés avec votre code d’invitation, séparés des comptes personnels'],
