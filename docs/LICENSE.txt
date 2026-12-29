@@ -64,11 +64,12 @@ n'utilisez pas le Logiciel.
       transitent par ce même service et en sont effacés dès leur réception par
       Votre ordinateur.
    d) La correction pendant la frappe fonctionne sur votre appareil : aucune
-      phrase n'est transmise. Avec Alixo+, AlixoAI (relecture approfondie F7,
-      mise en forme, Coco, quiz et fiches de révision) fonctionne par défaut sur
-      votre ordinateur, dans la version PC (Windows, Mac) : dans ce mode, le
-      texte de vos cours n'est transmis à personne et aucune limite d'utilisation
-      n'est appliquée. Si Vous l'activez, AlixoAI fonctionne en ligne : le texte
+      phrase n'est transmise. AlixoAI (relecture approfondie F7, mise en forme,
+      Coco, quiz et fiches de révision) est comprise dans le compte gratuit à
+      raison de trois demandes par jour, et au-delà avec Alixo+. Elle fonctionne
+      par défaut sur votre ordinateur, dans la version PC (Windows, Mac) : dans ce
+      mode, le texte de vos cours n'est transmis à personne et, avec Alixo+,
+      aucune limite d'utilisation n'est appliquée. Si Vous l'activez, AlixoAI fonctionne en ligne : le texte
       nécessaire à chaque demande est alors transmis au serveur de l'Éditeur,
       hébergé par Cloudflare, Inc., puis à l'API Claude d'Anthropic, PBC
       (États-Unis ou autre pays où Anthropic exploite ses serveurs),
