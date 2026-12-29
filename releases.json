@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-29T17:39:10.399Z",
+ "generatedAt": "2026-12-29T17:46:54.224Z",
  "version": "1.78.0",
  "date": "2026-12-29T17:38:37Z",
  "notes": "Nouveautés 1.78.0 — Alixo IA, l’onglet pour discuter avec Coco\n\n\n- **Un nouvel onglet « Alixo IA »**, dans la barre de gauche (et en bas de l’écran sur téléphone) : une page entière pour discuter avec Coco, sans ouvrir de document. Demande une explication, un plan de révisions, ou fais-toi interroger.\n- **Joindre un cours** : choisis une de tes séances, et Coco répond à partir d’elle. Tu peux la retirer ou en changer à tout moment.\n- **Tes conversations sont gardées**, classées par date : reprends-les, renomme-les, supprime-les. Elles restent sur ton appareil seulement (30 au plus) et ne sont pas synchronisées.\n- **Garder une réponse** : copie-la, ou enregistre-la en séance dans ta bibliothèque. « Crée une fiche sur… » ouvre directement le document et l’écrit.\n- **Avec le compte gratuit**, l’onglet affiche les demandes qu’il te reste aujourd’hui.\n- **Corrigé** : une longue discussion avec Coco pouvait finir par une erreur ; ce n’est plus le cas.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.78.0",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.0/Alixo-Mac.dmg",
-   "size": 262247714
+   "size": 262374202
   },
   "macZip": {
-   "name": "Alixo-1.77.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.0/Alixo-1.77.0-mac.zip",
-   "size": 253277333
+   "name": "Alixo-1.78.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.0/Alixo-1.78.0-mac.zip",
+   "size": 253398249
   }
  },
  "history": [
