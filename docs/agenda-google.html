@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'none'; media-src 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Alixo — Google Agenda</title>
+<link rel="icon" href="logo.png">
+<!-- Retour de Google après « Google Agenda » dans la fenêtre « Calendriers » (js/agendas.js, 1.81). Aucun compte, aucun serveur :
+     la page remet la réponse à Alixo sur cet appareil (js/agenda-google.js), puis se ferme ou y revient. -->
+<style>
+  :root { --tint: #33658a; --bg: #f4f6f8; --ink: #1d2329; --ink2: #5b6570; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --tint: #6fa3cc; --bg: #14181d; --ink: #e8ecf0; --ink2: #a0abb6; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { box-sizing: border-box; width: 100%; max-width: 420px; padding: 24px; text-align: center; }
+  img { width: 48px; height: 48px; }
+  h1 { margin: 16px 0 8px; font-size: 22px; line-height: 1.25; }
+  p { margin: 0 0 20px; color: var(--ink2); }
+  a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tint); font-weight: 600; }
+</style>
+</head>
+<body>
+<main role="status">
+  <img src="logo.png" alt="">
+  <h1 id="ag-titre">Un instant…</h1>
+  <p id="ag-texte">Retour dans Alixo.</p>
+  <a id="ag-retour" href="index.html" hidden>Ouvrir Alixo</a>
+</main>
+<script src="js/agenda-google.js?v=ced421f6b5"></script>
+</body>
+</html>
