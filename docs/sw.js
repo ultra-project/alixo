@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = '759a40f46cf38609';
+const VERSION = '864934e276438bbe';
 const CORE = {
  "aiquiz.css": "82940e5c2219b550be88ba74fffc12eec8e0039675efd059d9dc476ce45ab87e",
  "alx.css": "1871503b68be8d08b14d1a11212d0ae001e13b76ba23637da09e7af5830085a8",
@@ -35,10 +35,10 @@ const CORE = {
  "imgtools.css": "bf8fced3258ea4ab949d43262cd37bae3b2772e57d5bdebc273f157036d51924",
  "js/aicloud.js": "a9256de5597462aeffa86ad1dbefbc6f98009a4ada94f9175723b1818f35e4f9",
  "js/aiengine.js": "55509876dc6a3b4ee42cb8f39691e4802b640fad95bc693ebc2f36904ce8f9ac",
- "js/aiquiz.js": "eaf08ceb6515abc4fe438662f46750ecdba4ff88eff5ab21a4ad9b766fa462b9",
+ "js/aiquiz.js": "012b2e17432521752e7cc380222c630cce5dc44c55ca9b712cd318b529d34e2b",
  "js/alixoai.js": "197bfd2e87ca280e8410a6acadc0598cbb673991a45ecb9e8ebfc5e2f3de561b",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "d4e31f763267d1bcbf198e85932ada816cf98d8683f24d0c50718d6259bb7962",
+ "js/app.js": "0aa245cbd5705abca32eb25d9be5064029a4a6768b1cc113b8beb229be966011",
  "js/artefacts.js": "b659f2f275f0546605641e8d8d7c0238238989358f8e4d3f7b3a70bfb61f8bb9",
  "js/auth.js": "ca53736871e00410306251d8677b0ec2aa745cfc478866ad59feb760e5f5af9e",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
@@ -73,7 +73,7 @@ const CORE = {
  "js/imagepick.js": "ae227eb428edde88d5d097fea10c08c62ec96deb04854d8493c9fd689dd30e39",
  "js/imgtools.js": "47841e247e836fe076c5099ebb6ce41be20a4ddc660a9ea9622336033be5c702",
  "js/inlineicon.js": "90c03ff783be924c25be2924a43b1240239aad99de00b84a34c3d308edf6e434",
- "js/lazy.js": "0e43486388fe7f0508f7424f9e310fbb84c021e92a9c8e192e28901cc720d9f2",
+ "js/lazy.js": "6339a5687358d685eb26472a488d034132729577c5d7c4b75ba83787ef1134b1",
  "js/math.js": "db1c396d527329d204c2c2c30ccc4582a0f7033783d703e155080f1ca8bbe9b4",
  "js/mcp.js": "45818e620a6f82cc5bfa765eb62471db293727cf76e1ca3f7c5f3edb292cd8bc",
  "js/mdpchamp.js": "18b0a92b91875decd33895f8af27cc534710e6db480a8ae16cbdb3e9b20d7245",
@@ -96,8 +96,8 @@ const CORE = {
  "js/pdfview.js": "e494bfe6ae498a5260999ac445b318919be60d5956127e06dbfef49d738b4b19",
  "js/photodrop.js": "2a23e4d93edaf26073aa9865b5a859402dcba08cb81013f90b165e67a8b2939a",
  "js/pwa.js": "e490718008eea36b32d3d9623ffbdcdf3555f84fc8b9f65cb847093f91efde9e",
- "js/quiz.js": "ff815fc3238182f28f815fa2a2c2833e3c4eaaa29ee79b946de6a9a5c2eee419",
- "js/quizcore.js": "2d6381978f9989fc8d6c3af059886072a56dbc9e3753f2bcca364fa25c64a75c",
+ "js/quiz.js": "d1b5bc37698eae1324fb028b5af7f98217c94ef816a2686084dde5ac676cbb4f",
+ "js/quizcore.js": "91b3106409b2e4f568bf3365a6407b36451c03f9b17a663af164ac77a3c9d9f8",
  "js/quizfx.js": "666221bb9b346c1d3823c196ad2191391e5fb38c385c5da6ca2c4d33eb39fb13",
  "js/sanitize.js": "9f3baba273abcb75111597ee84f70fe9294f04002e56f97be4257d232eda33a3",
  "js/scan.js": "a2c8d623c7c3e87084d347f42d6ca1b24fdf9cd28e1758173f17c217002b0d47",
@@ -123,7 +123,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "65e6fe5bb738ce11778840f5b808c59a6ab7164c3b22c80d8bbc70dbb083fbcf",
- "js/whatsnew-scenes.js": "c6b21a38670d42352a6d70d2639e5e9864958e3f2541cb466d50f2cc62412dc6",
+ "js/whatsnew-scenes.js": "81e63758f56a76b7ec21c684924688212e9169fdb31ac8beefe90e936b1b4b6a",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/workspace.js": "1119a0bd0596358fd8e9e31fa06e6541d68e41b99bcee7721721f37919dd62be",
  "js/xlsx.js": "1e65e52a9f8a8483eaf122fe698de7806e7661881a7cb60b35924f9dfe643d1d",
@@ -136,17 +136,17 @@ const CORE = {
  "mobile-reglages.css": "b91f3e99ba2c03b430058bcd3204f49cf5c06526b5ba4782e7b9a0abfbb55f32",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "5e4b0bc7c33cf18ac4eeb3a90b1df78cb3f2fd2bd322d578fd377c5e3dbbd231",
- "mobile.html": "a1a4a8b42387c747b9b4e132c3c51e7a5d9479d673b9e474705fc5b60d9ec6e0",
+ "mobile.html": "4a06ac5a8bc04a4e7cafb9b13c3e4c2b355f2e776b3964b46b83852971efe1d6",
  "modals.css": "784ecda9ea995abb6e671f59b017f1cc43e8c74c71fb189282576b11ba1733e0",
  "motdepasse.css": "6bef4e1828e66a1d7f053051f9ff50082bff0b46884d2209f656f5504e1f92b9",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
  "pdfview.css": "9bab1214ae3ee1d6dd1caf56feddcf5de2f3ea224a4601d60ba6bea943109dd7",
  "pwa.css": "8df691e3dfa3f1efd3cd5813578848fbe2b4bb3aefb33629bb8d29b1189ff822",
  "quiz.css": "329c9fedc2651f04e87b867baf329ee75581888ff7afcdcee3fd099d88b7249a",
- "quizedit.css": "272c326b6bd2a9f206f045d19182bc11a032a02a43f2270bf3abe8ffead90542",
+ "quizedit.css": "8a8cba4a4b69ecac15e87e60a797e1fb1465841ee784eb1a186252d1a3acf671",
  "shareview.css": "3503751085ecf8e738da2d561166b0d7b3117ae2436be91e2a1f61cfab5f2396",
  "slides.css": "8fb275466ec0a3abeec3f8c4d6665cc8f34986f6deb297dc86d62fc1f0f81894",
- "styles.css": "dac295ff9b919ada66aa9a5449a569683a424e0e273901e023cd78b92be09762",
+ "styles.css": "e2953027a7e41da5b4a1ab7079418f2c4ca4803dd2d936da0253b51561817e6a",
  "timeline.css": "4747094eeb7e2aa5864d37c8b59941c69faa3e2d8939014b6c9d543dbebc3806",
  "todo.css": "7b7f7cdc606009bac2d2fe4c5f4475785f927615c8f077da0d455754e43845c0",
  "whatsnew.css": "a14d9738e919a3bd7c19a9eb7e59222f487409c14ad538ff0cffd047df779b01",
@@ -180,6 +180,7 @@ const LAZY = {
  "js/lexique.js": "600513a4045502e4cbb462af776974ebf78758182da83c196f74806b394abe87",
  "js/pdfboot.mjs": "658a20fa17d6407c92cdf96271d41e96a482f97b60d42f77df4d6eaaf8ea153b",
  "js/pubs.js": "4124e72f3217d10d4fd028ad3cb1e7acb524268cb7ca78a1f64b00fe73d0fc2a",
+ "js/quizprint.js": "4a74cbe751a8e37ec590f30cf7967e603474a88c67714a5aed2fa7603024978d",
  "js/vendor/mammoth.browser.min.js": "e660d427ddb9aaf51cf4ca237512d0776141a58f0dfb0fd58b576721e8195e2b",
  "js/vendor/pdf-fonts/FoxitDingbats.pfb": "845c752392b6c914fb989c75a08b7792b88f542d2499042ef2889f8c814a16ed",
  "js/vendor/pdf-fonts/FoxitFixed.pfb": "b6c8fe53f134b8b6d4578cd2d544df4cee9624c4efa8d51a560fb40ea296101b",
@@ -204,7 +205,8 @@ const LAZY = {
  "logo-business.png": "55ea352d5e78d849b47abaa49a714b1ccb682450d1ff492b9b31259ddf2ed19e",
  "logo-plus-mail.png": "3c2b074ab48acff84aeeee558b64874a1650e6ef60971e0695bcfb1f17eb15e8",
  "logo.png": "1b72d982aba9d2bc580445561ac87ffff165b05a37b0cef0f265f35adaaa79bc",
- "pubs.css": "fdf810a1fc2515b4b4db7dbd80561e7ba3c06e05f7e1dc71d9624af4b6b79ef8"
+ "pubs.css": "fdf810a1fc2515b4b4db7dbd80561e7ba3c06e05f7e1dc71d9624af4b6b79ef8",
+ "quizprint.css": "7a94a928f5d1123dd8169963ebc64ef3c92959916ca656297a384546f93cc61b"
 };
 
 const PREFIX = 'alixo-tel-';
