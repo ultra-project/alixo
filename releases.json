@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-29T13:14:11.490Z",
- "version": "1.76.0",
- "date": "2026-12-29T13:12:33Z",
- "notes": "Nouveautés 1.76.0 — Des fenêtres plus claires\n\n\n- **Toutes les fenêtres changent de style** : coins arrondis, titres plus lisibles, moins de traits, une croix et des boutons plus faciles à viser. En clair, en sombre et avec tous les thèmes de couleurs.\n- **La fenêtre Alixo+ tient en un coup d’œil** (sur ordinateur) : trois avantages, le prix et un seul bouton, au lieu d’un long tableau à faire défiler. « Tout ce qui est inclus » montre la comparaison complète, une ligne par fonction. Le titre s’adapte à la fonction que tu voulais ouvrir.\n- **Les questions vont droit au but** : supprimer une séance, quitter un partage, se déconnecter… Une petite fenêtre, une phrase, deux boutons. Sur téléphone, elle s’ouvre en bas de l’écran. Elle passe aussi devant les Paramètres.\n- **Fermer un PDF modifié** : les trois choix sont l’un sous l’autre, avec ce que chacun change pour tes annotations.\n- **Nouveau dossier et Modifier le dossier** : le haut de la fenêtre montre la bannière et l’icône pendant que tu les choisis. Les icônes courantes sont là tout de suite ; « Toutes » ouvre la recherche et les catégories.\n- Côté technique : `app/popups.css` (style commun, `.po-ask`), `app/plusoffer.css` et `openPlusDialog` (`app/js/app.js`), `app/js/folderedit.js` ; tests `scripts/v1760-popups-test.js` et `scripts/v1761-alixoplus-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.76.0",
+ "generatedAt": "2026-12-29T16:32:59.607Z",
+ "version": "1.76.1",
+ "date": "2026-12-29T16:29:22Z",
+ "notes": "Nouveautés 1.76.1 — Coco écrit ton cours jusqu’au bout\n\n\n- **Créer avec l’IA ne s’arrête plus en route.** Pendant que Coco réfléchissait, taper une lettre, changer le titre ou quitter le cours annulait tout : la séance restait vide, et il fallait redemander dans la discussion. Coco écrit maintenant jusqu’au bout.\n- **Tu peux écrire en même temps.** Dans une séance, Coco attend que tu arrêtes de taper, puis ajoute son texte à la suite du tien. Un titre que tu as changé est gardé.\n- **Tu peux aller voir ailleurs.** Si tu quittes le cours, Coco te prévient quand c’est prêt. Rouvre-le et le contenu s’écrit. Garde Alixo ouvert en attendant.\n- **Plus de demandes comprises.** « Créer un cours sur… », « Préparer une fiche sur… » ou « Écris un quiz sur… » lancent bien la création depuis la discussion.\n- **Annuler garde ton texte.** Ce que tu as tapé avant que Coco commence à écrire reste en place.\n- Côté technique : `create`, `turn` et `matchCreate` dans `app/js/cocotools.js`, `app/js/coco.js`, `app/js/cococreate.js` ; test `scripts/v1762-coco-creation-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.76.1",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.0/Alixo-Setup.exe",
-   "size": 130526212
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Setup.exe",
+   "size": 130517067
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.0/Alixo-Portable.exe",
-   "size": 130149088
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Portable.exe",
+   "size": 130139946
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.0/Alixo-Mac.dmg",
-   "size": 262272344
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Mac.dmg",
+   "size": 262240241
   },
   "macZip": {
-   "name": "Alixo-1.76.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.0/Alixo-1.76.0-mac.zip",
-   "size": 253271636
+   "name": "Alixo-1.76.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-1.76.1-mac.zip",
+   "size": 253275031
   }
  },
  "history": [
+  {
+   "version": "1.76.1",
+   "date": "2026-12-29T16:29:22Z",
+   "notes": "Nouveautés 1.76.1 — Coco écrit ton cours jusqu’au bout\n\n\n- **Créer avec l’IA ne s’arrête plus en route.** Pendant que Coco réfléchissait, taper une lettre, changer le titre ou quitter le cours annulait tout : la séance restait vide, et il fallait redemander dans la discussion. Coco écrit maintenant jusqu’au bout.\n- **Tu peux écrire en même temps.** Dans une séance, Coco attend que tu arrêtes de taper, puis ajoute son texte à la suite du tien. Un titre que tu as changé est gardé.\n- **Tu peux aller voir ailleurs.** Si tu quittes le cours, Coco te prévient quand c’est prêt. Rouvre-le et le contenu s’écrit. Garde Alixo ouvert en attendant.\n- **Plus de demandes comprises.** « Créer un cours sur… », « Préparer une fiche sur… » ou « Écris un quiz sur… » lancent bien la création depuis la discussion.\n- **Annuler garde ton texte.** Ce que tu as tapé avant que Coco commence à écrire reste en place.\n- Côté technique : `create`, `turn` et `matchCreate` dans `app/js/cocotools.js`, `app/js/coco.js`, `app/js/cococreate.js` ; test `scripts/v1762-coco-creation-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.76.1"
+  },
   {
    "version": "1.76.0",
    "date": "2026-12-29T13:12:33Z",
@@ -220,11 +225,6 @@
    "version": "1.48.1",
    "date": "2026-11-02T22:11:34Z",
    "notes": "Nouveautés 1.48.1 — Partager et Télécharger rejoignent la barre d’outils\n\n\n- **La barre du haut ne parle plus du document.** Les boutons **Partager** et **Télécharger** quittent la barre supérieure, qui ne garde que ce qui concerne l’application (recherche, agenda, notifications, paramètres, apparence). Ils se trouvent maintenant **tout à droite de la barre d’outils** de la séance, avec les pastilles « qui a accès » quand elle est partagée — là où sont déjà les autres actions sur le document. Sur un écran étroit, ce groupe reste visible au bord droit, même si la barre défile.\n- **Le diaporama a son propre bouton Télécharger.** Dans la barre de la présentation, le petit bouton « .alx » laisse place à **Télécharger**, qui propose le fichier Alixo et le PDF — comme dans le tableur et la planche. Les documents Word et OpenDocument ouverts dans Alixo gardaient déjà leurs boutons Télécharger et Imprimer.\n- **Même mot, même menu partout.** Le libellé « Télécharger », son icône et son infobulle sont identiques dans la séance, le diaporama, le tableur, la planche et le quiz ; les formats sont annoncés dans l’ordre du menu (fichier Alixo, PDF, Word, page web).\n- Côté technique : `app/index.html`, `app/mobile.html`, `app/styles.css`, `app/docedit.css`, `app/js/app.js`, `app/js/slides.js`, `app/js/docedit.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.48.1"
-  },
-  {
-   "version": "1.48.0",
-   "date": "2026-10-31T17:39:59Z",
-   "notes": "Nouveautés 1.48.0 — De nouvelles icônes pour vos fichiers Alixo\n\n\n- **Chaque type de document a sa feuille.** Les fichiers Alixo enregistrés sur votre ordinateur (`.alx-docs`, `.alx-slide`, `.alx-sheet`, `.alx-quiz`, `.alx-planche`) portent de **nouvelles icônes** : une feuille au coin replié, en dégradé plein, avec le symbole du type — lignes de texte pour la **séance** (bleu), chevalet et camembert pour la **présentation** (orange), grille pour le **tableur** (vert), cases cochées pour le **quiz** (violet), deux cartes reliées pour la **planche** (rose). Sur le bureau, dans l’Explorateur ou le Finder, on reconnaît un document Alixo d’un coup d’œil, et on ne le confond plus avec l’application.\n- **La même icône dans le menu ⤓.** Quand vous téléchargez un document en « Fichier Alixo », le menu montre l’icône qu’il aura sur le bureau, un peu plus grande qu’avant pour qu’on en distingue le symbole.\n- Côté technique : les icônes sont dessinées en vectoriel (`build/file-icons-source/*.svg`) et rendues par `scripts/make-icon.js` en `.ico`, `.icns` et PNG (`app/img/fileicons/`) ; `app/styles.css`, `app/js/app.js`.\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.48.0"
   }
  ]
 }
