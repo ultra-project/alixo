@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = '6e313e0665c8b1a1';
+const VERSION = '2711231fe781d2a9';
 const CORE = {
  "aiquiz.css": "82940e5c2219b550be88ba74fffc12eec8e0039675efd059d9dc476ce45ab87e",
  "alx.css": "1871503b68be8d08b14d1a11212d0ae001e13b76ba23637da09e7af5830085a8",
@@ -38,7 +38,7 @@ const CORE = {
  "js/aiquiz.js": "48a82e61b2be734e337fddf6774663af9f3a00ed4d436e3726a4ac5a01fda9e6",
  "js/alixoai.js": "e38148a39227278a8e9c86310af20cfcc1357aac207c15a96e70919f42f55cdd",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "1cb501451fa124dfb72903e5fe58cb2ce47c98da7eae25959a5ec5e9c91195b1",
+ "js/app.js": "61a8a15f2d4223d04699c4c8ec261a07fc3bf0f804fe007783601f5938167dad",
  "js/artefacts.js": "b659f2f275f0546605641e8d8d7c0238238989358f8e4d3f7b3a70bfb61f8bb9",
  "js/auth.js": "ff4457ce0b1a09b57a5f73fb381d9747cd2edd0676e0522e4367a30c99cb62d6",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
@@ -47,9 +47,9 @@ const CORE = {
  "js/business.js": "a0e12d6dd763b895821a72d1ea5bc52d446b5931f7ad88803387b2ab3e93bc8c",
  "js/charts.js": "57f9be918d174f8e7c1fdb948c05f3fcab14150aeeb4c454ffcf8fbd3bc19f31",
  "js/cloudconfig.js": "7f873f4d0f9006b8d52366c76f5b31cccf84abf8095be36c63d0686e7df19193",
- "js/coco.js": "0a982d497647b7994541fdf675187062bd0a9aade5e683f57cf2456fc36648bf",
- "js/cococreate.js": "ca1afdedb91c114eede01061b13c5d329209038571fb3f06d221276b8e35611c",
- "js/cocotools.js": "3d9fb2c2694a2adfd063fa03db9636ba4b9c5fda2b8ad9ceaef9cb9c9264007b",
+ "js/coco.js": "4fce57398f7eb5b3fc049565998becf0c92718e3986261201ab03c5e412397d9",
+ "js/cococreate.js": "3c33d101f9d79c269464837e90232a486bbd179d9ee6641fda58d88ac0ddbd33",
+ "js/cocotools.js": "498c6cbd905328b897e402cadd467bba68d9fee5f121b4fd68dfec4b2ef5ffd7",
  "js/cocursors.js": "d91586dcbfda71695585b4426f7d705e946d0cbf83b2eed5697da093b682ecdb",
  "js/coedit.js": "1065e4c4721edb13461d70671b166f5bc0541e5f69ec71a20f3a0dc31d4334d3",
  "js/complete.js": "05a84650749c8d0fe45659073f1217d471d8be75c062cec09d59bb9cdc3cbe05",
@@ -104,7 +104,7 @@ const CORE = {
  "js/scan.js": "a2c8d623c7c3e87084d347f42d6ca1b24fdf9cd28e1758173f17c217002b0d47",
  "js/share.js": "c023eb19c78e6486908ba67d9f05c926d9f111ff7a2f6064d3f748b1e5b99967",
  "js/shareview.js": "d3a6ae8c7f9548caf2807eab780ce42c0e05a50a7f40f81d1adeafba0c160853",
- "js/sheets.js": "5099b832063feab58c249b2931a6f99b1e90c8023cdc9e0385b042fee3923896",
+ "js/sheets.js": "80f31f52dc70d1fd78067724b3abaafc15569c435e8d07ccb415586bf9d46428",
  "js/slides-bank.js": "ed2c57baaddb8b9bbe07ee5e05912014f61cf5210e36527b342eb68fecb701dc",
  "js/slides-fx.js": "10ac3df2bf249bc3b3c9ddbc1cef6ec1148817bec9c689dfbce47c1f862ed2fb",
  "js/slides-media.js": "f3377cc692d6d0d0d87a218d6b7df4b82cf94d19301ae786d84a9c0904a5c0c9",
@@ -124,7 +124,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "65e6fe5bb738ce11778840f5b808c59a6ab7164c3b22c80d8bbc70dbb083fbcf",
- "js/whatsnew-scenes.js": "8fda1a939d0b57ca1894165a0ea8a9e81e5d0f0d92ddeec97b025ac1f986a776",
+ "js/whatsnew-scenes.js": "8683aba1591907b077ddb6d8643d63dfff3a1365bf471b016b37c74a8ddf1408",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/workspace.js": "1119a0bd0596358fd8e9e31fa06e6541d68e41b99bcee7721721f37919dd62be",
  "js/xlsx.js": "1e65e52a9f8a8483eaf122fe698de7806e7661881a7cb60b35924f9dfe643d1d",
@@ -137,7 +137,7 @@ const CORE = {
  "mobile-reglages.css": "154c007fc57c331d67b2b5ea901f20353034562b79b5aad5a4f82ac95e3f753e",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "5e4b0bc7c33cf18ac4eeb3a90b1df78cb3f2fd2bd322d578fd377c5e3dbbd231",
- "mobile.html": "25b71333da772449f6ba9dd5a31ed91025477d87fb3f27b8b69eccf7aea9ca38",
+ "mobile.html": "74601cf34c7551abead2b16be1c3d2b629f51b101cf85876ad3bda5f0f455863",
  "modals.css": "784ecda9ea995abb6e671f59b017f1cc43e8c74c71fb189282576b11ba1733e0",
  "motdepasse.css": "6bef4e1828e66a1d7f053051f9ff50082bff0b46884d2209f656f5504e1f92b9",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
