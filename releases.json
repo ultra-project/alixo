@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-29T16:32:59.607Z",
- "version": "1.76.1",
- "date": "2026-12-29T16:29:22Z",
- "notes": "Nouveautés 1.76.1 — Coco écrit ton cours jusqu’au bout\n\n\n- **Créer avec l’IA ne s’arrête plus en route.** Pendant que Coco réfléchissait, taper une lettre, changer le titre ou quitter le cours annulait tout : la séance restait vide, et il fallait redemander dans la discussion. Coco écrit maintenant jusqu’au bout.\n- **Tu peux écrire en même temps.** Dans une séance, Coco attend que tu arrêtes de taper, puis ajoute son texte à la suite du tien. Un titre que tu as changé est gardé.\n- **Tu peux aller voir ailleurs.** Si tu quittes le cours, Coco te prévient quand c’est prêt. Rouvre-le et le contenu s’écrit. Garde Alixo ouvert en attendant.\n- **Plus de demandes comprises.** « Créer un cours sur… », « Préparer une fiche sur… » ou « Écris un quiz sur… » lancent bien la création depuis la discussion.\n- **Annuler garde ton texte.** Ce que tu as tapé avant que Coco commence à écrire reste en place.\n- Côté technique : `create`, `turn` et `matchCreate` dans `app/js/cocotools.js`, `app/js/coco.js`, `app/js/cococreate.js` ; test `scripts/v1762-coco-creation-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.76.1",
+ "generatedAt": "2026-12-29T17:08:29.772Z",
+ "version": "1.77.0",
+ "date": "2026-12-29T17:08:18Z",
+ "notes": "Nouveautés 1.77.0 — L’IA s’ouvre au compte gratuit\n\n\n- **3 demandes d’IA par jour, sans Alixo+** : une question à Coco, un quiz, une fiche de révision, une relecture (F7), une mise en forme, un document créé ou une question sur un PDF. Une demande compte pour une seule, même si l’IA s’y reprend à plusieurs fois pour lire tout ton cours.\n- **Le compte est affiché** là où tu utilises l’IA : « Encore 2 demandes d’IA aujourd’hui ». Quand il n’en reste plus, Alixo te dit à quelle heure elles reviennent. Ta question reste dans le champ : elle n’est pas perdue.\n- **Où ça marche** : dans l’application pour Windows et Mac, directement sur l’ordinateur, ou en ligne pour les comptes majeurs qui ont donné leur accord. Les 3 demandes valent pour les deux réunis. Un très long document demande parfois de choisir un passage. En ligne, la part gratuite peut être épuisée certains jours : Alixo te le dit. Pour aller au-delà, il y a Alixo+.\n- **Le stockage gratuit passe de 3 Go à 1 Go.** Rien n’est supprimé : si tu as plus de 1 Go, tu gardes tous tes cours et tous tes fichiers, tu peux les ouvrir, les modifier et les télécharger. Tant que tu es au-dessus, tu ne peux plus ajouter de fichiers ni d’images, importer un cours ni retoucher une image. Paramètres › Compte montre ce qui prend de la place.\n- **Avec Alixo+**, le stockage au-delà de 1 Go et l’IA au-delà de 3 demandes par jour restent inclus (sans limite sur l’ordinateur, avec un quota en ligne).\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.77.0",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Setup.exe",
-   "size": 130517067
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.77.0/Alixo-Setup.exe",
+   "size": 130506252
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Portable.exe",
-   "size": 130139946
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.77.0/Alixo-Portable.exe",
+   "size": 130129101
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-Mac.dmg",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.77.0/Alixo-Mac.dmg",
    "size": 262240241
   },
   "macZip": {
    "name": "Alixo-1.76.1-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.76.1/Alixo-1.76.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.77.0/Alixo-1.76.1-mac.zip",
    "size": 253275031
   }
  },
  "history": [
+  {
+   "version": "1.77.0",
+   "date": "2026-12-29T17:08:18Z",
+   "notes": "Nouveautés 1.77.0 — L’IA s’ouvre au compte gratuit\n\n\n- **3 demandes d’IA par jour, sans Alixo+** : une question à Coco, un quiz, une fiche de révision, une relecture (F7), une mise en forme, un document créé ou une question sur un PDF. Une demande compte pour une seule, même si l’IA s’y reprend à plusieurs fois pour lire tout ton cours.\n- **Le compte est affiché** là où tu utilises l’IA : « Encore 2 demandes d’IA aujourd’hui ». Quand il n’en reste plus, Alixo te dit à quelle heure elles reviennent. Ta question reste dans le champ : elle n’est pas perdue.\n- **Où ça marche** : dans l’application pour Windows et Mac, directement sur l’ordinateur, ou en ligne pour les comptes majeurs qui ont donné leur accord. Les 3 demandes valent pour les deux réunis. Un très long document demande parfois de choisir un passage. En ligne, la part gratuite peut être épuisée certains jours : Alixo te le dit. Pour aller au-delà, il y a Alixo+.\n- **Le stockage gratuit passe de 3 Go à 1 Go.** Rien n’est supprimé : si tu as plus de 1 Go, tu gardes tous tes cours et tous tes fichiers, tu peux les ouvrir, les modifier et les télécharger. Tant que tu es au-dessus, tu ne peux plus ajouter de fichiers ni d’images, importer un cours ni retoucher une image. Paramètres › Compte montre ce qui prend de la place.\n- **Avec Alixo+**, le stockage au-delà de 1 Go et l’IA au-delà de 3 demandes par jour restent inclus (sans limite sur l’ordinateur, avec un quota en ligne).\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.77.0"
+  },
   {
    "version": "1.76.1",
    "date": "2026-12-29T16:29:22Z",
@@ -220,11 +225,6 @@
    "version": "1.49.0",
    "date": "2026-11-03T16:03:31Z",
    "notes": "Nouveautés 1.49.0 — Alixo AI : Coco vous répond, à côté du cours\n\n\n- **Alixo AI s’ouvre à côté du cours, plus dans un onglet.** Le bouton **Alixo AI** de la barre d’outils (ou **F8**), depuis une séance, une présentation ou un tableur, ouvre un panneau sur la moitié droite de l’écran, comme le panneau Document qui affiche un PDF. Le cours reste visible et modifiable à gauche ; le panneau se redimensionne en tirant son bord, et se referme d’un clic. Il ne remplace rien : vos quiz et vos fiches sont toujours là, à portée de clic en haut du panneau.\n- **Coco, la mascotte, lit votre cours et répond à vos questions.** Le panneau est un chat : posez une question (« C’est quoi la différence entre interruption et suspension ? », « Résume-moi la partie 2 »), Coco répond en s’appuyant d’abord sur ce qui est écrit dans le document ouvert, phrase par phrase pendant qu’elle écrit, avec les mots importants en gras. Un bouton **Stop** interrompt une réponse ; chaque document garde sa conversation tant que l’application est ouverte. Comme le reste d’AlixoAI, tout se passe sur l’ordinateur : rien n’est envoyé à un service d’IA, sans limite d’utilisation (Alixo+, application Windows et Mac).\n- **Coco se cache derrière la zone de saisie.** Sa tête et ses mains dépassent du champ de message ; elle cligne des yeux, se redresse quand elle réfléchit et respecte le réglage « réduire les animations » du système.\n- **Quiz : en fenêtre, sans quitter le cours.** La carte **Quiz** en haut du panneau ouvre une fenêtre avec le paramétrage habituel (type de questions, nombre, niveau) ; la première question se joue pendant que les suivantes s’écrivent, Entrée passe à la suivante, Échap referme. Le score revient ensuite dans le fil du chat, avec **Rejouer** et **Nouveau quiz** ; « Enregistrer comme document Quiz » et « Imprimer / PDF » sont toujours là.\n- **Des fiches de révision bien plus belles.** La carte **Fiche de révision** produit une fiche visuelle en cartes de couleur, à la manière d’une fiche faite à la main : **À retenir !** (avec des cases à cocher pour s’auto-évaluer), **Les grandes idées**, **Définitions**, **Dates clés** (sur une frise), **Formules**, **Mots-clés** (en pastilles), **Astuce** et **Pièges**, chaque carte avec son icône et son mot-clé en gras. Les cartes apparaissent une à une pendant que Coco rédige. On peut ensuite l’**insérer à la fin de la séance** (titres, listes, encadrés Définition / À retenir, tableau des dates), en faire une **nouvelle séance**, la **copier** ou l’**imprimer en couleur**. En sombre, la fiche garde ses teintes sans éblouir.\n- **Prochaine étape** : Coco pourra proposer des modifications du cours (compléter une définition, corriger un passage) — le panneau est déjà prêt à accueillir ces actions.\n- Côté technique : nouveaux `app/js/coco.js` (panneau et chat), `app/js/aifiche.js` (fiche) et `app/coco.css` ; `app/js/alixoai.js` (tâche « chat », nouveau format de fiche), `app/js/aiquiz.js` (quiz en fenêtre), `app/js/app.js`, `app/js/slides.js`, `app/js/sheets.js`, `app/index.html`, `app/mobile.html`, `app/styles.css`, `app/quiz.css`, `app/mobile.css`, `app/img/coco.png` ; tests `scripts/v1490-coco-test.js` et `scripts/v1370-alixoai-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.49.0"
-  },
-  {
-   "version": "1.48.1",
-   "date": "2026-11-02T22:11:34Z",
-   "notes": "Nouveautés 1.48.1 — Partager et Télécharger rejoignent la barre d’outils\n\n\n- **La barre du haut ne parle plus du document.** Les boutons **Partager** et **Télécharger** quittent la barre supérieure, qui ne garde que ce qui concerne l’application (recherche, agenda, notifications, paramètres, apparence). Ils se trouvent maintenant **tout à droite de la barre d’outils** de la séance, avec les pastilles « qui a accès » quand elle est partagée — là où sont déjà les autres actions sur le document. Sur un écran étroit, ce groupe reste visible au bord droit, même si la barre défile.\n- **Le diaporama a son propre bouton Télécharger.** Dans la barre de la présentation, le petit bouton « .alx » laisse place à **Télécharger**, qui propose le fichier Alixo et le PDF — comme dans le tableur et la planche. Les documents Word et OpenDocument ouverts dans Alixo gardaient déjà leurs boutons Télécharger et Imprimer.\n- **Même mot, même menu partout.** Le libellé « Télécharger », son icône et son infobulle sont identiques dans la séance, le diaporama, le tableur, la planche et le quiz ; les formats sont annoncés dans l’ordre du menu (fichier Alixo, PDF, Word, page web).\n- Côté technique : `app/index.html`, `app/mobile.html`, `app/styles.css`, `app/docedit.css`, `app/js/app.js`, `app/js/slides.js`, `app/js/docedit.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.48.1"
   }
  ]
 }
