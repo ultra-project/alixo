@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alixo — Cockpit d'amphi</title>
 <!-- « ?login » (site vitrine) : écran de connexion seul, sans attendre l'application (js/porte.js). AVANT les feuilles de style : un script intégré placé après elles attend qu'elles soient toutes chargées --><script>(function(){try{var q=location.search,p=new URLSearchParams(q);if(!p.has('login')||!/^https?:$/.test(location.protocol)||window.alixoDesktop||!navigator.onLine||/^[A-Za-z0-9]{20}$/.test(p.get('join')||'')||localStorage.getItem('alixo.wipe')!==null)return;var s=null;try{s=JSON.parse(localStorage.getItem('alixo.session.v1'));}catch(e){}if(s&&s.uid)return;location.replace('connexion.html'+q+(/\/mobile(\.html)?$/.test(location.pathname)&&!p.has('tel')?'&tel=1':'')+location.hash);}catch(e){}})();</script>
-<link rel="stylesheet" href="styles.css?v=e7ed04c8ea">
+<link rel="stylesheet" href="styles.css?v=9cc37cfffd">
 <link rel="stylesheet" href="popups.css?v=1ba7143709">
 <link rel="stylesheet" href="plusoffer.css?v=1d2e8aef6f">
 <link rel="stylesheet" href="quiz.css?v=329c9fedc2">
@@ -478,7 +478,7 @@
 <script type="module" src="js/pdfboot.mjs"></script>
 <script src="js/mdpchamp.js?v=18b0a92b91"></script>
 <script src="js/connexion.js?v=5e29784333"></script>
-<script src="js/auth.js?v=db99cea81f"></script>
+<script src="js/auth.js?v=c3a17d3484"></script>
 <script src="js/motdepasse.js?v=7023b961dd"></script>
 <script src="js/icons.js?v=4b936fab26"></script>
 <script src="js/math.js?v=db1c396d52"></script>
@@ -499,7 +499,7 @@
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=badcdd25ed"></script>
-<script src="js/app.js?v=56f3fd4887"></script>
+<script src="js/app.js?v=fccf0e087f"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
 <script src="js/folderedit.js?v=5373146a00"></script>
 <script src="js/textstyles.js?v=ffe404d031"></script>
@@ -542,13 +542,14 @@
 <script src="js/workspace.js?v=1119a0bd05"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=f9f0201c06"></script>
+<script src="js/whatsnew-scenes.js?v=ca5aedd318"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
-<script src="js/ical.js?v=b53db967db"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script src="js/ical.js?v=9a5f4b9451"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script src="js/agendas.js?v=53263bd5ee"></script>   <!-- 1.81 : fenêtre « Calendriers » et connexion à Google Agenda — après ical.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
 <script src="js/stats.js?v=2459cf9cf0"></script>
 <script src="js/widgets.js?v=9a116e6151"></script>
-<script src="js/cloudconfig.js?v=90d2fb556b"></script>
+<script src="js/cloudconfig.js?v=4f2bc1ecc7"></script>
 <script src="js/mcp.js?v=45818e620a"></script>
 <script src="js/business.js?v=a0e12d6dd7"></script>
 <script src="js/bizchat.js?v=aae0a9fdf2"></script>

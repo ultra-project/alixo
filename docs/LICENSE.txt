@@ -44,7 +44,11 @@ n'utilisez pas le Logiciel.
       Le Logiciel contacte alors seulement : GitHub, à chaque démarrage, pour
       vérifier l'existence d'une nouvelle version et la télécharger ; au premier
       lancement, les serveurs de Google pour les dictionnaires du correcteur
-      orthographique intégré à Chromium ; et, si Vous ouvrez un lien de partage
+      orthographique intégré à Chromium ; si Vous ajoutez un calendrier par son
+      lien, le service qui le publie (Google Agenda, iCloud d'Apple ou Outlook de
+      Microsoft), au démarrage puis toutes les 30 minutes environ, pour en lire
+      les événements : ce service reçoit l'adresse IP de l'ordinateur ; et, si
+      Vous ouvrez un lien de partage
       Alixo, Firebase (Google), auprès duquel le Logiciel crée un identifiant
       anonyme, sans nom ni adresse e-mail, pour Vous permettre de consulter ce
       partage en lecture seule (voir la politique de confidentialité). Aucune
