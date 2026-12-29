@@ -1,0 +1,133 @@
+# Fabrique l'application Mac et la dépose dans la release Windows déjà publiée (même numéro de version).
+# Ce dépôt est public : les machines macOS y sont gratuites. Le code vient du dépôt privé, lu avec le secret
+# ALIXO_SRC_READ (jeton limité à ce dépôt, « Contents : Read-only »). Rien du code n'est déposé en artefact.
+# Reprend le job « mac » de release-windows.yml. Le commit à compiler est figé dans SRC_SHA.
+name: Application Mac 1.76.0
+
+on:
+  push:
+    branches: [claude/project-thread-6pw6yw]
+    paths: ['.github/workflows/mac.yml']
+
+permissions: {}
+
+concurrency:
+  group: application-mac
+  cancel-in-progress: false
+
+env:
+  SRC_SHA: 907af658fd51b2dae42aa0bf05d68faa263f340d
+  VERSION: 1.76.0
+
+jobs:
+  compiler:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ultra-project/alixo-src
+          ref: ${{ env.SRC_SHA }}
+          token: ${{ secrets.ALIXO_SRC_READ }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Vérifier la version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          a=$(node -p "(require('fs').readFileSync('app/js/app.js','utf8').match(/const ALIXO_VERSION = '([^']+)'/)||[])[1]")
+          [ "$v" = "$VERSION" ] && [ "$a" = "$VERSION" ] || { echo "::error::versions différentes : $v / $a"; exit 1; }
+      - run: npm ci --no-audit --no-fund
+        env:
+          NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true'
+      - name: Binaire llama.cpp pour les Mac Intel
+        run: |
+          v=$(node -p "require('./node_modules/node-llama-cpp/package.json').version")
+          lv=$(node -p "require('./package-lock.json').packages['node_modules/@node-llama-cpp/mac-x64'].version")
+          want=$(node -p "require('./package-lock.json').packages['node_modules/@node-llama-cpp/mac-x64'].integrity")
+          [ "$v" = "$lv" ] || { echo "::error::versions de node-llama-cpp différentes"; exit 1; }
+          d="$RUNNER_TEMP/mac-x64"; mkdir -p "$d"
+          tgz=$(npm pack "@node-llama-cpp/mac-x64@$v" --ignore-scripts --pack-destination "$d" --silent | tail -1)
+          got="sha512-$(openssl dgst -sha512 -binary "$d/$tgz" | base64 | tr -d '\n')"
+          [ "$got" = "$want" ] || { echo "::error::empreinte différente de package-lock.json"; exit 1; }
+          rm -rf node_modules/@node-llama-cpp/mac-x64 && mkdir -p node_modules/@node-llama-cpp/mac-x64
+          tar -xzf "$d/$tgz" --strip-components=1 -C node_modules/@node-llama-cpp/mac-x64
+          test -d node_modules/@node-llama-cpp/mac-arm64-metal/bins && test -d node_modules/@node-llama-cpp/mac-x64/bins
+      - name: Figer les modèles d'AlixoAI
+        run: node scripts/pin-models.js
+      - name: Compiler (signature ad hoc, sans publier)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run icon
+          node scripts/make-mobile.js
+          npx electron-builder --mac --publish never
+          node scripts/mac-min-os.js dist/latest-mac.yml   # macOS 13 minimum : les Mac plus anciens ne sont pas sollicités
+      - name: Contrôler le paquet (deux architectures, signatures)
+        run: |
+          app=$(ls -d dist/mac-universal/*.app | head -1)
+          u="$app/Contents/Resources/app.asar.unpacked/node_modules/@node-llama-cpp"
+          lipo "$app/Contents/MacOS/Alixo" -verify_arch x86_64 arm64
+          for f in "$u"/mac-arm64-metal/bins/*/llama-addon.node "$u"/mac-x64/bins/*/llama-addon.node; do lipo -info "$f"; done
+          codesign --verify --deep --strict "$app"
+          find "$u" \( -name '*.node' -o -name '*.dylib' \) -print0 | xargs -0 -n1 codesign --verify
+          grep -q "^version: $VERSION" dist/latest-mac.yml
+          grep -q "^minimumSystemVersion: 22.0.0" dist/latest-mac.yml
+          /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist"
+          ls -l dist
+      - name: Auto-test du moteur d'AlixoAI (non bloquant)
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          ALIXO_CI_SELFTEST: '1'
+        run: |
+          python3 scripts/make-test-gguf.py "$RUNNER_TEMP/alixo-test.gguf"
+          app=$(ls -d dist/mac-universal/*.app | head -1)
+          "$app/Contents/MacOS/Alixo" --selftest-llm --selftest-mode=cpu --selftest-model="$RUNNER_TEMP/alixo-test.gguf" --selftest-out="$RUNNER_TEMP/selftest.json"; code=$?
+          cat "$RUNNER_TEMP/selftest.json" || true
+          exit $code
+      # Installateurs seulement (ils seront publics de toute façon) : le job suivant, seul à pouvoir écrire, n'exécute pas de code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mac
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/Alixo-Mac.dmg
+            dist/Alixo-Mac.dmg.blockmap
+            dist/Alixo-*-mac.zip
+            dist/Alixo-*-mac.zip.blockmap
+            dist/latest-mac.yml
+
+  publier:
+    needs: compiler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mac
+          path: mac
+      - name: Déposer dans la release (latest-mac.yml en dernier)
+        run: |
+          cd mac; ls -l
+          [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = "false" ] || { echo "::error::release v$VERSION absente ou en brouillon"; exit 1; }
+          zip="Alixo-$VERSION-mac.zip"
+          want=$(sed -n 's/^sha512: //p' latest-mac.yml | tail -1)
+          got=$(openssl dgst -sha512 -binary "$zip" | base64 -w0)
+          [ "$want" = "$got" ] || { echo "::error::empreinte de $zip différente de latest-mac.yml"; exit 1; }
+          gh release upload "v$VERSION" "$zip" "$zip.blockmap" Alixo-Mac.dmg Alixo-Mac.dmg.blockmap --clobber
+          gh release upload "v$VERSION" latest-mac.yml --clobber
+          for a in $(gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -E '^Alixo-[0-9.]+-mac\.zip(\.blockmap)?$' | grep -v "^$zip"); do
+            gh release delete-asset "v$VERSION" "$a" -y
+          done
+          gh release view "v$VERSION" --json assets --jq '.assets[] | [.name, .size] | @tsv'
