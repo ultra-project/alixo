@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/api.js https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob: https:; connect-src 'self' https: wss: blob: data: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- Écran de connexion seul, ouvert par index.html et mobile.html quand l'adresse porte « ?login » : le même #authov que l'application
+     (js/auth.js), sans attendre le reste. js/porte.js mène ensuite à l'application. Ni script ni style en ligne. -->
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e6e8ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20233f" media="(prefers-color-scheme: dark)">
+<title>Connexion — Alixo</title>
+<link rel="icon" type="image/png" href="icons/logo-96.png">
+<!-- connexion-page.css en premier, comme styles.css dans l'application : les deux autres passent devant elle -->
+<link rel="stylesheet" href="connexion-page.css?v=64c930369f">
+<link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
+<link rel="stylesheet" href="connexion.css?v=5b70cbe3fb">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/coco.png" as="image">
+<link rel="preload" href="google-g.png" as="image">
+<link rel="preload" href="logo.png" as="image" media="not all and (max-width: 760px) and (pointer: coarse)">
+<link rel="preload" href="icons/icon-192.png" as="image" media="(max-width: 760px) and (pointer: coarse)">
+<!-- defer : téléchargés dès maintenant, exécutés après js/porte.js -->
+<script defer src="firebase-config.js?v=2366d3a04d"></script>
+<script defer src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
+<script defer src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
+<script defer src="js/mdpchamp.js?v=18b0a92b91"></script>
+<script defer src="js/connexion.js?v=5e29784333"></script>
+<script defer src="js/auth.js?v=968f6d13fd"></script>
+<script defer src="js/motdepasse.js?v=7023b961dd"></script>
+</head>
+<body>
+<!-- messages de js/porte.js ; aria-live : js/connexion.js ne rend pas la zone inerte -->
+<div id="porte-etat" role="status" aria-live="polite"></div>
+<script src="js/porte.js?v=7b7323456e"></script>
+<noscript><main class="cnxp-no mdp-ui"><h1 class="mdp-h">JavaScript est nécessaire</h1><p class="mdp-p">Activez-le dans votre navigateur, puis rechargez cette page pour vous connecter à Alixo.</p><p class="mdp-p">Besoin d’aide&nbsp;? <a href="mailto:contact@alixoapp.com">contact@alixoapp.com</a></p></main></noscript>
+</body>
+</html>

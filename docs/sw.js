@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = '1556c1935b675659';
+const VERSION = '362e616a22375e4b';
 const CORE = {
  "aiquiz.css": "4f3ba6fb8b427321b85ea46c51ff186b8c9fed27f3cd553db2253a601c2838e7",
  "alx.css": "1871503b68be8d08b14d1a11212d0ae001e13b76ba23637da09e7af5830085a8",
@@ -38,9 +38,9 @@ const CORE = {
  "js/aiquiz.js": "48a82e61b2be734e337fddf6774663af9f3a00ed4d436e3726a4ac5a01fda9e6",
  "js/alixoai.js": "e38148a39227278a8e9c86310af20cfcc1357aac207c15a96e70919f42f55cdd",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "26386d48b3f3a8fb7e73095cad6abbc3addbcef2b7f6aa61dec0a1554c679381",
+ "js/app.js": "04e2b85e9d4a734fe208feff738eb4dd9bce7ef595642c8c5b420d0982bdcfe8",
  "js/artefacts.js": "4618d60aaafd103d6e46d9dd31405e7ef2c55235baf03fb9b08822763a0695e1",
- "js/auth.js": "b55c42f4c0f721c17d980d4128c8077727bb1862406814181130bf1a35e179f0",
+ "js/auth.js": "968f6d13fda554ac9b903aff1cc969e234d2c73c7c30243ff52fa531d30c1442",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
  "js/blockpicker.js": "f1249398a3caefff27da673c2cd0c214183bc483f33523baf812b56f8635412a",
  "js/board.js": "07db31ef19fbe0458aab1c8d5cd8f78857749ab445723dd829dec0797551d73d",
@@ -124,7 +124,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "65e6fe5bb738ce11778840f5b808c59a6ab7164c3b22c80d8bbc70dbb083fbcf",
- "js/whatsnew-scenes.js": "3e723a0c6515b52a3bbed977a86c715beb678a78c2334f73044c71bbf8d3c836",
+ "js/whatsnew-scenes.js": "b8145e2b3cc8e16679bc627869885bb3bac5868c91c18e4675f3c403ad847bc8",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/workspace.js": "3ff4568591405f5d62813209e5952ff52d62e3e2755a8d5b502610ca36562f00",
  "js/xlsx.js": "1e65e52a9f8a8483eaf122fe698de7806e7661881a7cb60b35924f9dfe643d1d",
@@ -137,7 +137,7 @@ const CORE = {
  "mobile-reglages.css": "154c007fc57c331d67b2b5ea901f20353034562b79b5aad5a4f82ac95e3f753e",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "5e4b0bc7c33cf18ac4eeb3a90b1df78cb3f2fd2bd322d578fd377c5e3dbbd231",
- "mobile.html": "5ff8dfb79ada40c93cdf91acb76fe8d70c6a1c3e35b7ff8a9a1156fb26b6d56c",
+ "mobile.html": "af8b17752cf75bb26513d998726a98cec6a62846c3d3a2a6c3a09e824102a5ec",
  "modals.css": "784ecda9ea995abb6e671f59b017f1cc43e8c74c71fb189282576b11ba1733e0",
  "motdepasse.css": "6bef4e1828e66a1d7f053051f9ff50082bff0b46884d2209f656f5504e1f92b9",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
