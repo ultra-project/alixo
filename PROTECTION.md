@@ -7,6 +7,11 @@ alixoapp.com (site vitrine, documentation, pages système). Le site est héberg�
 objectifs chiffrés du § 1.1 sur le contenu éditorial (99,9 % des robots bloqués) ne peuvent pas être tenus : un
 site statique ne voit pas les user-agents et ne peut rien refuser.
 
+**Décision du 29/12/2026** : les robots d'IA, refusés partout jusque-là, accèdent aux seules pages de présentation
+(accueil, documentation, tarifs, versions, état des services, téléchargement). Tout le reste leur reste fermé par
+défaut : pages légales, contact, application, quiz, images, vidéos et toute nouvelle page. Rien ne change pour les
+visiteurs ni pour Google / Bing.
+
 ## 1. Audit des fuites (§ 2) — tableau signé
 
 | Donnée | Où elle apparaissait | Correction | État |
@@ -31,9 +36,9 @@ site statique ne voit pas les user-agents et ne peut rien refuser.
   l'identité de l'éditeur », texte normal (accessible aux lecteurs d'écran, RGAA) après une vérification sans
   cookie. Conseil du cahier des charges : une société de domiciliation ou une boîte postale professionnelle
   plutôt qu'une adresse personnelle ; un e-mail générique (`contact@alixoapp.com`, désormais servi par Alixo Mail).
-- Réserve de fouille de textes et de données (TDM, art. L. 122-5-3 CPI) : déclarée par `<meta name="tdm-reservation">`
-  sur toutes les pages, `/.well-known/tdmrep.json`, l'en-tête `TDM-Reservation: 1` (Worker) et à inscrire dans les
-  conditions d'utilisation (§ « Fouille de textes et de données » à ajouter à `conditions.html`, ancre `#tdm`).
+- Réserve de fouille de textes et de données (TDM, art. L. 122-5-3 CPI) : maintenue sur tout le site sauf le texte
+  des pages de présentation. Déclarée par `<meta name="tdm-reservation">` (0 ou 1 selon la page),
+  `/.well-known/tdmrep.json`, l'en-tête `TDM-Reservation` (Worker) et les conditions d'utilisation (`conditions.html#tdm`).
 - Les auteurs n'ont aucune obligation de publier leur nom : le site n'en publie aucun.
 
 ## 3. Exigences fonctionnelles de minimisation (§ 4)
@@ -55,13 +60,13 @@ site statique ne voit pas les user-agents et ne peut rien refuser.
 
 | ID | Réalisation | Couche |
 | --- | --- | --- |
-| T-01 | `robots.txt` : 70 user-agents IA interdits (liste ai-robots-txt, 10 oct. 2026) ; moteurs classiques autorisés (option A) | page ✅ |
-| T-02 | `meta tdm-reservation` sur 14 pages, `/.well-known/tdmrep.json`, en-tête `TDM-Reservation` (Worker) | page ✅ / réseau ⚠️ |
-| T-03 | `meta robots noai, noimageai` partout ; `X-Robots-Tag` (Worker) | page ✅ / réseau ⚠️ |
+| T-01 | `robots.txt` : 70 user-agents IA limités aux pages de présentation par liste blanche, `Disallow: /` pour le reste (29 déc. 2026 ; liste ai-robots-txt, 10 oct. 2026) ; moteurs classiques autorisés (option A) | page ✅ |
+| T-02 | `meta tdm-reservation` : 0 sur les 8 pages ouvertes, 1 ailleurs ; `/.well-known/tdmrep.json` (pages ouvertes d'abord, `/` réservé en dernier) ; en-tête `TDM-Reservation` selon la page (Worker) | page ✅ / réseau ⚠️ |
+| T-03 | `meta robots` : `nosnippet` sur CGV, CGU et confidentialité (pas d'extrait repris par l'IA de Google), `noimageai` sur les pages ouvertes, `noai, noimageai` ailleurs ; `X-Robots-Tag` identique (Worker) | page ✅ / réseau ⚠️ |
 | T-04 | option A retenue (Google / Bing autorisés) ; mentions légales et contact en `noindex, nofollow` et hors sitemap | ✅ |
-| T-05 | Cloudflare Bot Fight Mode + « Block AI bots » + AI Labyrinth : procédure `cloudflare/README.md` | ⚠️ à activer |
-| T-06 | règle WAF + Worker : 403 pour les user-agents IA et les clients génériques | ⚠️ à déployer |
-| T-07 | règle WAF + Worker : défi pour 15 ASN cloud / IA, sauf robots vérifiés | ⚠️ à déployer |
+| T-05 | Cloudflare Bot Fight Mode ; robots d'IA sur *Allow* et AI Labyrinth désactivé (ils fermeraient aussi les pages ouvertes) : procédure `cloudflare/README.md` | ⚠️ à activer |
+| T-06 | règle WAF + Worker : 403 pour les user-agents IA hors des pages ouvertes et de leurs fichiers, et pour les clients génériques partout | ⚠️ à déployer |
+| T-07 | règle WAF + Worker : défi pour 15 ASN cloud / IA, sauf robots vérifiés et robots d'IA sur les pages ouvertes | ⚠️ à déployer |
 | T-08 | empreintes JA3/JA4 : fonction native de Super Bot Fight Mode | ⚠️ à activer |
 | T-09 | règles de limitation 30 / min et 300 / h par IP (WAF) doublées par le Worker (compteurs KV) | ⚠️ à déployer |
 | T-10 | défi pour proxys / VPN / Tor (score de menace, pays T1) | ⚠️ à déployer |
@@ -82,12 +87,15 @@ site statique ne voit pas les user-agents et ne peut rien refuser.
 
 ## 5. Recette (§ 6.2)
 
-`node tests/recette-anti-ia.js` rejoue 27 contrôles sur une copie locale (robots, TDM, balises, absence de
-`mailto:`/`tel:`/données d'identification sur 13 pages, sitemap, données chiffrées, refus du navigateur
-automatisé, pot de miel, affichage après défi, contact, tatouage, EXIF). Contre la production
-(`node tests/recette-anti-ia.js https://alixoapp.com`), il ajoute les tests réseau (user-agents IA et clients
-génériques → 403, en-tête `TDM-Reservation`, mentions légales refusées sans en-têtes de navigateur). Dernier
-passage local : 27 / 27. Captures dans `tests/rapport/`.
+`node tests/recette-anti-ia.js` rejoue 39 contrôles sur une copie locale : accès de chaque robot d'IA page par page
+(évaluateur robots.txt RFC 9309), accès de Googlebot inchangé, accord entre `tdmrep.json` et les balises, Worker
+exercé avec une origine simulée, listes blanches identiques (Worker, WAF, Nginx), absence de `mailto:`/`tel:`/données
+d'identification sur 16 pages, sitemap, données chiffrées, refus du navigateur automatisé, pot de miel, défi, contact,
+tatouage, EXIF. Une nouvelle page ou un nouveau fichier CSS/JS oublié dans les listes fait échouer la recette.
+Contre la production (`node tests/recette-anti-ia.js https://alixoapp.com`), il ajoute les tests réseau : robots d'IA
+servis sur la documentation et refusés sur les CGV, clients génériques refusés, en-tête `TDM-Reservation`, mentions
+légales refusées sans en-têtes de navigateur. Dernier passage local : 39 / 39 (29/12/2026). Captures dans
+`tests/rapport/`.
 
 Tests manuels à faire après le déploiement Cloudflare : 500 pages en 5 minutes depuis une IP (blocage avant la
 60e), requêtes depuis AWS / GCP / OVH (défi), Playwright en mode furtif (défi), navigation humaine sur Chrome,
