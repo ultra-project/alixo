@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-29T17:53:40.656Z",
+ "generatedAt": "2026-12-29T17:59:10.295Z",
  "version": "1.78.1",
  "date": "2026-12-29T17:53:06Z",
  "notes": "Nouveautés 1.78.1 — Des quiz à imprimer, enfin complets\n\n\n- **Le quiz sort en entier.** Une fois imprimé ou enregistré en PDF, un quiz de l’IA était coupé après quelques questions. Toutes les questions y sont maintenant, sur autant de pages qu’il faut.\n- **Une feuille aux couleurs d’Alixo** : un bandeau bleu et violet avec le titre, ton nom, la date et la note, puis les questions sur deux colonnes. Les réponses se cochent dans des ronds, et il y a un cadre pour écrire. Elle reste lisible en noir et blanc.\n- **Le corrigé sur une page à part** : chaque bonne réponse est cochée, avec son explication. Tu peux le garder de côté, ou ne pas l’imprimer.\n- **Les documents Quiz aussi** : tous les types de questions ont leur présentation sur papier (associations, texte à trous, ordre, échelle…), images comprises. Avant, les réponses étaient déjà marquées sous les questions.\n- Côté technique : `app/js/quizprint.js` et `app/quizprint.css`, partagés par `app/js/aiquiz.js` et `app/js/quiz.js` ; option `bare` de `print-pdf` (`main.js`) ; test `scripts/v1781-quizprint-test.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.78.1",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.1/Alixo-Mac.dmg",
-   "size": 262374202
+   "size": 262486247
   },
   "macZip": {
-   "name": "Alixo-1.78.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.1/Alixo-1.78.0-mac.zip",
-   "size": 253398249
+   "name": "Alixo-1.78.1-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.78.1/Alixo-1.78.1-mac.zip",
+   "size": 253519485
   }
  },
  "history": [
