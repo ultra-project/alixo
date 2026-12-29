@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-29T21:25:41.445Z",
+ "generatedAt": "2026-12-29T21:34:44.351Z",
  "version": "1.80.0",
  "date": "2026-12-29T21:23:49Z",
  "notes": "Nouveautés 1.80.0 — Coco lit tes cours avec ton accord, et t’interroge dans la conversation\n\n\n- **Coco te demande avant de lire un cours.** Dans l’onglet Alixo IA, si ta question porte sur un de tes cours, Coco te propose le ou les bons (3 au plus). La recherche se fait sur ton appareil. Tu acceptes, tu refuses ou tu en choisis un autre, et tu peux retirer le cours à tout moment.\n- **Les quiz se jouent dans la conversation** : écris « Interroge-moi sur ce cours », réponds, lis la correction, puis refais les questions ratées. Le quiz est enregistré tout seul dans Artéfacts, et sa page ne s’ouvre plus.\n- **« M’interroger là-dessus »**, sous une réponse de Coco, lance un quiz sur ce qu’elle vient d’expliquer.\n- **Les fiches s’affichent aussi dans la conversation**, et sont rangées dans Artéfacts.\n- **La mémoire de Coco** : écris « Retiens que je suis en L2 de droit », ou accepte quand Coco te le propose. Dans Paramètres › IA, tu peux lire, corriger et effacer ces phrases, ou couper la mémoire. Elles restent sur ton appareil ; si tu utilises AlixoAI en ligne, elles sont envoyées à Claude (Anthropic) avec tes questions dans cet onglet.\n- **Ton usage en un clic** : le bouton « Usage », en haut de l’onglet, montre ce qu’il te reste et quand ton quota se recharge.\n- **Corrigé** : un quiz pouvait être créé sans aucune question quand le cours contenait des caractères invisibles (texte copié de Word, PowerPoint ou d’un PDF). Et si l’IA échoue, la raison s’affiche, avec « Réessayer ».\n- **Corrigé** : sur téléphone, un message pouvait recouvrir le bouton « Stop » de Coco.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.80.0",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.80.0/Alixo-Mac.dmg",
-   "size": 262614648
+   "size": 262776789
   },
   "macZip": {
-   "name": "Alixo-1.79.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.80.0/Alixo-1.79.0-mac.zip",
-   "size": 253623217
+   "name": "Alixo-1.80.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.80.0/Alixo-1.80.0-mac.zip",
+   "size": 253784882
   }
  },
  "history": [
