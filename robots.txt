@@ -1,8 +1,10 @@
 # alixoapp.com — robots.txt
 # Cahier des charges « Protection du site contre l'aspiration par les IA », T-01 et T-04 (option A : le site reste
-# indexé par les moteurs de recherche classiques ; les robots d'intelligence artificielle sont interdits partout).
+# indexé par les moteurs de recherche classiques). Décision du 2026-12-29 : les robots d'intelligence artificielle
+# accèdent uniquement aux pages de présentation (accueil, documentation, tarifs, versions, état, téléchargement).
+# À tenir cohérent avec /.well-known/tdmrep.json, les balises des pages, cloudflare/ et nginx/.
 # Liste des robots IA à mettre à jour chaque mois (source suivie : projet ai-robots-txt, github.com/ai-robots-txt/ai.robots.txt).
-# Dernière mise à jour : 2026-10-10.
+# Dernière mise à jour : 2026-12-29.
 
 User-agent: GPTBot
 User-agent: ChatGPT-User
@@ -74,6 +76,47 @@ User-agent: EchoboxBot
 User-agent: Gemini-Deep-Research
 User-agent: Manus
 User-agent: Nova
+# Pages de présentation ouvertes à ces robots (liste blanche : toute page absente d'ici leur est fermée).
+Allow: /$
+Allow: /index.html
+Allow: /documentation.html
+Allow: /tarifs.html
+Allow: /versions/
+Allow: /status/
+Allow: /telecharger/
+# Fichiers nécessaires à l'affichage de ces pages, nommés un par un (jamais mentions-data.js ni defi.js ; images et vidéos réservées).
+Allow: /site.css
+Allow: /site.js
+Allow: /pages.css
+Allow: /protection.js
+Allow: /accueil.css
+Allow: /accueil.js
+Allow: /doc.css
+Allow: /documentation.js
+Allow: /tarifs.css
+Allow: /tarifs.js
+Allow: /fonts/fonts.css
+Allow: /fonts/inter-latin-400-normal.woff2
+Allow: /fonts/inter-latin-500-normal.woff2
+Allow: /fonts/inter-latin-600-normal.woff2
+Allow: /fonts/inter-latin-700-normal.woff2
+Allow: /fonts/inter-latin-800-normal.woff2
+Allow: /fonts/inter-latin-ext-400-normal.woff2
+Allow: /fonts/inter-latin-ext-500-normal.woff2
+Allow: /fonts/inter-latin-ext-600-normal.woff2
+Allow: /fonts/inter-latin-ext-700-normal.woff2
+Allow: /fonts/inter-latin-ext-800-normal.woff2
+Allow: /fonts/inter-tight-latin-ext-wght-normal.woff2
+Allow: /fonts/inter-tight-latin-wght-normal.woff2
+Allow: /fonts/jetbrains-mono-latin-500-normal.woff2
+Allow: /fonts/jetbrains-mono-latin-600-normal.woff2
+Allow: /fonts/jetbrains-mono-latin-ext-500-normal.woff2
+Allow: /fonts/jetbrains-mono-latin-ext-600-normal.woff2
+Allow: /releases.json
+Allow: /releases-latest.json
+Allow: /sitemap.xml
+Allow: /.well-known/tdmrep.json
+# Tout le reste : fermé.
 Disallow: /
 
 # Moteurs classiques et tout le reste : autorisés, sauf les pages à données obligatoires, l'application, et le piège.

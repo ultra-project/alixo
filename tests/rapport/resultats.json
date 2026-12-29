@@ -1,9 +1,9 @@
 {
-  "base": "http://127.0.0.1:44207",
-  "date": "2026-11-23T00:08:26.866Z",
+  "base": "http://127.0.0.1:43179",
+  "date": "2026-12-29T13:50:47.751Z",
   "results": [
     {
-      "n": "robots.txt : tous les robots IA de T-01 sont interdits",
+      "n": "robots.txt : tous les robots IA de T-01 sont listés",
       "ok": true,
       "x": ""
     },
@@ -12,36 +12,70 @@
       "ok": true
     },
     {
-      "n": "tdmrep.json présent et valide",
+      "n": "évaluateur robots.txt : groupe, plus longue règle, égalité, « * » et « $ »",
       "ok": true
     },
     {
-      "n": "page / : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "robots.txt : 70 robots IA, 9 pages ouvertes et 34 fichiers autorisés, 18 chemins refusés",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /documentation.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "robots.txt : Googlebot et Bingbot gardent le même accès qu’avant",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /cgv.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "tdmrep.json présent et valide, règle « / » réservée en dernier",
+      "ok": true
+    },
+    {
+      "n": "tdmrep.json : pages ouvertes à 0, tout le reste à 1",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /conditions.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page / : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /confidentialite.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /index.html : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /mentions-legales.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /documentation.html : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /tarifs.html : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /status/ : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /cgv.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /conditions.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /confidentialite.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "page /mentions-legales.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
@@ -50,7 +84,7 @@
       "ok": true
     },
     {
-      "n": "page /contact.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /contact.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
@@ -59,32 +93,56 @@
       "ok": true
     },
     {
-      "n": "page /maintenance.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /maintenance.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /404.html : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /404.html : balises TDM (1, comme tdmrep.json) et noai, noimageai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /versions/ : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /versions/ : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /telecharger/windows/ : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /telecharger/windows/ : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /telecharger/windows-portable/ : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /telecharger/windows-portable/ : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
       "ok": true,
       "x": ""
     },
     {
-      "n": "page /telecharger/mac/ : balises TDM + noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "n": "page /telecharger/mac/ : balises TDM (0, comme tdmrep.json) et noimageai sans noai, aucun mailto/tel, aucune donnée d’identification, protection.js",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "Worker : robots IA servis sur les pages ouvertes (même depuis un cloud), 403 partout ailleurs",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "Worker : navigateurs et Googlebot inchangés, clients génériques et réseaux cloud toujours refusés",
+      "ok": true,
+      "x": ""
+    },
+    {
+      "n": "Worker : en-têtes TDM-Reservation et X-Robots-Tag selon la page",
+      "ok": true
+    },
+    {
+      "n": "Worker : bannissement et limitation de débit appliqués aussi aux robots IA",
+      "ok": true,
+      "x": "banni 403, débit 429"
+    },
+    {
+      "n": "liste blanche identique dans le Worker, la règle WAF et Nginx",
       "ok": true,
       "x": ""
     },
