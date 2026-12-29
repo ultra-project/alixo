@@ -7,8 +7,10 @@
 <title>Alixo — Cockpit d'amphi</title>
 <!-- « ?login » (site vitrine) : écran de connexion seul, sans attendre l'application (js/porte.js). AVANT les feuilles de style : un script intégré placé après elles attend qu'elles soient toutes chargées --><script>(function(){try{var q=location.search,p=new URLSearchParams(q);if(!p.has('login')||!/^https?:$/.test(location.protocol)||window.alixoDesktop||!navigator.onLine||/^[A-Za-z0-9]{20}$/.test(p.get('join')||'')||localStorage.getItem('alixo.wipe')!==null)return;var s=null;try{s=JSON.parse(localStorage.getItem('alixo.session.v1'));}catch(e){}if(s&&s.uid)return;location.replace('connexion.html'+q+(/\/mobile(\.html)?$/.test(location.pathname)&&!p.has('tel')?'&tel=1':'')+location.hash);}catch(e){}})();</script>
 <link rel="stylesheet" href="styles.css?v=badbdef1db">
+<link rel="stylesheet" href="popups.css?v=1ba7143709">
+<link rel="stylesheet" href="plusoffer.css?v=07391f26c8">
 <link rel="stylesheet" href="quiz.css?v=329c9fedc2">
-<link rel="stylesheet" href="aiquiz.css?v=4f3ba6fb8b">
+<link rel="stylesheet" href="aiquiz.css?v=82940e5c22">
 <link rel="stylesheet" href="quizedit.css?v=272c326b6b">
 <link rel="stylesheet" href="coco.css?v=02ea85d5df">
 <link rel="stylesheet" href="aifiche.css?v=42ea691e0d">
@@ -29,7 +31,7 @@
 <link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
 <link rel="stylesheet" href="connexion.css?v=5b70cbe3fb">
 <link rel="stylesheet" href="explorer.css?v=91360768c8">
-<link rel="stylesheet" href="folderedit.css?v=92b5b0d430">
+<link rel="stylesheet" href="folderedit.css?v=c6e165ec46">
 <link rel="stylesheet" href="cococreate.css?v=b38f7e8ab9">
 <link rel="stylesheet" href="artefacts.css?v=672b8cb549">
 <link rel="stylesheet" href="pagetabs.css?v=e26dba391a">
@@ -469,7 +471,7 @@
 <script type="module" src="js/pdfboot.mjs"></script>
 <script src="js/mdpchamp.js?v=18b0a92b91"></script>
 <script src="js/connexion.js?v=5e29784333"></script>
-<script src="js/auth.js?v=968f6d13fd"></script>
+<script src="js/auth.js?v=ff4457ce0b"></script>
 <script src="js/motdepasse.js?v=7023b961dd"></script>
 <script src="js/icons.js?v=4b936fab26"></script>
 <script src="js/math.js?v=db1c396d52"></script>
@@ -490,9 +492,9 @@
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=9f3baba273"></script>
-<script src="js/app.js?v=04e2b85e9d"></script>
+<script src="js/app.js?v=1cb501451f"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
-<script src="js/folderedit.js?v=67e18d9292"></script>
+<script src="js/folderedit.js?v=5373146a00"></script>
 <script src="js/textstyles.js?v=ffe404d031"></script>
 <script src="js/galaxy3d.js?v=260d66a872"></script>
 <script src="js/galaxy.js?v=6b13d69478"></script>
@@ -507,17 +509,17 @@
 <script src="js/quizfx.js?v=666221bb9b"></script>
 <script src="js/quiz.js?v=ff815fc323"></script>
 <script src="js/nest.js?v=892dca40a0"></script>
-<script src="js/files.js?v=58f5c5cfe4"></script>
+<script src="js/files.js?v=d12daaa677"></script>
 <script src="js/docedit.js?v=43834345ed"></script>
 <script src="js/docx.js?v=8a7e140fa3"></script>
 <script src="js/odt.js?v=2500d61bd1"></script>
 <script src="js/pdf-write.js?v=57c5220468"></script>
 <script src="js/pdf-annot.js?v=38ef6c9715"></script>
-<script src="js/pdfview.js?v=34e1b9d6de"></script>
+<script src="js/pdfview.js?v=043727c1fd"></script>
 <script src="js/aiquiz.js?v=48a82e61b2"></script>
 <script src="js/aifiche.js?v=1f7e7465ab"></script>
 <script src="js/coco-exemples.js?v=b4f9f60b3c"></script>
-<script src="js/cocotools.js?v=6717a777c1"></script>
+<script src="js/cocotools.js?v=3d9fb2c269"></script>
 <script src="js/cocursors.js?v=d91586dcbf"></script>
 <script src="js/coco.js?v=0a982d4976"></script>
 <script src="js/pdf-ai.js?v=9e07ae742e"></script>
@@ -526,15 +528,15 @@
 <script src="js/export.js?v=07ffa4e5ba"></script>
 <script src="js/alx.js?v=e87e0f823a"></script>
 <script src="js/coedit.js?v=1065e4c472"></script>
-<script src="js/sync.js?v=833471667f"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
-<script src="js/share.js?v=7fcc932a36"></script>
+<script src="js/sync.js?v=747c221574"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
+<script src="js/share.js?v=c023eb19c7"></script>
 <script src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
-<script src="js/workspace.js?v=3ff4568591"></script>
+<script src="js/workspace.js?v=1119a0bd05"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=b8145e2b3c"></script>
+<script src="js/whatsnew-scenes.js?v=8fda1a939d"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
-<script src="js/ical.js?v=2fed6d96d0"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script src="js/ical.js?v=b53db967db"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
 <script src="js/stats.js?v=a685be5bef"></script>
 <script src="js/widgets.js?v=4224e1852e"></script>
@@ -553,9 +555,9 @@
 <script src="js/solo.js?v=b04d2a773e"></script>
 <script src="js/explorer.js?v=d17ba5a71b"></script>
 <script src="js/ctxhold.js?v=21ae6baaf5"></script>
-<script src="js/artefacts.js?v=4618d60aaa"></script>
+<script src="js/artefacts.js?v=b659f2f275"></script>
 <script src="js/cococreate.js?v=ca1afdedb9"></script>
-<script src="js/guide.js?v=56781f0b9f"></script>
-<script src="js/pubs.js?v=c33426ef06"></script>
+<script src="js/guide.js?v=29d5286151"></script>
+<script src="js/pubs.js?v=c388a09cf1"></script>
 </body>
 </html>
