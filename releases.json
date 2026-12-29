@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-29T18:13:33.053Z",
+ "generatedAt": "2026-12-29T18:18:56.609Z",
  "version": "1.79.0",
  "date": "2026-12-29T18:12:48Z",
  "notes": "Nouveautés 1.79.0 — Un Accueil avec tes scores, ta journée et ta semaine\n\n\n- **Un onglet « Accueil »**, tout en haut de la barre de gauche. Alixo s’ouvre dessus : tu reprends ton dernier document en un clic.\n- **Tes scores de quiz** : ta moyenne sur tes 4 derniers tests, comparée aux 4 d’avant, et ton dernier score pour chaque quiz. « Refaire » relance le quiz, puis te ramène à l’Accueil. Seuls les quiz faits en mode test comptent.\n- **Ta journée et ta semaine** : les cours du jour avec le temps qu’il reste, tes jours d’affilée, tes quiz faits, tes mots écrits et tes heures de cours.\n- **L’agenda passe en haut**, à droite de la recherche : clique sur la petite page de calendrier, qui affiche la date du jour. Il n’est plus dans la barre de gauche.\n- **Sur téléphone**, l’accueil montre aussi tes scores, ta journée et ta semaine.\n- **Le bilan de la semaine ne s’ouvre plus tout seul** au démarrage : « Voir le bilan », sur l’Accueil, l’affiche quand tu veux.\n- **Copier un quiz partagé** ne reprend plus les scores de la personne qui te l’a envoyé.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.79.0",
@@ -17,12 +17,12 @@
   "mac": {
    "name": "Alixo-Mac.dmg",
    "url": "https://github.com/ultra-project/alixo/releases/download/v1.79.0/Alixo-Mac.dmg",
-   "size": 262486247
+   "size": 262614648
   },
   "macZip": {
-   "name": "Alixo-1.78.1-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.79.0/Alixo-1.78.1-mac.zip",
-   "size": 253519485
+   "name": "Alixo-1.79.0-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.79.0/Alixo-1.79.0-mac.zip",
+   "size": 253623217
   }
  },
  "history": [
