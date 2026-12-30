@@ -1,31 +1,36 @@
 {
- "generatedAt": "2026-12-30T13:56:12.414Z",
- "version": "1.81.0",
- "date": "2026-12-30T13:36:35Z",
- "notes": "Nouveautés 1.81.0 — Tes calendriers, plus simples à ajouter\n\n\n- **Une fenêtre « Calendriers » refaite** : tu choisis Google, Apple ou Outlook, et Alixo te montre quoi faire, en trois étapes courtes adaptées à ton appareil.\n- **« Coller le lien »** : copie le lien de ton calendrier, touche ce bouton, et tes cours et rendez-vous s’affichent dans l’agenda. Plus d’adresse à recopier.\n- **Un emploi du temps de l’école ?** Importe son fichier .ics depuis la même fenêtre.\n- **Un clic de trop ne supprime plus un calendrier** : sur ordinateur aussi, Alixo te demande de confirmer.\n- **Bientôt, Google en se connectant** : Alixo est prêt à relier Google Agenda avec ton compte Google. Ce sera possible dès que Google aura validé l’application, sans nouvelle mise à jour à installer.\n- **Toujours en lecture seule** : Alixo affiche tes calendriers et ne les modifie jamais.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.81.0",
+ "generatedAt": "2026-12-30T14:15:57.181Z",
+ "version": "1.81.2",
+ "date": "2026-12-30T14:04:52Z",
+ "notes": "Nouveautés 1.81.2 — « Partagés avec moi », juste au-dessus de tes cours\n\n\n- **« Partagés avec moi » a changé de place** : sur ordinateur, l’entrée est maintenant dans l’Explorateur, juste au-dessus de « Mes cours ». Tes cours et ceux qu’on te partage sont au même endroit.\n- **Tes invitations en attente** : leur nombre s’affiche dans une pastille, à côté de « Partagés avec moi ».\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.81.2",
  "assets": {
   "setup": {
    "name": "Alixo-Setup.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.0/Alixo-Setup.exe",
-   "size": 131195508
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.2/Alixo-Setup.exe",
+   "size": 131224759
   },
   "portable": {
    "name": "Alixo-Portable.exe",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.0/Alixo-Portable.exe",
-   "size": 130818225
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.2/Alixo-Portable.exe",
+   "size": 130847463
   },
   "mac": {
    "name": "Alixo-Mac.dmg",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.0/Alixo-Mac.dmg",
-   "size": 262776789
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.2/Alixo-Mac.dmg",
+   "size": 262903769
   },
   "macZip": {
-   "name": "Alixo-1.80.0-mac.zip",
-   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.0/Alixo-1.80.0-mac.zip",
-   "size": 253784882
+   "name": "Alixo-1.81.2-mac.zip",
+   "url": "https://github.com/ultra-project/alixo/releases/download/v1.81.2/Alixo-1.81.2-mac.zip",
+   "size": 253943989
   }
  },
  "history": [
+  {
+   "version": "1.81.2",
+   "date": "2026-12-30T14:04:52Z",
+   "notes": "Nouveautés 1.81.2 — « Partagés avec moi », juste au-dessus de tes cours\n\n\n- **« Partagés avec moi » a changé de place** : sur ordinateur, l’entrée est maintenant dans l’Explorateur, juste au-dessus de « Mes cours ». Tes cours et ceux qu’on te partage sont au même endroit.\n- **Tes invitations en attente** : leur nombre s’affiche dans une pastille, à côté de « Partagés avec moi ».\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.81.2"
+  },
   {
    "version": "1.81.0",
    "date": "2026-12-30T13:36:35Z",
@@ -220,11 +225,6 @@
    "version": "1.53.0",
    "date": "2026-11-18T15:22:48Z",
    "notes": "Nouveautés 1.53.0 — Le Workspace, un partage plus clair, un pseudo pour chacun et des encadrés à vos couleurs\n\n\n- **Le Workspace : des cours partagés par tous, pour tous.** Nouvel espace dans la barre latérale, à côté de « Partagés avec moi ». Déposez-y une séance de votre bibliothèque (**Déposer une séance**, ou clic droit sur une séance › **Déposer dans le Workspace…**) : titre, description, matière, niveau, étiquettes. Tous les membres connectés peuvent parcourir les dépôts (filtres par matière et niveau, recherche, tri **Populaires**, **Récents**, **Mieux notés**), les **ajouter à leur bibliothèque** ou **enregistrer le fichier Alixo**, mettre une **étoile** à ceux qu’ils trouvent pertinents, laisser un **commentaire**, et **signaler** un contenu qui pose problème. Plus un cours est téléchargé, plus il remonte. Jusqu’à 20 dépôts par personne, 10 Mo par dépôt ; vous retirez les vôtres à tout moment (les copies déjà ajoutées par d’autres membres restent dans leur bibliothèque). Les dépôts portent votre pseudo, jamais votre nom ni votre adresse e-mail. Ne déposez que vos propres cours : vous autorisez les autres membres à les réutiliser pour leurs études ; un contenu signalé est masqué puis vérifié par l’équipe. Les comptes de moins de 15 ans consultent et téléchargent, sans déposer ni commenter.\n- **Vérifié avant d’entrer dans votre bibliothèque.** Seules les séances Alixo sont acceptées dans le Workspace — pas de PDF ni d’autres fichiers ; les présentations, tableurs, planches et quiz viendront dans une prochaine version, une fois leur contenu vérifié à l’import comme l’est celui des séances. Ce que vous ajoutez depuis le Workspace est nettoyé avant d’entrer dans votre bibliothèque : aucun code ne peut s’y glisser.\n- **Un pseudo Alixo pour chacun.** Dès la première connexion, Alixo vous attribue un pseudo (par exemple « RenardLucide42 ») : c’est lui que voient les autres membres dans le Workspace, les partages et les commentaires. Changez-le quand vous voulez dans Paramètres › Compte, ou tirez-en un autre au hasard. L’annuaire des pseudos ne révèle plus ni le nom ni l’adresse e-mail : seuls les administrateurs peuvent relier un pseudo à son compte.\n- **Le partage, revu de fond en comble.** Une seule fenêtre **Partager** : la liste des personnes avec leur rôle (**Peut consulter** ou **Peut modifier**), un champ unique pour ajouter quelqu’un par pseudo ou par e-mail, un message clair sur ce qui s’est passé, et un **lien de partage** à copier : toute personne connectée qui l’ouvre rejoint le partage avec le rôle que vous avez choisi ; désactivez-le quand vous voulez. « Partagés avec moi » sépare désormais ce que vous **recevez** de ce que vous **partagez**.\n- **La couleur des encadrés, à votre goût.** Paramètres › Apparence › **Couleurs des encadrés** : choisissez une couleur pour Définition, À retenir, Exemple, Bilan… avec un aperçu immédiat ; **Réinitialiser** revient aux couleurs d’origine. Le réglage suit votre compte, s’adapte au thème sombre, et vaut aussi pour l’impression, le PDF et l’export Word.\n- **Plus de contour bleu autour des cartes et de la frise.** Cliquer dans une carte ou un événement de frise n’entoure plus tout le bloc d’un cadre bleu : le curseur va directement dans le champ. Quand un bloc est sélectionné au clavier (flèches, Échap), une fine barre à gauche le signale.\n- **Plus d’espace vide sous les blocs cartes, frise, arbre, graphique et table des matières.** Leur barre d’outils ne réservait plus de place : elle apparaît au survol, par-dessus, sans décaler le cours — comme celle des tableaux.\n- Côté technique (administrateur) : republier les règles Firestore (`npm run rules` : collections `workspace`, `wsusers`, `sharelinks`, annuaire `handles` restreint à `{ uid, pseudo }`, invitations par `inviteUids`) et les index (`firestore.indexes.json`) ; prévoir aussi la mise à jour des CGU et de la politique de confidentialité du site (Workspace, pseudo, lien de partage). Le CLUF passe en version 1.3 (`LICENSE.txt` : § 5 c) et nouveau § 5 g) Workspace). Fichiers : nouveaux `app/js/workspace.js`, `app/workspace.css`, `firestore.indexes.json` ; `app/js/share.js`, `app/js/app.js`, `app/js/alx.js`, `app/js/export.js`, `app/js/nest.js`, `app/styles.css`, `app/timeline.css`, `firestore.rules`, `firebase.json`, `LICENSE.txt` ; tests `scripts/v1530-*.js`.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.53.0"
-  },
-  {
-   "version": "1.52.1",
-   "date": "2026-11-17T18:47:50Z",
-   "notes": "Nouveautés 1.52.1 — Coco modifie vraiment vos cours (correctif)\n\n\n- **Les demandes de modification à Coco fonctionnent.** En 1.52.0, demander à Coco de corriger, de mettre en forme ou de compléter le document répondait « Demande refusée » dans l’application Windows et Mac : le moteur d’AlixoAI sur l’ordinateur n’avait pas été prévenu des deux nouvelles demandes (décider s’il faut répondre ou agir, puis modifier) et les rejetait avant même de lire le cours. C’est corrigé : « corrige les fautes », « mets des couleurs », « ajoute une conclusion »… sont maintenant exécutées, avec **Annuler les modifications** comme prévu. Les questions ordinaires à Coco n’étaient pas touchées.\n- Côté technique : `engine/llm-host.js` autorise les tâches « route » et « edit » ; le test `scripts/v1520-coco-edit-test.js` vérifie désormais que toute tâche envoyée par `app/js/alixoai.js` figure dans la liste du moteur, pour que l’oubli ne se reproduise plus. La présentation animée de la 1.52.0 est rejouée pour cette version.\n\n\n▶ **Les nouveautés en vidéo** (présentation animée, jouée dans l’application après la mise à jour) : https://alixoapp.com/docs/nouveautes.html?v=1.52.1"
   }
  ]
 }
