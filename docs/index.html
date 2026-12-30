@@ -30,18 +30,29 @@
 <link rel="stylesheet" href="modals.css?v=784ecda9ea">
 <link rel="stylesheet" href="flow.css?v=7fa998ffdd">
 <link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
-<link rel="stylesheet" href="connexion.css?v=5b70cbe3fb">
+<link rel="stylesheet" href="connexion.css?v=02532f6a2b">
 <link rel="stylesheet" href="explorer.css?v=91360768c8">
 <link rel="stylesheet" href="folderedit.css?v=c6e165ec46">
 <link rel="stylesheet" href="cococreate.css?v=b38f7e8ab9">
 <link rel="stylesheet" href="artefacts.css?v=672b8cb549">
-<link rel="stylesheet" href="accueil.css?v=8cf337a392">
+<link rel="stylesheet" href="accueil.css?v=10f34a7877">
 <link rel="stylesheet" href="iachat.css?v=0a8bdafc7d">
 <link rel="stylesheet" href="iamemoire.css?v=951c8f6ff1">
 <link rel="stylesheet" href="pagetabs.css?v=e26dba391a">
 <link rel="stylesheet" href="todo.css?v=7b7f7cdc60">
 <link rel="stylesheet" href="guide.css?v=fe09b0b494">
 <link rel="stylesheet" href="pubs.css?v=fdf810a1fc">
+<!-- 1.82 : chargés au premier usage (js/lazy.js) ; leur adresse est ici pour que la publication la date (scripts/make-pwa.js) -->
+<link rel="alixo-lazy" href="js/guide.js?v=aee6cb4e88" integrity="sha256-rubLToj5nKNXwdt9kaJpsavWbnpVHf1RY1UHzcqnSuE=">
+<link rel="alixo-lazy" href="js/aifiche.js?v=9700ef04ca" integrity="sha256-lwDvBMo+M8Iff1OH5eThBorj7/FvnFbi1YAG5yW62h8=">
+<link rel="alixo-lazy" href="js/quizprint.js?v=4a74cbe751" integrity="sha256-SnTL51Go437FkPMM95Z+YDR0qIxncUpa7S+nYDAkl40=">
+<link rel="alixo-lazy" href="js/agendas.js?v=53263bd5ee" integrity="sha256-UyY71e5Huq+HXuTFvCDpQdf5kUZDA5mafBiVQ+Ia4T8=">
+<link rel="alixo-lazy" href="js/pdfboot.mjs?v=658a20fa17" integrity="sha256-ZYog+hfWQHySzflicdQelqSC+Xtg1C93301uqvjqFTs=">
+<link rel="alixo-lazy" href="js/vendor/pdf-lib.min.js?v=0f9a5cad07" integrity="sha256-D5pcrQeUHwgmWGyU4InYm5GMRuXBfPLVo8b2ZuO8aU8=">
+<link rel="alixo-lazy" href="js/vendor/mammoth.browser.min.js?v=e660d427dd" integrity="sha256-5mDUJ925qvUc9MojdRLQd2FBpY8N+w/Vi1dnIegZXis=">
+<link rel="alixo-lazy" href="js/vendor/three.min.js?v=d0496edcd3" integrity="sha256-0Elu3NPOED2YS8nyfbQNCMsHNt38m3WDcg/WgSpJLrg=">
+<link rel="alixo-lazy" href="js/galaxy3d.js?v=260d66a872" integrity="sha256-Jg1mqHIZ4xZtWdmCBiVfjVsTenbaxPXe5CyAmF5hX0M=">
+<link rel="alixo-lazy" href="js/galaxy.js?v=6b13d69478" integrity="sha256-axPWlHjvSqOMkBTqErbTnHM25PJMNURtTqt2aBRbI5M=">
 <link id="app-favicon" rel="icon" type="image/png" href="logo.png">
 <link id="app-touchicon" rel="apple-touch-icon" href="logo.png">
 <meta name="theme-color" content="#4f66e0">
@@ -340,7 +351,7 @@
   <div class="coco-body"></div>
   <p class="coco-hello" id="coco-hello" hidden></p>
   <form class="coco-composer" autocomplete="off">
-    <span class="coco-mascot-wrap" aria-hidden="true"><img class="coco-mascot" src="img/coco.png" alt="" width="720" height="449" draggable="false"><img class="coco-mascot coco-mascot-oh" src="img/coco-oh.png" alt="" width="720" height="491" draggable="false"></span>
+    <span class="coco-mascot-wrap" aria-hidden="true"><img class="coco-mascot" loading="lazy" src="img/coco.png" alt="" width="720" height="449" draggable="false"><img class="coco-mascot coco-mascot-oh" loading="lazy" src="img/coco-oh.png" alt="" width="720" height="491" draggable="false"></span>
     <div class="coco-field">
       <div class="coco-quote" id="coco-quote" role="group" aria-label="Passage sélectionné" hidden><span class="coco-qt"></span><small class="coco-qc" hidden>Passage trop long : seul le début est cité.</small><button type="button" class="coco-qx" title="Retirer le passage" aria-label="Retirer le passage"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <span class="sr-only" id="coco-quote-desc"></span>
@@ -465,20 +476,20 @@
 <datalist id="profs-list"></datalist>   <!-- suggestions de professeurs : « Modifier le dossier » (1.64 : plus de champ Professeur sur la feuille) -->
 <div id="print-summary"></div>
 
+<!-- 1.82 : l'Accueil d'abord. Jusqu'à js/accueil.js, les scripts s'exécutent l'un après l'autre et l'écran se dessine ; ensuite, tout est
+     « defer » : chargé pendant ce temps, exécuté après, dans l'ordre écrit ici, avant DOMContentLoaded. Un nouveau module va dans la seconde partie. -->
+<script src="js/lazy.js?v=ee60f7f119"></script>   <!-- 1.82 : bibliothèques à la demande, avant tout le reste -->
+<script src="js/attente.js?v=7b2b09b2b5"></script>
 <script src="firebase-config.js?v=2366d3a04d"></script>
 <script src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
 <script src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
 <script src="js/vendor/firebase-firestore-compat.js?v=a0f75faf23"></script>
-<script src="js/vendor/qrcode.js?v=79ec86f828"></script>
-<script src="js/vendor/jszip.min.js?v=acc7e41455"></script>
-<script src="js/xlsx.js?v=1e65e52a9f"></script>
-<script src="js/vendor/mammoth.browser.min.js?v=e660d427dd"></script>
-<script src="js/vendor/three.min.js?v=d0496edcd3"></script>
-<script src="js/vendor/pdf-lib.min.js?v=0f9a5cad07"></script>
-<script type="module" src="js/pdfboot.mjs"></script>
+<script defer src="js/vendor/qrcode.js?v=79ec86f828"></script>
+<script defer src="js/vendor/jszip.min.js?v=acc7e41455"></script>
+<script defer src="js/xlsx.js?v=1e65e52a9f"></script>
 <script src="js/mdpchamp.js?v=18b0a92b91"></script>
 <script src="js/connexion.js?v=5e29784333"></script>
-<script src="js/auth.js?v=c3a17d3484"></script>
+<script src="js/auth.js?v=9c30671b06"></script>
 <script src="js/motdepasse.js?v=7023b961dd"></script>
 <script src="js/icons.js?v=4b936fab26"></script>
 <script src="js/math.js?v=db1c396d52"></script>
@@ -492,86 +503,80 @@
 <script src="js/aicloud.js?v=80bc8dbfde"></script>
 <script src="js/alixoai.js?v=197bfd2e87"></script>
 <script src="js/grammaire.js?v=73a8539784"></script>
-<script src="js/dico.js?v=daef10b99a"></script>
+<script src="js/dico.js?v=409340d9b9"></script>
 <script src="js/corr.js?v=ee0ab1f9ad"></script>
 <script src="js/zoom.js?v=82acac98bb"></script>
 <script src="js/timeline.js?v=13e2424ee0"></script>
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=badcdd25ed"></script>
-<script src="js/app.js?v=ca0dad1b87"></script>
-<script src="js/pagetabs.js?v=5f303c2327"></script>
-<script src="js/folderedit.js?v=5373146a00"></script>
-<script src="js/textstyles.js?v=ffe404d031"></script>
-<script src="js/galaxy3d.js?v=260d66a872"></script>
-<script src="js/galaxy.js?v=6b13d69478"></script>
-<script src="js/slides.js?v=3ecf4203f8"></script>
-<script src="js/slides-fx.js?v=10ac3df2bf"></script>
-<script src="js/slides-bank.js?v=ed2c57baad"></script>
-<script src="js/slides-media.js?v=f3377cc692"></script>
-<script src="js/slides-present.js?v=94c922b3fc"></script>
-<script src="js/sheets.js?v=80f31f52dc"></script>
-<script src="js/board.js?v=07db31ef19"></script>
-<script src="js/quizcore.js?v=91b3106409"></script>
-<script src="js/quizfx.js?v=666221bb9b"></script>
-<script src="js/quizprint.js?v=4a74cbe751"></script>
-<script src="js/quiz.js?v=48e1034a36"></script>
-<script src="js/nest.js?v=892dca40a0"></script>
-<script src="js/files.js?v=d437062130"></script>
-<script src="js/docedit.js?v=43834345ed"></script>
-<script src="js/docx.js?v=8a7e140fa3"></script>
-<script src="js/odt.js?v=2500d61bd1"></script>
-<script src="js/pdf-write.js?v=57c5220468"></script>
-<script src="js/pdf-annot.js?v=38ef6c9715"></script>
-<script src="js/pdfview.js?v=e494bfe6ae"></script>
-<script src="js/aiquiz.js?v=771d1fd7a9"></script>
-<script src="js/aifiche.js?v=9700ef04ca"></script>
-<script src="js/coco-exemples.js?v=b4f9f60b3c"></script>
-<script src="js/cocotools.js?v=549e300a31"></script>
-<script src="js/cocursors.js?v=d91586dcbf"></script>
-<script src="js/coco.js?v=ca70fa0ef3"></script>
-<script src="js/pdf-ai.js?v=2e46554802"></script>
-<script src="js/draw.js?v=fae5ee16be"></script>
-<script src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
-<script src="js/export.js?v=07ffa4e5ba"></script>
-<script src="js/alx.js?v=e87e0f823a"></script>
-<script src="js/coedit.js?v=1065e4c472"></script>
-<script src="js/sync.js?v=b1b7823d60"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
-<script src="js/share.js?v=daa43bc504"></script>
-<script src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
-<script src="js/workspace.js?v=1119a0bd05"></script>
-<script src="js/notify.js?v=7f66935f1c"></script>
-<script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=f552f81db0"></script>
-<script src="js/todo.js?v=e45c613ae6"></script>
-<script src="js/ical.js?v=9a5f4b9451"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
-<script src="js/agendas.js?v=53263bd5ee"></script>   <!-- 1.81 : fenêtre « Calendriers » et connexion à Google Agenda — après ical.js -->
-<script src="js/widgets-catalog.js?v=138929af5f"></script>
+<script src="js/app.js?v=abc591889b"></script>
+<script src="js/quizcore.js?v=b7edf93a31"></script>
 <script src="js/stats.js?v=bb1b3237e4"></script>
-<script src="js/widgets.js?v=9a116e6151"></script>
-<script src="js/cloudconfig.js?v=4f2bc1ecc7"></script>
-<script src="js/mcp.js?v=45818e620a"></script>
-<script src="js/business.js?v=a0e12d6dd7"></script>
-<script src="js/bizchat.js?v=aae0a9fdf2"></script>
-<script src="js/wallpaper.js?v=65e6fe5bb7"></script>
-<script src="js/blockpicker.js?v=f1249398a3"></script>
-<script src="js/inlineicon.js?v=90c03ff783"></script>
-<script src="js/complete.js?v=05a8465074"></script>
-<script src="js/toolbarprefs.js?v=3986c8d8bd"></script>
-<script src="js/split.js?v=c4ff5034b5"></script>
-<script src="js/photodrop.js?v=2a23e4d93e"></script>
-<script src="js/imagepick.js?v=ae227eb428"></script>
-<script src="js/solo.js?v=b04d2a773e"></script>
-<script src="js/explorer.js?v=8d68142883"></script>
-<script src="js/ctxhold.js?v=21ae6baaf5"></script>
-<script src="js/artefacts.js?v=b659f2f275"></script>
-<script src="js/accueil.js?v=7a06ab50e7"></script>
-<script src="js/cococreate.js?v=0592c38b63"></script>
-<script src="js/iamemoire.js?v=b5e47d7168"></script>
-<script src="js/iacours.js?v=4b76abd1e3"></script>
-<script src="js/iaquiz.js?v=1fd359ffa7"></script>
-<script src="js/iachat.js?v=d4e828563c"></script>
-<script src="js/guide.js?v=aee6cb4e88"></script>
-<script src="js/pubs.js?v=d5b597a94d"></script>
+<script src="js/accueil.js?v=00570edaef"></script>
+<script defer src="js/pagetabs.js?v=5f303c2327"></script>
+<script defer src="js/folderedit.js?v=5373146a00"></script>
+<script defer src="js/textstyles.js?v=ffe404d031"></script>
+<script defer src="js/slides.js?v=3ecf4203f8"></script>
+<script defer src="js/slides-fx.js?v=10ac3df2bf"></script>
+<script defer src="js/slides-bank.js?v=ed2c57baad"></script>
+<script defer src="js/slides-media.js?v=9b4e21b2bd"></script>
+<script defer src="js/slides-present.js?v=94c922b3fc"></script>
+<script defer src="js/sheets.js?v=80f31f52dc"></script>
+<script defer src="js/board.js?v=07db31ef19"></script>
+<script defer src="js/quizfx.js?v=666221bb9b"></script>
+<script defer src="js/quiz.js?v=eb75798cab"></script>
+<script defer src="js/nest.js?v=892dca40a0"></script>
+<script defer src="js/files.js?v=60745cd2c6"></script>
+<script defer src="js/docedit.js?v=43834345ed"></script>
+<script defer src="js/docx.js?v=8a7e140fa3"></script>
+<script defer src="js/odt.js?v=2500d61bd1"></script>
+<script defer src="js/pdf-write.js?v=57c5220468"></script>
+<script defer src="js/pdf-annot.js?v=38ef6c9715"></script>
+<script defer src="js/pdfview.js?v=5e20aefa76"></script>
+<script defer src="js/aiquiz.js?v=771d1fd7a9"></script>
+<script defer src="js/coco-exemples.js?v=b4f9f60b3c"></script>
+<script defer src="js/cocotools.js?v=549e300a31"></script>
+<script defer src="js/cocursors.js?v=d91586dcbf"></script>
+<script defer src="js/coco.js?v=ca70fa0ef3"></script>
+<script defer src="js/pdf-ai.js?v=2e46554802"></script>
+<script defer src="js/draw.js?v=fae5ee16be"></script>
+<script defer src="js/scan.js?v=a2c8d623c7"></script>   <!-- 1.56.0 : document scanné (après draw.js : hôte de dessin ; js/photodrop.js n'est appelé qu'à la capture) -->
+<script defer src="js/export.js?v=07ffa4e5ba"></script>
+<script defer src="js/alx.js?v=e87e0f823a"></script>
+<script defer src="js/coedit.js?v=1065e4c472"></script>
+<script defer src="js/sync.js?v=c078bd4eb2"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
+<script defer src="js/share.js?v=daa43bc504"></script>
+<script defer src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
+<script defer src="js/workspace.js?v=1119a0bd05"></script>
+<script defer src="js/notify.js?v=7f66935f1c"></script>
+<script defer src="js/whatsnew.js?v=ded92bcd46"></script>
+<script defer src="js/whatsnew-scenes.js?v=8b7a2e1222"></script>
+<script defer src="js/todo.js?v=e45c613ae6"></script>
+<script defer src="js/ical.js?v=9a5f4b9451"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
+<script defer src="js/widgets-catalog.js?v=138929af5f"></script>
+<script defer src="js/widgets.js?v=9a116e6151"></script>
+<script defer src="js/cloudconfig.js?v=4f2bc1ecc7"></script>
+<script defer src="js/mcp.js?v=45818e620a"></script>
+<script defer src="js/business.js?v=c07cad7de2"></script>
+<script defer src="js/bizchat.js?v=aae0a9fdf2"></script>
+<script defer src="js/wallpaper.js?v=d8a7546fef"></script>
+<script defer src="js/blockpicker.js?v=f1249398a3"></script>
+<script defer src="js/inlineicon.js?v=90c03ff783"></script>
+<script defer src="js/complete.js?v=05a8465074"></script>
+<script defer src="js/toolbarprefs.js?v=3986c8d8bd"></script>
+<script defer src="js/split.js?v=c4ff5034b5"></script>
+<script defer src="js/photodrop.js?v=2a23e4d93e"></script>
+<script defer src="js/imagepick.js?v=ae227eb428"></script>
+<script defer src="js/solo.js?v=b04d2a773e"></script>
+<script defer src="js/explorer.js?v=8d68142883"></script>
+<script defer src="js/ctxhold.js?v=21ae6baaf5"></script>
+<script defer src="js/artefacts.js?v=b659f2f275"></script>
+<script defer src="js/cococreate.js?v=0592c38b63"></script>
+<script defer src="js/iamemoire.js?v=b5e47d7168"></script>
+<script defer src="js/iacours.js?v=4b76abd1e3"></script>
+<script defer src="js/iaquiz.js?v=1fd359ffa7"></script>
+<script defer src="js/iachat.js?v=d4e828563c"></script>
+<script defer src="js/pubs.js?v=d5b597a94d"></script>
 </body>
 </html>
