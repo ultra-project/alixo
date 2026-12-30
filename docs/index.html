@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alixo — Cockpit d'amphi</title>
 <!-- « ?login » (site vitrine) : écran de connexion seul, sans attendre l'application (js/porte.js). AVANT les feuilles de style : un script intégré placé après elles attend qu'elles soient toutes chargées --><script>(function(){try{var q=location.search,p=new URLSearchParams(q);if(!p.has('login')||!/^https?:$/.test(location.protocol)||window.alixoDesktop||!navigator.onLine||/^[A-Za-z0-9]{20}$/.test(p.get('join')||'')||localStorage.getItem('alixo.wipe')!==null)return;var s=null;try{s=JSON.parse(localStorage.getItem('alixo.session.v1'));}catch(e){}if(s&&s.uid)return;location.replace('connexion.html'+q+(/\/mobile(\.html)?$/.test(location.pathname)&&!p.has('tel')?'&tel=1':'')+location.hash);}catch(e){}})();</script>
-<link rel="stylesheet" href="styles.css?v=9cc37cfffd">
+<link rel="stylesheet" href="styles.css?v=4cbd29f69e">
 <link rel="stylesheet" href="popups.css?v=1ba7143709">
 <link rel="stylesheet" href="plusoffer.css?v=1d2e8aef6f">
 <link rel="stylesheet" href="quiz.css?v=329c9fedc2">
@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="shareview.css?v=3503751085">
 <link rel="stylesheet" href="slides.css?v=8fb275466e">
 <link rel="stylesheet" href="libtools.css?v=06055baaed">
-<link rel="stylesheet" href="refonte.css?v=76297d3b62">
+<link rel="stylesheet" href="refonte.css?v=a7cc8fbaf8">
 <link rel="stylesheet" href="modals.css?v=784ecda9ea">
 <link rel="stylesheet" href="flow.css?v=7fa998ffdd">
 <link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
@@ -91,7 +91,6 @@
   <aside id="libnav" class="glass">
     <button id="ln-accueil" class="ln-agenda ln-accueil" title="Accueil : tes scores, ta journée, ta semaine"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v9h12v-9"/></svg><span>Accueil</span></button>
     <button id="ln-ia" class="ln-agenda ln-ia" title="Alixo IA : discuter avec Coco, avec ou sans cours"><svg viewBox="0 0 24 24"><path d="M12.5 4.5H6A2.5 2.5 0 0 0 3.5 7v7A2.5 2.5 0 0 0 6 16.5h1V20l4.3-3.5H17a2.5 2.5 0 0 0 2.5-2.5v-1.5"/><path d="M18.5 2.5l1.100 2.900 2.900 1.100-2.900 1.100-1.100 2.900-1.100-2.900-2.900-1.100 2.900-1.100Z"/></svg><span>Alixo IA</span></button>
-    <button id="ln-shared" class="ln-agenda ln-shared" title="Alixo Share : cours et dossiers partagés avec vous, invitations"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Partagés avec moi</span><span id="share-badge" class="ln-next" hidden></span></button>
     <button id="ln-workspace" class="ln-agenda ln-workspace" title="Workspace : séances déposées par les membres d’Alixo, à ajouter à votre bibliothèque"><svg viewBox="0 0 24 24"><path d="M2.5 4h2.6l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.3a1.6 1.6 0 0 0 1.6-1.2L21 8H6"/><path d="M6.9 12h13"/><circle cx="9.5" cy="20" r="1.4"/><circle cx="17.5" cy="20" r="1.4"/></svg><span>Workspace</span></button>
     <button id="ln-artefacts" class="ln-agenda ln-artefacts" title="Artéfacts : quiz, fiches et documents créés par Coco"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg><span>Artéfacts</span></button>
     <button id="ln-todo" class="ln-agenda ln-todo" title="Tâches à faire : catégories, échéances (Ctrl+Maj+K)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.2"/><path d="m4.5 7 1.4 1.4L8.5 5.6M11 7h10M11 17h10"/><rect x="3" y="14" width="6" height="6" rx="1.2"/></svg><span>Tâches</span><span id="todo-badge" class="ln-next" hidden></span></button>
@@ -101,6 +100,7 @@
         <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v6M9 14h6"/></svg>
       </button>
     </div>
+    <button id="ln-shared" class="ln-agenda ln-shared" title="Partagés avec moi : cours, dossiers et invitations reçus"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Partagés avec moi</span><span id="share-badge" class="ln-next" hidden></span></button>
     <div id="folder-tree"></div>
   </aside>
   <!-- 1.65.0 : poignée de largeur de la barre latérale (réglage libNavW) ; la relâcher tout à gauche masque la barre (libNavHidden) -->
@@ -499,7 +499,7 @@
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
 <script src="js/sanitize.js?v=badcdd25ed"></script>
-<script src="js/app.js?v=fccf0e087f"></script>
+<script src="js/app.js?v=ca0dad1b87"></script>
 <script src="js/pagetabs.js?v=5f303c2327"></script>
 <script src="js/folderedit.js?v=5373146a00"></script>
 <script src="js/textstyles.js?v=ffe404d031"></script>
@@ -542,12 +542,12 @@
 <script src="js/workspace.js?v=1119a0bd05"></script>
 <script src="js/notify.js?v=7f66935f1c"></script>
 <script src="js/whatsnew.js?v=ded92bcd46"></script>
-<script src="js/whatsnew-scenes.js?v=ca5aedd318"></script>
+<script src="js/whatsnew-scenes.js?v=f552f81db0"></script>
 <script src="js/todo.js?v=e45c613ae6"></script>
 <script src="js/ical.js?v=9a5f4b9451"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script src="js/agendas.js?v=53263bd5ee"></script>   <!-- 1.81 : fenêtre « Calendriers » et connexion à Google Agenda — après ical.js -->
 <script src="js/widgets-catalog.js?v=138929af5f"></script>
-<script src="js/stats.js?v=2459cf9cf0"></script>
+<script src="js/stats.js?v=bb1b3237e4"></script>
 <script src="js/widgets.js?v=9a116e6151"></script>
 <script src="js/cloudconfig.js?v=4f2bc1ecc7"></script>
 <script src="js/mcp.js?v=45818e620a"></script>

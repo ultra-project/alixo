@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = '57295d94b3a693b9';
+const VERSION = '7fb6baadb284f55e';
 const CORE = {
  "accueil.css": "8cf337a392c30e50101b5a54f863bfbd355ca75309811aa93c0d7ce5aea63d50",
  "aiquiz.css": "82940e5c2219b550be88ba74fffc12eec8e0039675efd059d9dc476ce45ab87e",
@@ -40,7 +40,7 @@ const CORE = {
  "js/aiquiz.js": "771d1fd7a93d31814f75489ef626d8d49b21c3c53466842744c4b578944f72b0",
  "js/alixoai.js": "197bfd2e87ca280e8410a6acadc0598cbb673991a45ecb9e8ebfc5e2f3de561b",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "fccf0e087fe764e357ae3ecf24a04965904efb270b79e080ffec703af49199be",
+ "js/app.js": "ca0dad1b87d03751f5241e4a8ed01b72bc6b970d923f5e3dd160988f947655a3",
  "js/artefacts.js": "b659f2f275f0546605641e8d8d7c0238238989358f8e4d3f7b3a70bfb61f8bb9",
  "js/auth.js": "c3a17d3484f0f30c251eaa3035a06e8e2c61c2e78469a512ef72e819a3d9a48a",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
@@ -112,7 +112,7 @@ const CORE = {
  "js/slides.js": "3ecf4203f8d7b702316c7c1f30235db641633c4b001508b4cad4980cdc7d8096",
  "js/specblocks.js": "f478010acfd8a7db514c1a039f8f492b3b7e9815731e59ffe776292aa631226d",
  "js/split.js": "c4ff5034b55e7c0589d53144ebcfc2699dc6128059f29a495e27a3aff4d26d0c",
- "js/stats.js": "2459cf9cf0207852b4b82fa7d2a2f683f54191655c96fb275175035e14c22cdd",
+ "js/stats.js": "bb1b3237e4ceaa7013b3e77c38b40cd6be336c77ec142e6920c848afd02a0498",
  "js/sync.js": "b1b7823d60642a37867d3760052a6146f7b1946fd9426c3688a4bad1984c4df6",
  "js/textstyles.js": "ffe404d031da95a453c0ccaee716b63abc9ef5a3e23d6ea965f6686bc5664305",
  "js/timeline.js": "13e2424ee0967a61d1cab942dac3235b55d29f856698243028807e39f00ed882",
@@ -124,7 +124,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "65e6fe5bb738ce11778840f5b808c59a6ab7164c3b22c80d8bbc70dbb083fbcf",
- "js/whatsnew-scenes.js": "ca5aedd318b4ec54d7c4559bdb58d6dd59b7863950e5fa9b2c67c6199649d046",
+ "js/whatsnew-scenes.js": "f552f81db0ee238631dd4d0909381dcdfe06352ecf3ede4ce277efe75a07755c",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/workspace.js": "1119a0bd0596358fd8e9e31fa06e6541d68e41b99bcee7721721f37919dd62be",
  "js/xlsx.js": "1e65e52a9f8a8483eaf122fe698de7806e7661881a7cb60b35924f9dfe643d1d",
@@ -137,7 +137,7 @@ const CORE = {
  "mobile-reglages.css": "b91f3e99ba2c03b430058bcd3204f49cf5c06526b5ba4782e7b9a0abfbb55f32",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "5e4b0bc7c33cf18ac4eeb3a90b1df78cb3f2fd2bd322d578fd377c5e3dbbd231",
- "mobile.html": "5e8c1d75ce4ac9d1cac47a9dd81701866f48e32d204a889551e0e5901917d648",
+ "mobile.html": "0572e8060871f88d74ecdd44954fe176a8a5e961798f0cf6823f32d95241e00b",
  "modals.css": "784ecda9ea995abb6e671f59b017f1cc43e8c74c71fb189282576b11ba1733e0",
  "motdepasse.css": "6bef4e1828e66a1d7f053051f9ff50082bff0b46884d2209f656f5504e1f92b9",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
@@ -147,7 +147,7 @@ const CORE = {
  "quizedit.css": "8a8cba4a4b69ecac15e87e60a797e1fb1465841ee784eb1a186252d1a3acf671",
  "shareview.css": "3503751085ecf8e738da2d561166b0d7b3117ae2436be91e2a1f61cfab5f2396",
  "slides.css": "8fb275466ec0a3abeec3f8c4d6665cc8f34986f6deb297dc86d62fc1f0f81894",
- "styles.css": "9cc37cfffdac4ab888f96d41112fe3eff29cad979e661c18a4cd30477328f02a",
+ "styles.css": "4cbd29f69ef559e95c8844637c47d18cd1db974c0570d100c397368a271a5d82",
  "timeline.css": "4747094eeb7e2aa5864d37c8b59941c69faa3e2d8939014b6c9d543dbebc3806",
  "todo.css": "7b7f7cdc606009bac2d2fe4c5f4475785f927615c8f077da0d455754e43845c0",
  "whatsnew.css": "a14d9738e919a3bd7c19a9eb7e59222f487409c14ad538ff0cffd047df779b01",
