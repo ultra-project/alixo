@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/api.js https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/ 'sha256-zduH9sR/6HgjaePYfz0jIfQO6pKriaSd/Scg5w30YBQ=' 'sha256-W8ABbBH86sF8tvmyKHw3F3pPoXGB9+Lyhpv+SdJEJlA=' 'sha256-Mb+NIaHEjtEzne1o8Be7/qtHkCvpwQPtbfE5LAuQEhk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob: https:; connect-src 'self' https: wss: blob: data: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- avant tout autre script : rien ne démarre dans le cadre d'un autre site -->
+<script src="js/cadre.js?v=4d72049084"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alixo — Cockpit d'amphi</title>
 <!-- « ?login » (site vitrine) : écran de connexion seul, sans attendre l'application (js/porte.js). AVANT les feuilles de style : un script intégré placé après elles attend qu'elles soient toutes chargées --><script>(function(){try{var q=location.search,p=new URLSearchParams(q);if(!p.has('login')||!/^https?:$/.test(location.protocol)||window.alixoDesktop||!navigator.onLine||/^[A-Za-z0-9]{20}$/.test(p.get('join')||'')||localStorage.getItem('alixo.wipe')!==null)return;var s=null;try{s=JSON.parse(localStorage.getItem('alixo.session.v1'));}catch(e){}if(s&&s.uid)return;location.replace('connexion.html'+q+(/\/mobile(\.html)?$/.test(location.pathname)&&!p.has('tel')?'&tel=1':'')+location.hash);}catch(e){}})();</script>
@@ -482,7 +484,7 @@
      « defer » : chargé pendant ce temps, exécuté après, dans l'ordre écrit ici, avant DOMContentLoaded. Un nouveau module va dans la seconde partie. -->
 <script src="js/lazy.js?v=d495e6a871"></script>   <!-- 1.82 : bibliothèques à la demande, avant tout le reste -->
 <script src="js/attente.js?v=7b2b09b2b5"></script>
-<script src="firebase-config.js?v=2366d3a04d"></script>
+<script src="firebase-config.js?v=4dec0b9c4f"></script>
 <script src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
 <script src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
 <script src="js/vendor/firebase-firestore-compat.js?v=a0f75faf23"></script>
@@ -511,9 +513,9 @@
 <script src="js/timeline.js?v=13e2424ee0"></script>
 <script src="js/fiche.js?v=ed0f0dc11b"></script>
 <script src="js/imgtools.js?v=47841e247e"></script>
-<script src="js/sanitize.js?v=badcdd25ed"></script>
-<script src="js/app.js?v=c62634ccbc"></script>
-<script src="js/quizcore.js?v=b7edf93a31"></script>
+<script src="js/sanitize.js?v=f79e08080a"></script>
+<script src="js/app.js?v=a5ebb45fbb"></script>
+<script src="js/quizcore.js?v=f5c3c2ee4b"></script>
 <script src="js/stats.js?v=bb1b3237e4"></script>
 <script src="js/accueil.js?v=00570edaef"></script>
 <script defer src="js/pagetabs.js?v=5f303c2327"></script>
@@ -524,10 +526,10 @@
 <script defer src="js/slides-bank.js?v=ed2c57baad"></script>
 <script defer src="js/slides-media.js?v=9b4e21b2bd"></script>
 <script defer src="js/slides-present.js?v=94c922b3fc"></script>
-<script defer src="js/sheets.js?v=80f31f52dc"></script>
+<script defer src="js/sheets.js?v=41909cd56b"></script>
 <script defer src="js/board.js?v=07db31ef19"></script>
 <script defer src="js/quizfx.js?v=666221bb9b"></script>
-<script defer src="js/quiz.js?v=eb75798cab"></script>
+<script defer src="js/quiz.js?v=2fe522259f"></script>
 <script defer src="js/nest.js?v=892dca40a0"></script>
 <script defer src="js/files.js?v=60745cd2c6"></script>
 <script defer src="js/docedit.js?v=43834345ed"></script>
@@ -548,19 +550,19 @@
 <script defer src="js/alx.js?v=e87e0f823a"></script>
 <script defer src="js/coedit.js?v=1065e4c472"></script>
 <script defer src="js/sync.js?v=c078bd4eb2"></script>   <!-- 1.68.0 : après coedit.js (fusion des séances modifiées sur deux appareils) -->
-<script defer src="js/share.js?v=daa43bc504"></script>
+<script defer src="js/share.js?v=48126958fd"></script>
 <script defer src="js/shareview.js?v=d3a6ae8c7f"></script>   <!-- 1.59.0 : lecteur d'un lien de partage sans compte (après share.js : façade et fonctions pures) -->
-<script defer src="js/workspace.js?v=1119a0bd05"></script>
+<script defer src="js/workspace.js?v=54a78849a3"></script>
 <script defer src="js/notify.js?v=7f66935f1c"></script>
 <script defer src="js/whatsnew.js?v=ded92bcd46"></script>
-<script defer src="js/whatsnew-scenes.js?v=a9834f8fc8"></script>
+<script defer src="js/whatsnew-scenes.js?v=500a72d15f"></script>
 <script defer src="js/todo.js?v=e45c613ae6"></script>
 <script defer src="js/ical.js?v=9a5f4b9451"></script>   <!-- 1.66.0 : calendriers externes en lecture seule (abonnement iCal, import .ics) — après app.js -->
 <script defer src="js/widgets-catalog.js?v=138929af5f"></script>
-<script defer src="js/widgets.js?v=9a116e6151"></script>
+<script defer src="js/widgets.js?v=985571f514"></script>
 <script defer src="js/cloudconfig.js?v=4f2bc1ecc7"></script>
 <script defer src="js/mcp.js?v=45818e620a"></script>
-<script defer src="js/business.js?v=c07cad7de2"></script>
+<script defer src="js/business.js?v=644a36a228"></script>
 <script defer src="js/bizchat.js?v=aae0a9fdf2"></script>
 <script defer src="js/wallpaper.js?v=d8a7546fef"></script>
 <script defer src="js/blockpicker.js?v=f1249398a3"></script>

@@ -30,6 +30,35 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* Fiches écrites par les applications (profils, entreprises, membres, dépôts, clés…) : leurs champs peuvent être n'importe quoi.
+     Elles sont remises en forme dès la lecture : textes en texte, nombres en nombres (sinon retirés), et l'identifiant est TOUJOURS
+     celui du document (un champ « uid » glissé dans une fiche ferait agir sur le compte d'un autre). Une fiche mal formée
+     s'affiche ainsi comme les autres, sans jamais empêcher leur rendu. */
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const asNum = v => { if (v && typeof v.toMillis === 'function') v = v.toMillis(); const n = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN; return Number.isFinite(n) && Math.abs(n) <= 8.64e15 ? n : undefined; };
+  const asTxt = v => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : undefined);
+  function tidy(data, nums, texts, ids) {
+    const o = Object.assign({}, isObj(data) ? data : {});
+    const set = (k, v) => { if (v === undefined) delete o[k]; else o[k] = v; };
+    for (const k of nums) if (k in o) set(k, asNum(o[k]));
+    for (const k of texts) if (k in o) set(k, asTxt(o[k]));
+    return Object.assign(o, ids);
+  }
+  const NUMS = ['lastSeen', 'deliveredAt', 'readAt', 'activeAt', 'createdAt', 'updatedAt', 'joinedAt', 'addedAt', 'disabledAt', 'usedAt', 'ts'];
+  const TEXTS = ['email', 'emailLower', 'name', 'nameLower', 'pseudo', 'label', 'note', 'by', 'title', 'text', 'kind', 'reason', 'role'];
+  function tidyProfile(id, data) {
+    const p = tidy(data, [...NUMS, 'nDocs'], [...TEXTS, 'version', 'platform', 'activity', 'disabledReason', 'disabledRule', 'disabledOrigin'], { uid: id });
+    p.specialites = Array.isArray(p.specialites) ? p.specialites.filter(x => typeof x === 'string' && x).slice(0, 30) : [];
+    p.storage = isObj(p.storage) ? tidy(p.storage, ['total', 'docs', 'imgs', 'files', 'nDocs', 'nFiles', 'at'], [], {}) : null;
+    return p;
+  }
+  const tidyPlan = data => { const p = tidy(data, [...NUMS, 'until', 'since', 'endedAt'], [...TEXTS, 'orgId'], {}); p.stripe = isObj(p.stripe) ? tidy(p.stripe, [], ['status', 'customerId', 'subscriptionId'], {}) : null; return p; };
+  const tidyOrg = (id, data) => { const o = tidy(data, [...NUMS, 'seats', 'plusSeats', 'codeAt', 'chatAt'], [...TEXTS, 'code', 'ownerUid', 'ownerEmail', 'ownerName', 'plan'], { id }); o.stripe = isObj(o.stripe) ? tidy(o.stripe, [], ['status', 'customerId', 'subscriptionId'], {}) : null; return o; };
+  const tidyWork = (id, data) => tidy(data, [...NUMS, 'reports', 'downloads', 'stars', 'comments'], [...TEXTS, 'uid', 'subject', 'level'], { id });
+  /* CSV : texte qu'un tableur prendrait pour une formule, précédé d'une apostrophe ; un nombre, même négatif, est laissé tel quel
+     (même règle dans app/js/sheets.js) */
+  const csvText = t => ((/^[\s\u00a0\u3000]*[=+\-@\uff1d\uff0b\uff0d\uff20]/.test(t) || /^[\t\r\n]/.test(t)) && !/^-?\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:[ \u00a0\u202f]?[€%])?$/.test(t) ? "'" + t : t);
+  const csvCell = v => `"${csvText(String(v ?? '')).replace(/"/g, '""')}"`;
   /* 1.69.1 : code tiré par le générateur sûr de la plateforme (crypto), sans biais (octets hors du dernier multiple rejetés) — Math.random est prévisible */
   const draw = (al, n) => { const max = 256 - 256 % al.length; let out = ''; while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < max && out.length < n) out += al[b % al.length]; return out; };
   const uid8 = () => Math.random().toString(36).slice(2, 10);
@@ -159,25 +188,25 @@
 
   /* ---------------- données (temps réel) ---------------- */
   function start() {
-    unsubs.push(db.collection('profiles').onSnapshot(s => { state.profiles = s.docs.map(d => Object.assign({ uid: d.id }, d.data())); renderAll(); }, err => toast('Profils : ' + err.message)));
+    unsubs.push(db.collection('profiles').onSnapshot(s => { state.profiles = s.docs.map(d => tidyProfile(d.id, d.data())); renderAll(); }, err => toast('Profils : ' + err.message)));
     unsubs.push(db.collection('keys').onSnapshot(s => { state.assigned = new Map(s.docs.map(d => [d.id, d.data()])); renderAll(); }, err => toast('Clés attribuées : ' + err.message)));
-    unsubs.push(db.collection('plans').onSnapshot(s => { state.plans = new Map(s.docs.map(d => [d.id, d.data()])); renderAll(); }, err => toast('Alixo+ : ' + err.message + ' (règles Firestore à redéployer : collection plans)')));
+    unsubs.push(db.collection('plans').onSnapshot(s => { state.plans = new Map(s.docs.map(d => [d.id, tidyPlan(d.data())])); renderAll(); }, err => toast('Alixo+ : ' + err.message + ' (règles Firestore à redéployer : collection plans)')));
     unsubs.push(db.collection('config').doc('aikeys').onSnapshot(s => { state.keysDoc = s.exists ? s.data() : { keys: [] }; if (!Array.isArray(state.keysDoc.keys)) state.keysDoc.keys = []; renderKeys(); renderUsers(); renderDash(); }, err => toast('Réservoir de clés : ' + err.message)));
     unsubs.push(db.collection('config').doc('public').onSnapshot(s => { state.pub = s.exists ? s.data() : {}; renderAnn(); renderDash(); aiPubChanged(); }, err => toast('Config publique : ' + err.message)));
-    unsubs.push(db.collection('codes').onSnapshot(s => { state.codes = s.docs.map(d => Object.assign({ code: d.id }, d.data())); renderCodes(); renderDash(); }, err => toast('Clés Alixo+ : ' + err.message + ' (règles Firestore à redéployer ?)')));
-    unsubs.push(db.collection('admins').onSnapshot(s => { state.admins = s.docs.map(d => Object.assign({ uid: d.id }, d.data())); renderAdmins(); renderDash(); }, err => toast('Administrateurs : ' + err.message)));
+    unsubs.push(db.collection('codes').onSnapshot(s => { state.codes = s.docs.map(d => tidy(d.data(), [...NUMS, 'months'], [...TEXTS, 'usedBy', 'usedEmail'], { code: d.id })); renderCodes(); renderDash(); }, err => toast('Clés Alixo+ : ' + err.message + ' (règles Firestore à redéployer ?)')));
+    unsubs.push(db.collection('admins').onSnapshot(s => { state.admins = s.docs.map(d => tidy(d.data(), NUMS, [...TEXTS, 'addedBy'], { uid: d.id })); renderAdmins(); renderDash(); }, err => toast('Administrateurs : ' + err.message)));
     /* 1.32 : entreprises Alixo Business + tous leurs membres (requête de groupe de collections) */
-    unsubs.push(db.collection('orgs').onSnapshot(s => { state.orgs = s.docs.map(d => Object.assign({ id: d.id }, d.data())); renderOrgs(); }, err => toast('Entreprises : ' + err.message + ' (règles Firestore à redéployer : npm run rules)')));
-    unsubs.push(db.collectionGroup('members').onSnapshot(s => { state.orgMembers = s.docs.map(d => Object.assign({ uid: d.id, orgId: d.ref.parent.parent.id }, d.data())); renderOrgs(); }, err => console.warn('Membres des entreprises :', err.message)));
+    unsubs.push(db.collection('orgs').onSnapshot(s => { state.orgs = s.docs.map(d => tidyOrg(d.id, d.data())); renderOrgs(); }, err => toast('Entreprises : ' + err.message + ' (règles Firestore à redéployer : npm run rules)')));
+    unsubs.push(db.collectionGroup('members').onSnapshot(s => { state.orgMembers = s.docs.map(d => tidy(d.data(), NUMS, TEXTS, { uid: d.id, orgId: d.ref.parent.parent.id })); renderOrgs(); }, err => console.warn('Membres des entreprises :', err.message)));
     /* 1.53 : dépôts du Workspace, les plus signalés d'abord */
-    unsubs.push(db.collection('workspace').orderBy('reports', 'desc').limit(300).onSnapshot(s => { state.workspace = s.docs.map(d => Object.assign({ id: d.id }, d.data())); renderWorkspace(); }, err => console.warn('Workspace :', err.message)));
+    unsubs.push(db.collection('workspace').orderBy('reports', 'desc').limit(300).onSnapshot(s => { state.workspace = s.docs.map(d => tidyWork(d.id, d.data())); renderWorkspace(); }, err => console.warn('Workspace :', err.message)));
     /* 1.53.0 : les signalements (dépôts et commentaires) — groupe de collections `reports`, lisible par les administrateurs ;
        le chemin du parent dit s'il s'agit d'une fiche (workspace/{wid}) ou d'un commentaire (workspace/{wid}/comments/{cid}) */
     unsubs.push(db.collectionGroup('reports').onSnapshot(s => {
-      state.wsReports = s.docs.map(d => { const p = d.ref.parent.parent; const seg = p ? p.path.split('/') : []; return Object.assign({ by: d.id, wid: seg[0] === 'workspace' ? seg[1] : '', cid: seg[2] === 'comments' ? seg[3] : '' }, d.data()); }).filter(r => r.wid);
+      state.wsReports = s.docs.map(d => { const p = d.ref.parent.parent; const seg = p ? p.path.split('/') : []; return tidy(d.data(), NUMS, TEXTS, { by: d.id, wid: seg[0] === 'workspace' ? seg[1] : '', cid: seg[2] === 'comments' ? seg[3] : '' }); }).filter(r => r.wid);
       renderWorkspace();
     }, err => console.warn('Signalements :', err.message)));
-    unsubs.push(db.collection('audit').orderBy('ts', 'desc').limit(7).onSnapshot(s => renderAudit(s.docs.map(d => d.data())), err => { $('#dash-audit').innerHTML = `<div class="empty">Journal illisible : ${esc(err.message)}</div>`; }));
+    unsubs.push(db.collection('audit').orderBy('ts', 'desc').limit(7).onSnapshot(s => renderAudit(s.docs.map(d => tidy(d.data(), NUMS, [...TEXTS, 'byEmail', 'action', 'target'], {}))), err => { $('#dash-audit').innerHTML = `<div class="empty">Journal illisible : ${esc(err.message)}</div>`; }));
     unsubs.push(db.collection('config').doc('msglog').onSnapshot(s => { const d = s.exists ? s.data() : {}; state.msglog = Array.isArray(d.items) ? d.items : []; renderMsgLog(); }, err => toast('Journal des messages : ' + err.message)));
     /* les durées relatives (« il y a 3 min », présence) se rafraîchissent d'elles-mêmes */
     clearInterval(tickTm); tickTm = setInterval(() => { if (!$('#v-users').hidden) renderUsers(); if (!$('#v-dash').hidden) renderDash(); }, 30000);
@@ -235,7 +264,7 @@
     $('#dash-tiles').innerHTML = mini('blue', 'clock', nf(actToday), 'actifs aujourd’hui', '') + mini('green', 'users', nf(act7), 'actifs sur 7 jours', '') + mini('red', 'ban', nf(P.filter(p => p.disabled).length), 'suspendus', '') +
       mini('amber', 'mega', nf(anns), 'annonces actives', '') + mini('violet', 'ticket', nf(freeCodes), 'clés Alixo+ libres', '') + mini('gray', 'shield', nf(state.admins.length), 'admins', '') + aiDashTile(mini);
     /* versions */
-    const vers = {}; P.forEach(p => { if (p.version) vers[p.version] = (vers[p.version] || 0) + 1; });
+    const vers = Object.create(null); P.forEach(p => { if (p.version) vers[p.version] = (vers[p.version] || 0) + 1; });
     const top = Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 6), max = top.length ? top[0][1] : 1, latest = state.pub.latestVersion || '';
     const plat = k => P.filter(p => p.platform === k).length;
     $('#dash-version').innerHTML = `<div class="vstat"><span>Plateformes</span><span><span class="chip dim">PC × ${plat('desktop')}</span><span class="chip dim">web × ${plat('web')}</span></span></div>
@@ -369,7 +398,7 @@
     const P = state.profiles, mode = dashUI.mode;
     let cats;
     if (mode === 'spec') {
-      const grp = p => { const s = (p.specialites || [])[0]; if (!s) return 'Non renseignée'; if (s === 'droit') return 'Droit'; if (s === 'economie') return 'Économie'; if (HEALTH.includes(s)) return 'Santé'; if (s === 'commerce') return 'Commerce'; if (s === 'staps') return 'STAPS'; return 'Autres'; };
+      const grp = p => { const s = Array.isArray(p.specialites) ? p.specialites[0] : ''; if (!s) return 'Non renseignée'; if (s === 'droit') return 'Droit'; if (s === 'economie') return 'Économie'; if (HEALTH.includes(s)) return 'Santé'; if (s === 'commerce') return 'Commerce'; if (s === 'staps') return 'STAPS'; return 'Autres'; };
       const c = {}; P.forEach(p => { const g = grp(p); c[g] = (c[g] || 0) + 1; });
       cats = ['Droit', 'Économie', 'Santé', 'Commerce', 'STAPS'].map(k => [k, c[k] || 0]).concat([['Autres', (c.Autres || 0) + (c['Non renseignée'] || 0)]]);
     } else if (mode === 'plan') {
@@ -379,7 +408,7 @@
       const d = P.filter(p => p.platform === 'desktop').length, w = P.filter(p => p.platform === 'web').length;
       cats = [['Version PC', d], ['Version web', w], ['Inconnue', P.length - d - w]];
     } else {
-      const v = {}; P.forEach(p => { const k = p.version || '?'; v[k] = (v[k] || 0) + 1; });
+      const v = Object.create(null); P.forEach(p => { const k = p.version || '?'; v[k] = (v[k] || 0) + 1; });
       const top = Object.entries(v).filter(([k]) => k !== '?').sort((a, b) => b[1] - a[1]).slice(0, 4);
       cats = top.concat([['Autres', P.length - top.reduce((n, [, c]) => n + c, 0)]]);
     }
@@ -443,13 +472,15 @@
   }
   const keyChip = p => { const a = state.assigned.get(p.uid); const k = a ? keyById(a.keyId) : null; return hasKey(p.uid) ? `<span class="chip ok" title="${esc(mask(a.ai) + ' · ' + (a.model || ''))}">${esc(k ? keyLabel(k) : 'clé hors réservoir')}${a.force ? ' · imposée' : ''}</span>` : a ? '<span class="chip warn" title="Attribution antérieure à 1.28 (clé xAI ou Google) : l’application l’ignore — attribuer un accès Qwen3.8">ancienne clé</span>' : '<span class="muted">—</span>'; };
   const planChip = p => { const pl = planOf(p.uid); return planActive(pl) ? `<span class="chip brand" title="${esc(pl.note || '')}${pl.by ? ' · par ' + esc(pl.by) : ''}"><svg class="ic xs"><use href="#i-crown"/></svg>Alixo+</span><div class="cell-sub">${esc(planLabel(pl))}</div>` : (pl && pl.plus ? '<span class="chip warn" title="Abonnement arrivé à échéance">expiré</span>' : '<span class="muted">Gratuit</span>'); };
-  const specChips = (p, max = 2) => { const S = (p.specialites || []).map(s => SPECS[s] || s); return S.length ? S.slice(0, max).map(s => `<span class="chip dim">${esc(s)}</span>`).join('') + (S.length > max ? `<span class="chip dim more-chip" title="${esc(S.slice(max).join(', '))}">+${S.length - max}</span>` : '') : '<span class="muted">—</span>'; };
+  const specChips = (p, max = 2) => { const S = (Array.isArray(p.specialites) ? p.specialites : []).map(s => (Object.hasOwn(SPECS, s) ? SPECS[s] : s)); return S.length ? S.slice(0, max).map(s => `<span class="chip dim">${esc(s)}</span>`).join('') + (S.length > max ? `<span class="chip dim more-chip" title="${esc(S.slice(max).join(', '))}">+${S.length - max}</span>` : '') : '<span class="muted">—</span>'; };
   function renderUsers() {
     const list = filteredUsers(), now = Date.now(), f = $('#users-f').value, latest = state.pub.latestVersion || '';
     $('#users-count').textContent = `${list.length} / ${state.profiles.length}`;
     $$('#users-chips [data-f]').forEach(b => { b.classList.toggle('on', b.dataset.f === f); b.querySelector('b').textContent = state.profiles.filter(p => userMatches(p, b.dataset.f, now)).length; });
     $$('#users-tbl th[data-sort]').forEach(th => { th.classList.toggle('sorted', th.dataset.sort === usort.key); th.dataset.dir = usort.dir > 0 ? 'asc' : 'desc'; });
-    $('#users-tbl tbody').innerHTML = list.length ? list.map(p => {
+    /* une fiche dont l'affichage échouerait garde une ligne minimale : elle ne prive jamais des autres */
+    const line = (p, fn) => { try { return fn(p); } catch (err) { console.warn('Fiche illisible :', p.uid, err); return `<tr data-uid="${esc(p.uid)}"><td colspan="8">${esc(p.uid)} <span class="chip warn">fiche illisible</span></td></tr>`; } };
+    $('#users-tbl tbody').innerHTML = list.length ? list.map(u => line(u, p => {
       const isAdm = state.admins.some(x => x.uid === p.uid);
       const pr = presence(p);
       const old = latest && p.version && cmpVer(p.version, latest) < 0;
@@ -458,11 +489,11 @@
         <td title="${esc(when(p.lastSeen))}"><div class="st-line"><i class="dot ${pr.on ? (pr.cls.includes('idle') ? 'warn' : 'ok') : ''}"></i>${pr.on ? 'En ligne' : (p.lastSeen ? 'Hors ligne' : 'Jamais connecté')}</div><div class="cell-sub">${pr.on ? esc(pr.label.replace('Connecté · ', '')) : ago(p.lastSeen)}</div></td>
         <td><div class="chips">${specChips(p)}</div></td>
         <td>${p.version ? `<span class="chip ${old ? 'warn' : 'dim'}" title="${old ? 'Plus ancienne que la version annoncée ' + esc(latest) : 'À jour'}">${esc(p.version)}</span><div class="cell-sub">${p.platform === 'desktop' ? 'PC' : p.platform === 'web' ? 'Web' : '—'}</div>` : '<span class="muted">—</span>'}</td>
-        <td class="num">${p.nDocs ?? '—'}</td>
+        <td class="num">${esc(p.nDocs ?? '—')}</td>
         <td>${planChip(p)}</td>
         <td>${keyChip(p)}</td>
         <td class="menu-cell"><button class="icon-btn kebab" data-umenu aria-label="Actions" title="Actions"><svg class="ic"><use href="#i-dots"/></svg></button></td></tr>`;
-    }).join('') : '<tr><td colspan="8" class="empty">Aucun utilisateur ne correspond.</td></tr>';
+    })).join('') : '<tr><td colspan="8" class="empty">Aucun utilisateur ne correspond.</td></tr>';
     const n = $('#msg-all-n'); if (n) n.textContent = `${list.length} destinataire${list.length > 1 ? 's' : ''}`;
   }
 
@@ -572,7 +603,7 @@
         ${row('Version', p.version ? `${esc(p.version)} · ${p.platform === 'desktop' ? 'PC' : p.platform === 'web' ? 'web' : '?'}` : '—')}
         ${row('Spécialités', `<div class="chips">${specChips(p, 99)}</div>`)}
         ${row('Séances', esc(p.nDocs ?? '—'))}
-        ${row('Stockage', st ? `${fmtBytes(st.total)} <span class="muted small">(${st.nFiles ?? 0} fichier${(st.nFiles || 0) > 1 ? 's' : ''})</span>` : '<span class="muted">non mesuré</span>')}
+        ${row('Stockage', st ? `${fmtBytes(st.total)} <span class="muted small">(${esc(st.nFiles ?? 0)} fichier${(st.nFiles || 0) > 1 ? 's' : ''})</span>` : '<span class="muted">non mesuré</span>')}
         ${row('Formule', (planActive(pl) ? `Alixo+ · ${esc(planLabel(pl))}${pl.note ? `<div class="cell-sub">${esc(pl.note)}</div>` : ''}` : pl && pl.plus ? 'Alixo+ expiré' : 'Gratuite') + (pl && pl.stripe && pl.stripe.customerId ? `<div class="cell-sub">Stripe : ${esc(pl.stripe.status || '')}${pl.stripe.cancelAtPeriodEnd ? ', résiliation programmée' : ''} · <a href="https://dashboard.stripe.com/customers/${esc(pl.stripe.customerId)}" target="_blank" rel="noopener">fiche client</a></div>` : ''))}
         ${row('Accès IA', keyChip(p) + (a && a.note ? `<div class="cell-sub">${esc(a.note)}</div>` : ''))}
         ${row('UID', `<code class="key-mask" data-copy-uid>${esc(p.uid)}</code>`)}
@@ -585,8 +616,8 @@
     });
   }
   $('#users-csv').addEventListener('click', () => {
-    const rows = [['uid', 'email', 'nom', 'pseudo', 'specialites', 'statut', 'derniere_ouverture', 'version', 'plateforme', 'seances', 'cle_ia', 'alixo_plus', 'alixo_plus_fin', 'suspendu']].concat(filteredUsers().map(p => { const pl = planOf(p.uid); return [p.uid, p.email || '', p.name || '', p.pseudo || '', (p.specialites || []).join('|'), presence(p).label, p.lastSeen ? new Date(p.lastSeen).toISOString() : '', p.version || '', p.platform || '', p.nDocs ?? '', state.assigned.has(p.uid) ? 'oui' : 'non', planActive(pl) ? 'oui' : 'non', planActive(pl) && pl.until ? new Date(+pl.until).toISOString() : '', p.disabled ? 'oui' : 'non']; }));
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const rows = [['uid', 'email', 'nom', 'pseudo', 'specialites', 'statut', 'derniere_ouverture', 'version', 'plateforme', 'seances', 'cle_ia', 'alixo_plus', 'alixo_plus_fin', 'suspendu']].concat(filteredUsers().map(p => { const pl = planOf(p.uid); return [p.uid, p.email || '', p.name || '', p.pseudo || '', p.specialites.join('|'), presence(p).label, p.lastSeen ? new Date(p.lastSeen).toISOString() : '', p.version || '', p.platform || '', p.nDocs ?? '', state.assigned.has(p.uid) ? 'oui' : 'non', planActive(pl) ? 'oui' : 'non', planActive(pl) && pl.until ? new Date(+pl.until).toISOString() : '', p.disabled ? 'oui' : 'non']; }));
+    const csv = rows.map(r => r.map(csvCell).join(';')).join('\n');
     audit('users.csv', '', { n: rows.length - 1 });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = `alixo-utilisateurs-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   });
@@ -620,7 +651,7 @@
     /* 1.26 : tailles déclarées par l'application (profiles/{uid}.storage) — le panneau ne lit plus users/{uid} */
     const st = p.storage || null;
     modal(`<h3>Stockage de ${esc(p.email || p.uid)}</h3><div id="st-body" class="storage">${st
-      ? `<p><b>${fmtBytes(st.total)}</b> dans la base (${((st.total || 0) / 1073741824).toFixed(3).replace('.', ',')} Go)</p><p>Cours : <b>${st.nDocs ?? '—'}</b> séances · ${fmtBytes(st.docs)}<br>Images : ${fmtBytes(st.imgs)}<br>Fichiers : <b>${st.nFiles ?? '—'}</b> · ${fmtBytes(st.files)}</p><p class="muted small">Tailles calculées par l’application le ${when(st.at)}. Le contenu des cours n’est pas accessible depuis le panneau.</p>`
+      ? `<p><b>${fmtBytes(st.total)}</b> dans la base (${((st.total || 0) / 1073741824).toFixed(3).replace('.', ',')} Go)</p><p>Cours : <b>${esc(st.nDocs ?? '—')}</b> séances · ${fmtBytes(st.docs)}<br>Images : ${fmtBytes(st.imgs)}<br>Fichiers : <b>${esc(st.nFiles ?? '—')}</b> · ${fmtBytes(st.files)}</p><p class="muted small">Tailles calculées par l’application le ${when(st.at)}. Le contenu des cours n’est pas accessible depuis le panneau.</p>`
       : '<p class="muted">Pas encore de mesure : l’application (1.26 ou plus récente) envoie les tailles à sa prochaine ouverture.</p>'}</div><div class="modal-foot"><button class="btn ghost" data-close>Fermer</button></div>`);
   }
 
@@ -1219,7 +1250,7 @@
   /* ---------------- Workspace (1.53) : modération minimale ----------------
      workspace/{wid} → fiche publique { uid, pseudo, title, kind, reports, downloads, stars, comments, ready, hidden, pub, createdAt… }
      + chunks/{n} (archive). L'administrateur masque (hidden: true, pub: false), réaffiche, ou supprime fiche et morceaux. */
-  state.workspace = []; state.wsReports = []; state.wsOpen = new Set(); state.wsComments = {}; state.wsShowBy = new Set();
+  state.workspace = []; state.wsReports = []; state.wsOpen = new Set(); state.wsComments = Object.create(null); state.wsShowBy = new Set();
   const WS_ID = /^[\w-]{1,64}$/;
   const WS_REASON = { droits: 'Droits d’auteur', inapproprie: 'Contenu inapproprié', perso: 'Données personnelles', autre: 'Autre' };
   /* 1.53.0 : motifs, textes et dates des signalements d'un dépôt et de ses commentaires ; le signaleur n'apparaît qu'à la demande */
@@ -1227,7 +1258,7 @@
     const reps = state.wsReports.filter(r => r.wid === w.id).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const line = r => `<li><span class="chip ${r.reason === 'droits' ? 'bad' : 'warn'}">${esc(WS_REASON[r.reason] || 'Autre')}</span> <span class="muted">${when(r.ts)}</span>${r.text ? `<div class="ws-rtext">${esc(String(r.text).slice(0, 400))}</div>` : ''}<div class="u-sub">${state.wsShowBy.has(w.id + '/' + r.cid + '/' + r.by) ? `signalé par ${esc(r.by)}${userOf(r.by) ? ' · ' + esc(userOf(r.by).email || '') : ''}` : `<button class="lnk" data-wa="who" data-rk="${esc(w.id + '/' + r.cid + '/' + r.by)}">afficher le signaleur</button>`}</div></li>`;
     const onFiche = reps.filter(r => !r.cid), onComs = reps.filter(r => r.cid);
-    const byCom = {}; onComs.forEach(r => { (byCom[r.cid] = byCom[r.cid] || []).push(r); });
+    const byCom = Object.create(null); onComs.forEach(r => { (byCom[r.cid] = byCom[r.cid] || []).push(r); });
     const coms = state.wsComments[w.id];
     let html = `<div class="ws-reps"><h4>Signalements du dépôt (${onFiche.length})</h4>${onFiche.length ? `<ul>${onFiche.map(line).join('')}</ul>` : '<p class="muted">Aucun.</p>'}`;
     html += `<h4>Commentaires signalés (${Object.keys(byCom).length})</h4>`;
@@ -1236,7 +1267,7 @@
     return html + '</div>';
   }
   async function loadWsComments(wid) {
-    try { const qs = await db.collection('workspace').doc(wid).collection('comments').get(); state.wsComments[wid] = qs.docs.map(d => Object.assign({ id: d.id }, d.data())); }
+    try { const qs = await db.collection('workspace').doc(wid).collection('comments').get(); state.wsComments[wid] = qs.docs.map(d => tidy(d.data(), NUMS, TEXTS, { id: d.id })); }
     catch (err) { state.wsComments[wid] = []; console.warn('Commentaires :', err.message); }
     renderWorkspace();
   }
@@ -1322,8 +1353,8 @@
     $('#orgs-tbl tbody').innerHTML = list.length ? list.map(o => { const ms = orgMembersOf(o.id); const on = ms.filter(orgOnline).length; return `<tr data-org="${esc(o.id)}" class="${o.disabled ? 'off' : ''}">
       <td><div class="u-main"><b>${esc(o.name || '—')}</b></div><div class="cell-sub"><code>${esc(o.code || '')}</code></div></td>
       <td>${esc(o.ownerName || '')}<div class="cell-sub">${esc(o.ownerEmail || o.ownerUid || '')}</div></td>
-      <td class="num">${ms.length} / ${o.seats || 10}${on ? `<div class="cell-sub"><i class="dot ok"></i> ${on} en ligne</div>` : ''}</td>
-      <td class="num">${orgPlusUsed(o.id)} / ${o.plusSeats || 5}</td>
+      <td class="num">${ms.length} / ${esc(o.seats || 10)}${on ? `<div class="cell-sub"><i class="dot ok"></i> ${on} en ligne</div>` : ''}</td>
+      <td class="num">${orgPlusUsed(o.id)} / ${esc(o.plusSeats || 5)}</td>
       <td><span class="chip dim">${o.by === 'stripe' ? 'Stripe' : 'manuel'}</span></td>
       <td>${o.disabled ? '<span class="chip bad">suspendue</span>' : '<span class="chip ok">active</span>'}</td>
       <td>${when(o.createdAt)}</td>
@@ -1333,8 +1364,9 @@
   $('#v-orgs').addEventListener('click', e => { const b = e.target.closest('[data-orgcard]') || e.target.closest('tr[data-org]'); if (!b) return; const id = b.dataset.orgcard || b.dataset.org; const o = state.orgs.find(x => x.id === id); if (o) openOrgCard(o); });
   /* 1.33.1 : une même adresse peut porter plusieurs comptes (Google, mot de passe…) : on prend le plus récemment vu, et on le dit */
   const findProfile = v => {
-    v = String(v || '').trim().toLowerCase(); if (!v) return null;
-    const byUid = state.profiles.find(x => x.uid === v); if (byUid) return byUid;
+    v = String(v || '').trim(); if (!v) return null;
+    const byUid = state.profiles.find(x => x.uid === v); if (byUid) return byUid;   // un UID distingue majuscules et minuscules
+    v = v.toLowerCase();
     const list = state.profiles.filter(x => (x.email || '').toLowerCase() === v || (x.emailLower || '') === v).sort((a, b) => (+b.lastSeen || 0) - (+a.lastSeen || 0));
     if (list.length > 1) toast(`${list.length} comptes portent l’adresse ${v} : le plus récemment connecté est retenu (${list[0].uid}). Indiquez l’UID pour en choisir un autre.`);
     return list[0] || null;
@@ -1377,7 +1409,7 @@
     modal(`<div class="ucard-head"><span class="avatar" style="background:#2e8b6a">${esc((o.name || '?')[0].toUpperCase())}</span><div class="u-txt"><h3>${esc(o.name || '—')}</h3><div class="u-mail">${esc(o.ownerName || '')} · ${esc(o.ownerEmail || o.ownerUid || '')}</div><div class="chips">${o.disabled ? '<span class="chip bad">suspendue</span>' : '<span class="chip ok">active</span>'}<span class="chip dim">${o.by === 'stripe' ? 'abonnement Stripe' : 'créée à la main'}</span></div></div></div>
       <div class="kvs">
         ${row('Code d’invitation', `<code class="key-mask" data-copy="${esc(o.code || '')}">${esc(o.code || '—')}</code> <button class="btn ghost small" data-oact="code">Changer</button>`)}
-        ${row('Places', `${ms.length} / ${o.seats || 10} employés · ${orgPlusUsed(o.id)} / ${o.plusSeats || 5} licences Alixo+ <button class="btn ghost small" data-oact="seats">Modifier</button>`)}
+        ${row('Places', `${ms.length} / ${esc(o.seats || 10)} employés · ${orgPlusUsed(o.id)} / ${esc(o.plusSeats || 5)} licences Alixo+ <button class="btn ghost small" data-oact="seats">Modifier</button>`)}
         ${row('Dirigeant', `${esc(o.ownerEmail || o.ownerUid || '')} <button class="btn ghost small" data-oact="owner">Changer</button>`)}
         ${row('Messagerie (1.33)', `${o.chat ? '<span class="chip ok">activée</span>' : '<span class="chip dim">désactivée</span>'} <button class="btn ghost small" data-oact="chat">${o.chat ? 'Désactiver' : 'Activer'}</button> <span class="muted small">option premium, entreprises de 50 employés et plus</span>`)}
         ${row('Identifiant', `<code class="key-mask">${esc(o.id)}</code>`)}
@@ -1507,13 +1539,20 @@
     renderUsers();
   }
   $('#adm-add').addEventListener('click', async () => {
-    const v = $('#adm-mail').value.trim().toLowerCase(); if (!v) return;
-    let uid = v, email = '';
+    const raw = $('#adm-mail').value.trim(), v = raw.toLowerCase(); if (!v) return;
+    let uid = raw, email = '';
+    /* 1.83.1 : l'adresse d'une fiche est écrite par son titulaire : jamais de choix silencieux entre deux comptes, et l'UID est
+       toujours confirmé avant de donner les droits d'administrateur */
     if (v.includes('@')) {
-      const p = state.profiles.find(x => (x.email || '').toLowerCase() === v || (x.emailLower || '') === v);
-      if (!p) { toast('Aucun utilisateur Alixo avec cet e-mail (il doit s’être connecté au moins une fois)'); return; }
-      uid = p.uid; email = p.email || v;
-    } else { const p = state.profiles.find(x => x.uid === v); email = p ? p.email || '' : ''; }
+      const l = state.profiles.filter(x => (x.email || '').toLowerCase() === v || (x.emailLower || '').toLowerCase() === v);
+      if (!l.length) { toast('Aucun utilisateur Alixo avec cet e-mail (il doit s’être connecté au moins une fois)'); return; }
+      if (l.length > 1) { toast(`${l.length} comptes portent cette adresse : indiquez l’UID du bon compte (${l.map(x => x.uid).join(', ')})`); return; }
+      uid = l[0].uid; email = l[0].email || v;
+    } else {
+      const p = state.profiles.find(x => x.uid === raw); if (!p) { toast('Aucun utilisateur Alixo avec cet UID (majuscules et minuscules comptent)'); return; }
+      email = p.email || '';
+    }
+    if (!await confirmBox('Ajouter cet administrateur ?', `${email || 'Compte sans adresse'} · UID ${uid}. Ce compte aura tous les droits sur ce panneau. Vérifiez l’UID auprès de la personne : l’adresse seule ne prouve pas que le compte est le sien.`, 'Ajouter')) return;
     await db.collection('admins').doc(uid).set({ email, addedAt: Date.now(), addedBy: me.email || me.uid });
     audit('admin.add', uid, { email });
     $('#adm-mail').value = ''; toast('Administrateur ajouté');
@@ -1545,7 +1584,7 @@
 
   /* ---------------- messages directs (1.12) ---------------- */
   const userLabel = p => p ? (p.name || p.pseudo || p.email || p.uid) : '';
-  const findUser = q => { q = String(q || '').trim().toLowerCase(); if (!q) return null; return state.profiles.find(p => p.uid === q || (p.email || '').toLowerCase() === q) || state.profiles.find(p => (p.pseudo || '').toLowerCase() === q || (p.name || '').toLowerCase() === q) || state.profiles.find(p => String(userLabel(p) + ' ' + (p.email || '')).toLowerCase().includes(q)) || null; };
+  const findUser = q => { const id = String(q || '').trim(); q = id.toLowerCase(); if (!q) return null; return state.profiles.find(p => p.uid === id) || state.profiles.find(p => (p.email || '').toLowerCase() === q) || state.profiles.find(p => (p.pseudo || '').toLowerCase() === q || (p.name || '').toLowerCase() === q) || state.profiles.find(p => String(userLabel(p) + ' ' + (p.email || '')).toLowerCase().includes(q)) || null; };
   const msgLogRef = db.collection('config').doc('msglog');
   async function sendMessage(targets, m) {
     const ts = Date.now(), by = me.email || me.uid;
@@ -1614,7 +1653,7 @@
       if (msgStatus.has(m.id)) continue;
       msgStatus.set(m.id, null);
       db.collection('inbox').doc(m.uid).collection('msgs').doc(m.id).get().then(snap => {
-        msgStatus.set(m.id, snap.exists ? snap.data() : { gone: true });
+        msgStatus.set(m.id, snap.exists ? tidy(snap.data(), NUMS, ['deliveredOn'], {}) : { gone: true });
         const cell = tb.querySelector(`tr[data-mid="${m.id}"] td.st`); if (cell) cell.innerHTML = stHTML(msgStatus.get(m.id));
       }).catch(() => { msgStatus.set(m.id, { gone: true }); });
     }

@@ -38,10 +38,61 @@
      ============================================================ */
   const fake = window.ALIXO_BUSINESS_FAKE || null;
   let me = null, store = null, auth = null;
+  /* ---- début du bloc « licences » (1.83.1) : identique dans app/js/business.js et app/business/dashboard.js ----
+     orgs/{id}.plusUids = uid des membres à licence, hors dirigeant (il en occupe toujours une) : plusSeats − 1 au plus. Les
+     règles exigent d'y être inscrit pour recevoir la licence, et n'en laissent sortir un nom qu'une fois la licence retirée de
+     la fiche du membre et de son plan. */
+  function licences(db, FV) {
+    const orgRef = oid => db.collection('orgs').doc(oid);
+    const memRef = (oid, u) => orgRef(oid).collection('members').doc(u);
+    const planOff = (oid, m, orgName) => db.collection('plans').doc(m.uid).set({ plus: false, until: 0, since: 0, endedAt: Date.now(), updatedAt: Date.now(), by: 'business', orgId: oid, note: 'Alixo Business — ' + orgName, email: m.email || '' });
+    const setList = (oid, v) => orgRef(oid).update({ plusUids: v, updatedAt: Date.now() });
+    /* libère la place d'un membre sans licence → vrai si c'est fait ; un plan resté actif (départ sans retrait) est d'abord éteint */
+    async function free(oid, m, orgName) {
+      try { await setList(oid, FV.arrayRemove(m.uid)); return true; } catch (e) { if (!/permission|insufficient/i.test(String(e && (e.code || '') + ' ' + (e && e.message || '')))) return false; }
+      try { await planOff(oid, m, orgName); await setList(oid, FV.arrayRemove(m.uid)); return true; } catch { return false; }
+    }
+    /* met la liste en accord avec les fiches : première pose, places périmées rendues, licences antérieures inscrites tant qu'il
+       reste de la place → { list, max, over : licences au-delà de la limite, gardées mais non inscrites } */
+    async function sync(oid, orgName) {
+      const [o, ms] = await Promise.all([orgRef(oid).get(), orgRef(oid).collection('members').get()]);
+      const org = o.data() || {}, by = new Map(ms.docs.map(d => [d.id, d.data()]));
+      const max = (+org.plusSeats > 0 ? +org.plusSeats : 5) - 1;
+      const holders = [...by].filter(([u, m]) => m.plus === true && u !== org.ownerUid).sort((a, b) => (+a[1].plusAt || 0) - (+b[1].plusAt || 0)).map(([u]) => u);
+      let list = Array.isArray(org.plusUids) ? org.plusUids.slice() : null;
+      if (!list) { list = holders.slice(0, max); await setList(oid, list); }
+      if (list.includes(org.ownerUid)) { await setList(oid, FV.arrayRemove(org.ownerUid)); list = list.filter(u => u !== org.ownerUid); }   // devenu dirigeant : sa licence ne se compte plus ici
+      for (const u of list.slice()) if (!holders.includes(u) && await free(oid, { uid: u, email: (by.get(u) || {}).email }, orgName)) list = list.filter(x => x !== u);
+      for (const u of holders) if (!list.includes(u) && list.length < max) { await setList(oid, FV.arrayUnion(u)); list.push(u); }
+      return { list, max, over: holders.filter(u => !list.includes(u)).length };
+    }
+    async function setPlus(oid, m, on, orgName) {
+      const mem = v => ({ plus: v, plusAt: Date.now(), updatedAt: Date.now() });
+      if (!on) {
+        await memRef(oid, m.uid).update(mem(false));
+        try { await planOff(oid, m, orgName); } finally { await free(oid, m, orgName); }
+        return;
+      }
+      const s = await sync(oid, orgName), added = !s.list.includes(m.uid);
+      if (added && s.list.length + s.over >= s.max) throw new Error('toutes les licences Alixo+ de l’entreprise sont attribuées. Retirez-en une avant d’en donner une autre.');
+      const b = db.batch();
+      if (added) b.update(orgRef(oid), { plusUids: FV.arrayUnion(m.uid), updatedAt: Date.now() });
+      b.update(memRef(oid, m.uid), mem(true));
+      await b.commit();
+      try { await db.collection('plans').doc(m.uid).set({ plus: true, until: 0, since: Date.now(), updatedAt: Date.now(), by: 'business', orgId: oid, note: 'Alixo Business — ' + orgName, email: m.email || '' }); }
+      catch (e) {   // plan refusé (abonnement en cours venu d'ailleurs…) : la place est rendue
+        if (added) { try { await memRef(oid, m.uid).update(mem(false)); await free(oid, m, orgName); } catch { /* rendue à la prochaine attribution */ } }
+        throw e;
+      }
+    }
+    return { setPlus, sync, free };
+  }
+  /* ---- fin du bloc « licences » ---- */
   function firestoreStore(db) {
     const FV = firebase.firestore.FieldValue;
     const orgs = db.collection('orgs');
     const uid = () => me.uid;
+    const lic = licences(db, FV);
     return {
       listenProfile: cb => db.collection('profiles').doc(uid()).onSnapshot(s => cb(s.exists ? s.data() : null), () => cb(null)),
       listenOrg: (oid, cb) => orgs.doc(oid).onSnapshot(s => cb(s.exists ? Object.assign({ id: s.id }, s.data()) : null), () => cb(null)),
@@ -55,12 +106,8 @@
       listenBrand: (oid, cb) => orgs.doc(oid).collection('brand').doc('profile').onSnapshot(s => cb(s.exists ? s.data() : null), () => cb(null)),
       setBrand: (oid, patch) => orgs.doc(oid).collection('brand').doc('profile').set(Object.assign({ updatedAt: now(), by: uid() }, patch), { merge: true }),
       setRole: (oid, muid, role) => orgs.doc(oid).collection('members').doc(muid).update({ role, updatedAt: now() }),
-      setPlus: async (oid, m, on, orgName) => {
-        await orgs.doc(oid).collection('members').doc(m.uid).update({ plus: !!on, plusAt: now(), updatedAt: now() });
-        const base = { by: 'business', orgId: oid, note: 'Alixo Business — ' + orgName, email: m.email || '', updatedAt: now() };
-        await db.collection('plans').doc(m.uid).set(on ? Object.assign({ plus: true, until: 0, since: now() }, base) : Object.assign({ plus: false, until: 0, since: 0, endedAt: now() }, base));
-      },
-      removeMember: async (oid, muid) => { await orgs.doc(oid).collection('members').doc(muid).delete(); },
+      setPlus: lic.setPlus,
+      removeMember: async (oid, muid) => { await orgs.doc(oid).collection('members').doc(muid).delete(); await lic.free(oid, { uid: muid }, org && org.name || ''); },
       updateOrg: (oid, patch) => orgs.doc(oid).update(Object.assign({ updatedAt: now() }, patch)),
       setCode: async (oid, code, name, oldCode) => {
         await db.collection('orgcodes').doc(code).set({ orgId: oid, name, createdAt: now(), by: uid() });
@@ -254,7 +301,7 @@
     v.querySelectorAll('[data-role]').forEach(sel => sel.addEventListener('change', () => store.setRole(orgId, sel.dataset.role, sel.value).then(() => toast(sel.value === 'mod' ? 'Nommé modérateur' : 'Redevenu membre')).catch(fail)));
     v.querySelectorAll('[data-plus]').forEach(cb => cb.addEventListener('change', async () => {
       const m = members.find(x => x.uid === cb.dataset.plus); if (!m) return;
-      if (cb.checked && plusUsed() >= seats().plusSeats) { cb.checked = false; toast('Toutes les licences Alixo+ sont attribuées'); return; }
+      if (cb.checked && plusUsed() >= seats().plusSeats) { cb.checked = false; toast('Toutes les licences Alixo+ sont attribuées : retirez-en une avant d’en donner une autre'); return; }
       try { await store.setPlus(orgId, m, cb.checked, org.name || ''); toast(cb.checked ? `Alixo+ attribué à ${m.name || m.email}` : `Alixo+ retiré à ${m.name || m.email}`); } catch (e) { cb.checked = !cb.checked; fail(e); }
     }));
     v.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
@@ -544,7 +591,7 @@
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) { toast('Adresse e-mail de contact invalide'); return; }
     if (busy) return; busy = true; const btn = $('#su-create'); btn.disabled = true; btn.textContent = 'Création…';
     const code = genCode(), t = now();
-    const o = { name, ownerUid: me.uid, ownerEmail: me.email, ownerName: me.name || '', plan: 'basic', seats: OFFER_SEATS.seats, plusSeats: OFFER_SEATS.plusSeats, code, codeAt: t, disabled: false, by: 'self', createdAt: t, updatedAt: t,
+    const o = { name, ownerUid: me.uid, ownerEmail: me.email, ownerName: me.name || '', plan: 'basic', seats: OFFER_SEATS.seats, plusSeats: OFFER_SEATS.plusSeats, plusUids: [], code, codeAt: t, disabled: false, by: 'self', createdAt: t, updatedAt: t,
       siret: sr.d, sector: setupDraft.sector || '', size: setupDraft.size || '', contact, identity: 'verified', subscription: bizSub && bizSub.subscription || '' };
     const member = { uid: me.uid, name: me.name || me.email.split('@')[0], email: me.email, emailLower: me.email, nameLower: norm(me.name || ''), role: 'owner', plus: true, joinedAt: t, lastSeen: 0, online: false };
     try {

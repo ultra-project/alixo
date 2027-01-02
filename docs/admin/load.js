@@ -9,6 +9,9 @@
 (async () => {
   const main = document.currentScript.dataset.main;
   const load = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => res(); document.head.appendChild(s); });
+  /* panneau dans le cadre d'un autre site : rien ne démarre (cadre.js, chargé dans <head>) ; introuvable, un panneau encadré ne démarre pas non plus */
+  if (!window.ALIXO_CADRE) await load('../app/js/cadre.js');
+  if (window.ALIXO_CADRE === 'bloque' || (!window.ALIXO_CADRE && window.top !== window)) return;
   /* [adresse en ligne, adresse en local, « est-il là ? »] */
   const STEPS = [
     ['firebase-config.js', '../app/firebase-config.js', () => window.ALIXO_FIREBASE_CONFIG],

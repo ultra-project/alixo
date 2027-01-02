@@ -39,7 +39,6 @@ window.ALIXO_COMPTE = { api: "https://alixo-billing.fayzekadox19.workers.dev" };
 
 /* E-mails d'invitation d'Alixo Share (facultatif — voir SETUP-COMPTES.md § 3 ter).
    Sans réglage : Alixo ouvre un brouillon prêt à envoyer (Gmail ou messagerie de l'ordinateur).
-   Envoi automatique : { webhook: "https://script.google.com/macros/s/…/exec", key: "…" } (Google Apps Script)
-   ou { extension: true } si l'extension Firebase « Trigger Email » est installée. */
+   Envoi automatique : { webhook: "https://script.google.com/macros/s/…/exec", key: "…" } (Google Apps Script). */
 window.ALIXO_MAIL = null;
 

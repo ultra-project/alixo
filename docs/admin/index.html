@@ -5,6 +5,8 @@
 <!-- 1.69.1 : seuls s'exécutent les fichiers du panneau et ceux de Google (fenêtre de connexion) — aucun script intégré, aucun attribut onclick=.
      connect-src https: — les serveurs (paiement, MCP, AlixoAI, fournisseurs d'IA) sont choisis dans le panneau ; localhost : serveurs de test -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/api.js https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- copié de app/js/ à la publication (admin-pages.yml) ; en local, load.js le lit dans ../app/js/ -->
+<script src="cadre.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#16171d">

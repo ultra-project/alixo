@@ -12,13 +12,15 @@
 <meta name="theme-color" content="#e6e8ff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#20233f" media="(prefers-color-scheme: dark)">
 <title>Votre compte Alixo</title>
-<!-- en premier : lit le lien et nettoie l'adresse avant tout autre chargement -->
+<!-- avant tout : rien ne démarre dans le cadre d'un autre site -->
+<script src="js/cadre.js?v=4d72049084"></script>
+<!-- puis : lit le lien et nettoie l'adresse avant tout autre chargement -->
 <script src="js/compte.js?v=bcb1445402"></script>
 <link rel="icon" type="image/png" href="icons/logo-96.png">
 <link rel="stylesheet" href="motdepasse.css?v=6bef4e1828">
 <link rel="stylesheet" href="compte.css?v=f66454a5aa">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script defer src="firebase-config.js?v=2366d3a04d"></script>
+<script defer src="firebase-config.js?v=4dec0b9c4f"></script>
 <script defer src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
 <script defer src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
 <script defer src="js/mdpchamp.js?v=18b0a92b91"></script>

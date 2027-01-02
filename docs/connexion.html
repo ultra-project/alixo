@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com/recaptcha/api.js https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob: https:; connect-src 'self' https: wss: blob: data: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- avant tout autre script : rien ne démarre dans le cadre d'un autre site -->
+<script src="js/cadre.js?v=4d72049084"></script>
 <!-- Écran de connexion seul, ouvert par index.html et mobile.html quand l'adresse porte « ?login » : le même #authov que l'application
      (js/auth.js), sans attendre le reste. js/porte.js mène ensuite à l'application. Ni script ni style en ligne. -->
 <meta name="referrer" content="strict-origin">
@@ -23,7 +25,7 @@
 <link rel="preload" href="logo.png" as="image" media="not all and (max-width: 760px) and (pointer: coarse)">
 <link rel="preload" href="icons/icon-192.png" as="image" media="(max-width: 760px) and (pointer: coarse)">
 <!-- defer : téléchargés dès maintenant, exécutés après js/porte.js -->
-<script defer src="firebase-config.js?v=2366d3a04d"></script>
+<script defer src="firebase-config.js?v=4dec0b9c4f"></script>
 <script defer src="js/vendor/firebase-app-compat.js?v=2ac3f051aa"></script>
 <script defer src="js/vendor/firebase-auth-compat.js?v=444be4c9e8"></script>
 <script defer src="js/mdpchamp.js?v=18b0a92b91"></script>
