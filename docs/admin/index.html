@@ -9,14 +9,18 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#16171d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Alixo Admin">
 <title>Alixo — Administration</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="admin.css?v=2026-12-08a">
+<!-- téléphone : mise en page propre aux écrans étroits, sans effet au-dessus de 760 px -->
+<link rel="stylesheet" href="mobile.css?v=2027-01-02a" media="(max-width: 760px)">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="logo.png?v=2">
-<link rel="apple-touch-icon" href="logo.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-180.png">
 <script src="theme.js"></script>
 </head>
 <body>
@@ -410,5 +414,7 @@
 
 <!-- 1.69.1 : configuration, SDK Firebase (la même copie que l’application) et editions.js, puis admin.js : load.js -->
 <script src="load.js" data-main="admin.js?v=2026-12-08a"></script>
+<!-- téléphone : retour, clavier, écran « Plus » (ne lit que la page, sans dépendre d’admin.js) -->
+<script src="mobile.js?v=2027-01-02a" defer></script>
 </body>
 </html>
