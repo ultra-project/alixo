@@ -588,3 +588,12 @@ version), sauf three.js (7.3).
     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
     See the License for the specific language governing permissions and
     limitations under the License.
+
+
+8. Marques citées
+-----------------
+
+iPhone est une marque d'Apple Inc., déposée aux États-Unis et dans d'autres
+pays et régions. Android est une marque de Google LLC. Ces noms servent
+uniquement à indiquer les téléphones concernés. Alixo n'est ni affilié à Apple
+ou à Google, ni approuvé par eux.

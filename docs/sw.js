@@ -8,7 +8,7 @@
    Une nouvelle version attend le geste « Mettre à jour » (js/pwa.js) ou la fermeture complète d'Alixo.
    ============================================================ */
 'use strict';
-const VERSION = 'c0430842081ec685';
+const VERSION = 'd4ad317449ece4a0';
 const CORE = {
  "accueil.css": "10f34a787787bc8f2f9721fb8158dfa782d40d47221811f932de0468f1325238",
  "aiquiz.css": "82940e5c2219b550be88ba74fffc12eec8e0039675efd059d9dc476ce45ab87e",
@@ -40,7 +40,7 @@ const CORE = {
  "js/aiquiz.js": "771d1fd7a93d31814f75489ef626d8d49b21c3c53466842744c4b578944f72b0",
  "js/alixoai.js": "197bfd2e87ca280e8410a6acadc0598cbb673991a45ecb9e8ebfc5e2f3de561b",
  "js/alx.js": "e87e0f823a970b198ca3a284573faef8feec606642063cb7ffba2bb104fefaba",
- "js/app.js": "abc591889bc5735832023d9fbe76d98d1cf1bf91e506fbea6f23d3497b7a5c1e",
+ "js/app.js": "c62634ccbc8d005fd3eae99fda8228ed40b020d415b43022bda1f3cd0c39ca2f",
  "js/artefacts.js": "b659f2f275f0546605641e8d8d7c0238238989358f8e4d3f7b3a70bfb61f8bb9",
  "js/auth.js": "9c30671b06ef049e3f5bac1daf473485693faac91132e2b69e9838126d1890ef",
  "js/bizchat.js": "aae0a9fdf2d858122e36e678c5f2ee958335803737947ce4cf085a3243eba866",
@@ -75,7 +75,7 @@ const CORE = {
  "js/imagepick.js": "ae227eb428edde88d5d097fea10c08c62ec96deb04854d8493c9fd689dd30e39",
  "js/imgtools.js": "47841e247e836fe076c5099ebb6ce41be20a4ddc660a9ea9622336033be5c702",
  "js/inlineicon.js": "90c03ff783be924c25be2924a43b1240239aad99de00b84a34c3d308edf6e434",
- "js/lazy.js": "ee60f7f11930c5475d7bba3556847a4f30d1d83a6e9e54778525a4d3f304eac5",
+ "js/lazy.js": "d495e6a8719621c468e9d8a1af1eaafbcccafa5c5424ecd756df76149663a951",
  "js/math.js": "db1c396d527329d204c2c2c30ccc4582a0f7033783d703e155080f1ca8bbe9b4",
  "js/mdpchamp.js": "18b0a92b91875decd33895f8af27cc534710e6db480a8ae16cbdb3e9b20d7245",
  "js/med.js": "6e5377108048b801cd81424e55d98452e7c8f6122fc2c6af29f683d8f42dfd60",
@@ -124,7 +124,7 @@ const CORE = {
  "js/vendor/jszip.min.js": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
  "js/vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
  "js/wallpaper.js": "d8a7546fef6a93550b1516917a5daf661e800c2d6121d1dbeec31d421236433e",
- "js/whatsnew-scenes.js": "8b7a2e12220babb09a84542d85422a2de07324c112ba25c92d8b672d15059eed",
+ "js/whatsnew-scenes.js": "a9834f8fc826805bfa9ba4f61c84e7060085c4d0297cd28adf0cd77d8b1216bc",
  "js/whatsnew.js": "ded92bcd469f21e96435ff8e11d20c99ea73206dd6108abfb02bf540ee0601ee",
  "js/workspace.js": "1119a0bd0596358fd8e9e31fa06e6541d68e41b99bcee7721721f37919dd62be",
  "js/xlsx.js": "1e65e52a9f8a8483eaf122fe698de7806e7661881a7cb60b35924f9dfe643d1d",
@@ -137,7 +137,7 @@ const CORE = {
  "mobile-reglages.css": "b91f3e99ba2c03b430058bcd3204f49cf5c06526b5ba4782e7b9a0abfbb55f32",
  "mobile-theme.css": "e8c97a50dd6794cfebab87cdc8572106e9fe2b68deece149e75ea699c1905a7d",
  "mobile.css": "5e4b0bc7c33cf18ac4eeb3a90b1df78cb3f2fd2bd322d578fd377c5e3dbbd231",
- "mobile.html": "083ca6197a6d7bedf8438c763cb2aa33e086c09c70ff1fb7d58d7de1d97bee5c",
+ "mobile.html": "0a2b2a3e311a8c3dab724eef8f8fa3db093d885aded64082a794ced5e1e39e24",
  "modals.css": "784ecda9ea995abb6e671f59b017f1cc43e8c74c71fb189282576b11ba1733e0",
  "motdepasse.css": "6bef4e1828e66a1d7f053051f9ff50082bff0b46884d2209f656f5504e1f92b9",
  "pagetabs.css": "e26dba391ae220eca1676f116460e4c59eb9aca5d725555e018e379300c44fd3",
@@ -185,7 +185,7 @@ const LAZY = {
  "js/iaquiz.js": "1fd359ffa78476c2ce35fe01cae724aec85e1bdb4e96a0889dc559a9c2ab65bd",
  "js/lexique.js": "600513a4045502e4cbb462af776974ebf78758182da83c196f74806b394abe87",
  "js/pdfboot.mjs": "658a20fa17d6407c92cdf96271d41e96a482f97b60d42f77df4d6eaaf8ea153b",
- "js/pubs.js": "d5b597a94da759c54ab8c3693611805f062da27660237070b52ec8deffabcfde",
+ "js/pubs.js": "ab6c7eca5bf1228274931b3cace725c820034e58367b24a5247a9d0d4256a437",
  "js/quizprint.js": "4a74cbe751a8e37ec590f30cf7967e603474a88c67714a5aed2fa7603024978d",
  "js/vendor/mammoth.browser.min.js": "e660d427ddb9aaf51cf4ca237512d0776141a58f0dfb0fd58b576721e8195e2b",
  "js/vendor/pdf-fonts/FoxitDingbats.pfb": "845c752392b6c914fb989c75a08b7792b88f542d2499042ef2889f8c814a16ed",
